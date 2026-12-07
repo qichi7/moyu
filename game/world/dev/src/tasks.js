@@ -2,10 +2,12 @@
 // ============ 任务系统：建造 / 开荒 / 移山 / 填海 ============
 
 let _taskId = 1;
+let _taskVer = 0;   // 任务池结构/解冻版本号（供同帧任务候选预筛缓存失效）
+function bumpTaskVer() { _taskVer++; }
 
 // 存档系统入口（v0.7.0）：任务 id 序列快照/写回——读档后新任务不再与存量任务撞号（save.js 调用）
 function taskIdSeqGet() { return _taskId; }
-function taskIdSeqSet(v) { _taskId = v | 0; }
+function taskIdSeqSet(v) { _taskId = v | 0; _taskVer++; }
 let _lastPond = null;   // 最近挖的塘（池塘聚簇：下一个塘贴着它挖）
 const tasks = {
   list: [],
@@ -13,7 +15,8 @@ const tasks = {
 
 const TASK_DEFAULT_NEED = { BUILD: 10, FARM: 9, GATHER: 4, HUNT: 6, PASTURE: 16, CAPTURE: 5, FISH: 5, PLANT: 4, QUARRY: 18, SANDPIT: 12, PLANT_BERRY: 5, BRIDGE: 3, FILL: 10, EXCAV: 8,
   WELL: 12, BREWERY: 18, PRESS: 14, ROASTERY: 16, FETCH_WATER: 4, PRESS_JUICE: 6, BREW_BEER: 8, BREW_COFFEE: 7,
-  GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20 };
+  GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20,
+  BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28 };
 // 工程资源消耗：架桥耗木材、造陆耗沙土（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
 // 制作型任务耗水/粮/豆（非联合库存：完工时从所属城市库存扣除，tasksTake 领取时同步过滤——不足跳过省工）
 const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 },
@@ -26,7 +29,8 @@ function tasksAdd(t) {
   t.born = world.time;   // 立项时间：任务老化防饥饿（越久越优先被领取）
   t.workers = new Set();
   if (t.type === "BUILD" || t.type === "FARM" || t.type === "PASTURE" ||
-      t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY") setTile(t.x, t.y, T.SITE); // 立项即圈地（建筑类沿用 PASTURE 先例）
+      t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
+      t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY") setTile(t.x, t.y, T.SITE); // 立项即圈地（建筑类沿用 PASTURE 先例）
   // PARK 圈地（v0.5.0）：整个 bounding 铺 SITE 为工地；水面格登记进 waterCells（完工转浮台）
   if (t.type === "PARK") {
     t.waterCells = [];
@@ -37,11 +41,20 @@ function tasksAdd(t) {
     }
   }
   tasks.list.push(t);
+  _taskVer++;
   return t;
 }
 
 function tasksPending(type, excludeFrozen) {
-  return tasks.list.filter(t => (!type || t.type === type) && !t.done && (!excludeFrozen || (t.blockedCount || 0) < 3));
+  const out = [], list = tasks.list;
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    if (t.done) continue;
+    if (type && t.type !== type) continue;
+    if (excludeFrozen && (t.blockedCount || 0) >= 3) continue;
+    out.push(t);
+  }
+  return out;
 }
 
 // 任务 → 职业偏好映射（DIG 按 res 区分伐木/采石；CAPTURE 鱼群归渔民、牲畜归猎人）
@@ -50,7 +63,8 @@ function taskJobPref(t) {
     case "FARM": return "FARM";
     case "BUILD": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT": case "EXCAV":
     case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
-    case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER": return "BUILD";
+    case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
+    case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY": return "BUILD";
     case "CAPTURE": return t.creature && t.creature.type === "fish" ? "FISH" : "HUNT";
     case "HUNT": return "HUNT";
     case "FISH": return "FISH";
@@ -62,37 +76,63 @@ function taskJobPref(t) {
 // 小人领取任务：职业匹配者优先（不锁死，防止没人干导致停摆）；
 // 工程任务资源不足时跳过（小人转去做资源采集，不空转）；
 // 先做"够得着"的（blockedCount 低者优先），再按距离取最近
+// 同时间步活跃候选池：后期大量冻结任务（blockedCount≥3）与缺料工程驻留 tasks.list，
+// 按 (time, _taskVer, length, wood, sand) 预筛一次活跃子集，同帧多居民共享遍历，行为逐位等价
+let _eligT = -1, _eligVer = -1, _eligLen = -1, _eligWood = -1, _eligSand = -1;
+const _eligTasks = [];
+
 function tasksTake(agent) {
+  const list = tasks.list;
+  const nList = list.length;
+  if (!nList) return null;
+  const woodStock = jointStock("wood");
+  const sandStock = jointStock("sand");
+  const now = world.time;
+  if (now !== _eligT || _taskVer !== _eligVer || nList !== _eligLen || woodStock !== _eligWood || sandStock !== _eligSand) {
+    _eligT = now; _eligVer = _taskVer; _eligLen = nList; _eligWood = woodStock; _eligSand = sandStock;
+    _eligTasks.length = 0;
+    for (let i = 0; i < nList; i++) {
+      const t = list[i];
+      if (t.done || (t.blockedCount || 0) >= 3) continue;
+      const tp = t.type;
+      if (tp === "BRIDGE" && woodStock < 1) continue;
+      if (tp === "FILL" && sandStock < 1) continue;
+      _eligTasks.push(t);
+    }
+  }
+  const nElig = _eligTasks.length;
+  if (!nElig) return null;
   const ax = Math.floor(agent.x), ay = Math.floor(agent.y);   // floor：负坐标段 |0 向零截断会错一行
   const myJob = JOBS[agent.job] ? JOBS[agent.job].task : null;
+  const crisisWood = Math.max(0, 8 - woodStock) * 200;
+  const thirsty = agent.thirst < 35;
   let best = null, bestScore = Infinity;
-  for (const t of tasks.list) {
+  for (let i = 0; i < nElig; i++) {
+    const t = _eligTasks[i];
     if (t.done) continue;
-    if ((t.blockedCount || 0) >= 3) continue;
-    if (t.type === "BRIDGE" || t.type === "FILL") {
-      const cost = TASK_RESOURCE_COST[t.type];
-      const lack = Object.keys(cost).some(k => jointStock(k) < cost[k]);
-      if (lack) continue;   // 库存不够一格的 → 不领
-    } else if (t.type === "PRESS_JUICE" || t.type === "BREW_BEER" || t.type === "BREW_COFFEE") {
+    const bc = t.blockedCount || 0;
+    if (bc >= 3) continue;
+    const tp = t.type;
+    const cap = (tp === "BUILD" || tp === "FARM") ? 2 : 4;
+    if (t.workers.size >= cap) continue;
+    if (tp === "PRESS_JUICE" || tp === "BREW_BEER" || tp === "BREW_COFFEE") {
       // 制作型任务：原料在所属城市库存（非联合库存），不足则跳过领取（领了也得挂起，提前跳过省工）
       const s = ownerSettle(t.x, t.y) || nearestSettlement(t.x, t.y);
-      const cost = TASK_RESOURCE_COST[t.type];
-      const lack = !s || Object.keys(cost).some(k => (ensureStock(s)[k] || 0) < cost[k]);
-      if (lack) continue;
+      if (!s) continue;
+      const st = ensureStock(s);
+      if ((st.water || 0) < 1) continue;
+      if (tp === "PRESS_JUICE" && (st.food || 0) < 2) continue;
+      if (tp === "BREW_BEER" && (st.food || 0) < 3) continue;
+      if (tp === "BREW_COFFEE" && (st.beans || 0) < 2) continue;
     }
-    const cap = t.type === "BUILD" || t.type === "FARM" ? 2 : 4;
-    if (t.workers.size >= cap) continue;
     const d = Math.abs(t.x - ax) + Math.abs(t.y - ay);
-    const jobMatch = myJob && taskJobPref(t) === myJob ? 1 : 0;
-    const age = world.time - (t.born || world.time);   // 任务老化：立项越久越优先，远任务不饿死
-    // 资源危机升权：联合木材枯竭时伐木任务急速提级（否则桥/船工程全饿死）
-    const crisis = (t.type === "DIG" && t.res === "wood") ? Math.max(0, 8 - jointStock("wood")) * 200 : 0;
-    // 走廊桥是国家工程（两岛间唯一通路），优先级高于日常任务
-    const natl = t.type === "BRIDGE" && t.corridor ? 1500 : 0;
-    // 渴者优先派打水：打水终点就是水井边（顺路自饮），否则渴着的人与打水任务互相错过——
-    // 行程门拦着渴人不接活、接活的人又不渴，城库水永远攒不起来（30 格内才导流，远途先喝）
-    const thirstFetch = agent.thirst < 35 && t.type === "FETCH_WATER" && d <= 30 ? -800 : 0;
-    const score = (t.blockedCount || 0) * 100000 + d * 10 - jobMatch * 5000 - age * 3 - crisis - natl + thirstFetch;
+    const pref = t._pref !== undefined ? t._pref : (t._pref = taskJobPref(t));
+    const jobMatch = myJob && pref === myJob ? 1 : 0;
+    const age = now - (t.born !== undefined ? t.born : now);   // 任务老化：立项越久越优先，远任务不饿死
+    const crisis = (tp === "DIG" && t.res === "wood") ? crisisWood : 0;
+    const natl = tp === "BRIDGE" && t.corridor ? 1500 : 0;
+    const thirstFetch = thirsty && tp === "FETCH_WATER" && d <= 30 ? -800 : 0;
+    const score = bc * 100000 + d * 10 - jobMatch * 5000 - age * 3 - crisis - natl + thirstFetch;
     if (score < bestScore) { bestScore = score; best = t; }
   }
   if (best) grantTaskTool(best, agent);   // 成功领取 → 首次执行对应工作自动领取工具（v0.4.0）
@@ -110,6 +150,7 @@ function taskToolOf(t) {
     case "BUILD": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT":
     case "EXCAV": case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
+    case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
     case "BRIDGE": case "FILL": case "DOCK": return "hammer";
     default: return null;   // HUNT/GATHER/CAPTURE/FETCH_WATER 等徒手活不发工具
   }
@@ -151,6 +192,7 @@ function tasksRelease(t, agent) {
 
 function tasksFinish(t, agent, was) {
   t.done = true;
+  _taskVer++;
   // 同任务的其他工人：引用清空 + 状态复位（否则他们对已完成任务继续施工——卡死/重复结算）
   for (const w of t.workers) {
     if (w.task === t) { w.task = null; w.onArrive = null; }
@@ -161,7 +203,8 @@ function tasksFinish(t, agent, was) {
   if (i >= 0) tasks.list.splice(i, 1);
 
   // 改造完成会改变通行性，解锁附近被冻结的任务
-  for (const k of tasks.list) {
+  for (let j = 0; j < tasks.list.length; j++) {
+    const k = tasks.list[j];
     if (Math.abs(k.x - t.x) + Math.abs(k.y - t.y) < 30) k.blockedCount = 0;
   }
 
@@ -394,6 +437,34 @@ function tasksFinish(t, agent, was) {
     case "COASTER": {
       setTile(t.x, t.y, T.COASTER);
       logThrottled(`过山车铺完了最后一截轨道，尖叫声即将响彻园区。`, 30);
+      break;
+    }
+    case "BONFIRE": {
+      setTile(t.x, t.y, T.BONFIRE);
+      if (!world.bonfires.some(b => b.x === t.x && b.y === t.y)) world.bonfires.push({ x: t.x, y: t.y });
+      logMsg(`篝火广场燃起温暖的火光，夜晚归来的居民有了围炉夜话的去处。`);
+      emit("build-done");
+      break;
+    }
+    case "LIGHTHOUSE": {
+      setTile(t.x, t.y, T.LIGHTHOUSE);
+      if (!world.lighthouses.some(b => b.x === t.x && b.y === t.y)) world.lighthouses.push({ x: t.x, y: t.y });
+      logMsg(`海岸灯塔高耸入云，旋转的光束为近海船队照亮航道！`);
+      emit("build-done");
+      break;
+    }
+    case "WINDMILL": {
+      setTile(t.x, t.y, T.WINDMILL);
+      if (!world.windmills.some(b => b.x === t.x && b.y === t.y)) world.windmills.push({ x: t.x, y: t.y });
+      logMsg(`风车磨坊迎风转动，周边的农田灌溉与碾谷效率大幅提升。`);
+      emit("build-done");
+      break;
+    }
+    case "OBSERVATORY": {
+      setTile(t.x, t.y, T.OBSERVATORY);
+      if (!world.observatories.some(b => b.x === t.x && b.y === t.y)) world.observatories.push({ x: t.x, y: t.y });
+      logMsg(`奇观「星象台」落成！居民仰望群星，探险视野与观星喜悦迈入新境界。`);
+      emit("build-done");
       break;
     }
     case "FETCH_WATER": {

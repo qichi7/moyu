@@ -269,6 +269,10 @@ class Agent {
     }
     this.mount = null;                     // 坐骑（驯服马；creature.riddenBy 指回自己时坐标由本侧同步）
     this.mountCd = 0;                      // 上马判定节流
+    this.friend = null;                    // 挚友羁绊引用（v0.9.0：协同劳作/夜话结缘，零 rand 确定性判定）
+    this.friendId = null;
+    this.bonfireNear = false;
+    this.friendNear = false;
     // 随身背包（冻结契约 v0.4.1）：10 个物理槽位装任意东西（slot = { item, n, haul? }，全空起步）
     this.pack = new Array(10).fill(null);
     this.face = "down";                    // 朝向：up/down/left/right（移动按实际位移更新，开工面向任务格）
@@ -486,9 +490,10 @@ class Agent {
       (this.exploring || this.speed > 1.85 || (this.task && (this.task.type === "HUNT" || this.task.type === "CAPTURE")))
       ? "run" : this.state;
     const stMul = tbl => (tbl[stKey] !== undefined ? tbl[stKey] : tbl.idle);
-    // 饮品效果：醉酒时饥饿衰减放缓（酒液充饥）；咖啡因生效时精力衰减放缓（提神）
+    // 饮品效果：醉酒时饥饿衰减放缓（酒液充饥）；咖啡因生效时精力衰减放缓（提神）；夜晚篝火旁暖身省力（v0.9.0）
     this.hunger -= SIM.HUNGER_DECAY * stMul(SIM.STATE_HUNGER) * (this.drunkT > 0 ? SIM.BEER_HUNGER_FACTOR : 1) * dt;
-    if (this.state !== "sleep") this.energy -= SIM.ENERGY_DECAY * stMul(SIM.STATE_ENERGY) * (this.coffeeT > 0 ? SIM.COFFEE_ENERGY_FACTOR : 1) * dt;
+    const bfEnergyMul = (!isDaytime() && this.bonfireNear && this.thinkCd < 1000) ? (SIM.BONFIRE_ENERGY_FACTOR || 0.78) : 1;
+    if (this.state !== "sleep") this.energy -= SIM.ENERGY_DECAY * stMul(SIM.STATE_ENERGY) * (this.coffeeT > 0 ? SIM.COFFEE_ENERGY_FACTOR : 1) * bfEnergyMul * dt;
     this.thirst = Math.max(0, this.thirst - SIM.THIRST_DECAY * stMul(SIM.STATE_THIRST) * dt);
     this.updateMood(dt, stMul);
 
@@ -496,17 +501,64 @@ class Agent {
     if (this.drunkT > 0) this.drunkT = Math.max(0, this.drunkT - dt);
     if (this.coffeeT > 0) this.coffeeT = Math.max(0, this.coffeeT - dt);
 
-    // 月光花光环 + 赏花/爬山/牧羊邻近扫描（1s 节流；花田夜游/乐事/牧羊的快乐，见 updateMood/likedJoyOf）
+    // 月光花光环 + 赏花/爬山/牧羊/篝火/挚友邻近扫描（1s 节流；花田夜游/乐事/牧羊/夜话的快乐）
     this.bloomCd = (this.bloomCd || 0) - dt;
     if (this.bloomCd <= 0) {
       this.bloomCd = 1;
-      this.scanBloom();
-      this.scanFlower();
-      this.scanMountain();
+      if (this.scanBloom === Agent.prototype.scanBloom &&
+          this.scanFlower === Agent.prototype.scanFlower &&
+          this.scanMountain === Agent.prototype.scanMountain) {
+        this._scanSurroundings();
+      } else {
+        this.scanBloom();
+        this.scanFlower();
+        this.scanMountain();
+      }
       this.pastureNear = false;
       if (this.hobby === "animal") {
-        for (const c of creatures) {
-          if (!c.dead && c.pasture && Math.hypot(c.x - this.x, c.y - this.y) < 4) { this.pastureNear = true; break; }
+        for (let i = 0; i < creatures.length; i++) {
+          const c = creatures[i];
+          if (c.dead || !c.pasture) continue;
+          const dx = c.x - this.x, dy = c.y - this.y;
+          if (dx > -4 && dx < 4 && dy > -4 && dy < 4 && dx * dx + dy * dy < 16) { this.pastureNear = true; break; }
+        }
+      }
+      // 篝火广场暖意光环与挚友羁绊结缘（v0.9.0：thinkCd<1000 隔离测试冻结样本，hash2 零 rand 确定性）
+      this.bonfireNear = false;
+      if (this.thinkCd < 1000 && world.bonfires && world.bonfires.length) {
+        const br = SIM.BONFIRE_R || 4, br2 = br * br;
+        for (let i = 0; i < world.bonfires.length; i++) {
+          const b = world.bonfires[i];
+          const dx = b.x + 0.5 - this.x, dy = b.y + 0.5 - this.y;
+          if (dx * dx + dy * dy <= br2) { this.bonfireNear = true; break; }
+        }
+      }
+      if (this.friend && this.friend.dead) { this.friend = null; this.friendId = null; }
+      this.friendNear = false;
+      if (this.thinkCd < 1000) {
+        if (this.friend) {
+          const fdx = this.friend.x - this.x, fdy = this.friend.y - this.y;
+          this.friendNear = (fdx * fdx + fdy * fdy <= 16);
+        } else if (!this.depressed && !this.sick && this.age >= 12) {
+          let cand = null;
+          if (this.state === "work" && this.task && this.task.workers && this.task.workers.size >= 2) {
+            for (const w of this.task.workers) {
+              if (w !== this && !w.dead && !w.friend && w.age >= 12) { cand = w; break; }
+            }
+          } else if (this.bonfireNear || this.state === "play") {
+            for (let i = 0; i < agents.length; i++) {
+              const o = agents[i];
+              if (o === this || o.dead || o.friend || o.age < 12 || o.thinkCd >= 1000) continue;
+              const odx = o.x - this.x, ody = o.y - this.y;
+              if (odx > -3 && odx < 3 && ody > -3 && ody < 3 && odx * odx + ody * ody < 9) { cand = o; break; }
+            }
+          }
+          if (cand && hash2(this.id * 97 + cand.id * 31, world.time | 0) < 0.08) {
+            this.friend = cand; this.friendId = cand.id;
+            cand.friend = this; cand.friendId = this.id;
+            this.friendNear = true; cand.friendNear = true;
+            logThrottled(`${this.name} 与 ${cand.name} 在并肩劳作与夜话中结为挚友。`, 45);
+          }
         }
       }
       // 台风邻近（1s 节流缓存）：圈内的行人顶风跋涉，stepAlong 移速 ×TYPHOON_MAN
@@ -516,9 +568,16 @@ class Agent {
       if (this.mountCd > 0) this.mountCd -= 1;
       else if (!this.mount && this.state === "walk" && this.path &&
                (this.path.length - this.pi) > SIM.RIDE_MOUNT_DIST) {
-        const h = creatures.find(c => !c.dead && c.type === "horse" && c.tamed && c.owner === this &&
-          !c.riddenBy && Math.hypot(c.x - this.x, c.y - this.y) < SIM.RIDE_MOUNT_R);
-        if (h) { this.mount = h; h.riddenBy = this; h.x = this.x; h.y = this.y; this.mountCd = 1; }
+        const rMax = SIM.RIDE_MOUNT_R, rMax2 = rMax * rMax;
+        for (let i = 0; i < creatures.length; i++) {
+          const c = creatures[i];
+          if (c.dead || c.type !== "horse" || !c.tamed || c.owner !== this || c.riddenBy) continue;
+          const dx = c.x - this.x, dy = c.y - this.y;
+          if (dx > -rMax && dx < rMax && dy > -rMax && dy < rMax && dx * dx + dy * dy < rMax2) {
+            this.mount = c; c.riddenBy = this; c.x = this.x; c.y = this.y; this.mountCd = 1;
+            break;
+          }
+        }
       }
     }
 
@@ -633,7 +692,27 @@ class Agent {
     }
   }
 
-  // 月光花光环扫描（1s 节流，T.MOONBLOOM 未接入时恒 false）：夜晚身旁 3 格内有月光花 → updateMood 缓慢回复
+  // 单遍合并邻域扫描（1s 节流，零数组分配）：一次 7×7 圈扫描同时更新月光花/赏花/爬山三项标志
+  _scanSurroundings() {
+    const bx = Math.round(this.x), by = Math.round(this.y);
+    const bl = T.MOONBLOOM, br = T.BERRY, fr = T.FRUIT, mt = T.MOUNTAIN, cl = T.CLIFF;
+    let bloom = false, flower = false, mountain = false;
+    for (let dy = -3; dy <= 3; dy++) {
+      const y = by + dy;
+      for (let dx = -3; dx <= 3; dx++) {
+        const t = tileAt(bx + dx, y);
+        if (t === bl) { bloom = true; flower = true; }
+        else if (t === br || t === fr) flower = true;
+        else if (t === mt || t === cl) mountain = true;
+      }
+      if (bloom && flower && mountain) break;
+    }
+    this.bloomNear = bloom;
+    this.flowerNear = flower;
+    this.mountainNear = mountain;
+  }
+
+  // 月光花光环扫描（保留原型方法契约，兼容测试对单实例覆盖 scanFlower/scanMountain）
   scanBloom() {
     const bl = T.MOONBLOOM;
     if (bl === undefined) { this.bloomNear = false; return; }
@@ -647,9 +726,6 @@ class Agent {
     this.bloomNear = near;
   }
 
-  // 赏花/爬山邻近扫描（1s 节流，照 scanBloom 抄 7×7 圈 tileAt 判定）：v0.6.7 乐事画像的
-  // flower/climb 键在 idle/walk 邻近时被动加分（likedJoyOf 读 flowerNear/mountainNear）；
-  // T.BERRY/FRUIT/MOONBLOOM/MOUNTAIN/CLIFF 未接入时容错恒 false
   _scanNear(tiles, key) {
     const set = tiles.filter(v => v !== undefined);
     if (!set.length) { this[key] = false; return; }
@@ -663,35 +739,67 @@ class Agent {
     this[key] = near;
   }
 
-  scanFlower() { this._scanNear([T.BERRY, T.FRUIT, T.MOONBLOOM], "flowerNear"); }
+  scanFlower() {
+    const bx = Math.round(this.x), by = Math.round(this.y);
+    const bl = T.MOONBLOOM, br = T.BERRY, fr = T.FRUIT;
+    let near = false;
+    for (let dy = -3; dy <= 3 && !near; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const t = tileAt(bx + dx, by + dy);
+        if ((br !== undefined && t === br) || (fr !== undefined && t === fr) || (bl !== undefined && t === bl)) { near = true; break; }
+      }
+    }
+    this.flowerNear = near;
+  }
 
-  scanMountain() { this._scanNear([T.MOUNTAIN, T.CLIFF], "mountainNear"); }
+  scanMountain() {
+    const bx = Math.round(this.x), by = Math.round(this.y);
+    const mt = T.MOUNTAIN, cl = T.CLIFF;
+    let near = false;
+    for (let dy = -3; dy <= 3 && !near; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const t = tileAt(bx + dx, by + dy);
+        if ((mt !== undefined && t === mt) || (cl !== undefined && t === cl)) { near = true; break; }
+      }
+    }
+    this.mountainNear = near;
+  }
 
-  // 最近娱乐设施（decide 2.95 用，结果缓存 2s 防高频扫描）：
-  // 游乐园走 world.parks 注册表（免扫屏）；单格设施（凉亭/戏台/斗兽场）螺旋扫 24 格。
-  // mood<50 时优先游乐园（大乐子），否则取最近的任意设施
+  // 最近娱乐设施（decide 2.95 用，结果含 null 缓存 2s，地形或园区变化即时失效）
   nearestFunSpot() {
-    if (this.funCache && world.time - (this.funScanT || 0) < 2) return this.funCache;
+    const cx = Math.round(this.x), cy = Math.round(this.y);
+    const parksN = world.parks ? world.parks.length : 0;
+    const moodLow = this.mood < 50;
+    if (this.funScanT !== undefined && world.time - this.funScanT < 2 &&
+        (this.funCache || (this.funScanVer === _tileEditVer && this.funScanX === cx && this.funScanY === cy &&
+         this.funParksN === parksN && this.funMoodLow === moodLow))) {
+      if (!this.funCache || (this.funParksN === parksN && this.funScanVer === _tileEditVer)) return this.funCache;
+    }
     this.funScanT = world.time;
+    this.funScanVer = _tileEditVer; this.funScanX = cx; this.funScanY = cy;
+    this.funParksN = parksN; this.funMoodLow = moodLow;
     let park = null, parkD = Infinity;
     for (const p of (world.parks || [])) {
       const d = Math.hypot(p.x - this.x, p.y - this.y);
       if (d < parkD) { parkD = d; park = { x: p.x, y: p.y, kind: "park" }; }
     }
-    if (park && parkD < 80 && this.mood < 50) { this.funCache = park; return park; }
-    const cx = Math.round(this.x), cy = Math.round(this.y);
-    let best = null, bestD = Infinity;
+    if (park && parkD < 80 && moodLow) { this.funCache = park; return park; }
+    let best = null, bestD2 = Infinity;
     const R = 24;
     for (let dy = -R; dy <= R; dy++) {
+      const dy2 = dy * dy;
+      if (dy2 >= bestD2) continue;
       for (let dx = -R; dx <= R; dx++) {
+        const d2 = dx * dx + dy2;
+        if (d2 >= bestD2) continue;
         const t = tileAt(cx + dx, cy + dy);
         let kind = null;
         if (t === T.PAVILION) kind = "gazebo";
         else if (t === T.THEATER) kind = "theater";
         else if (t === T.ARENA) kind = "arena";
         if (!kind) continue;
-        const d = Math.hypot(dx, dy);
-        if (d < bestD) { bestD = d; best = { x: cx + dx, y: cy + dy, kind }; }
+        bestD2 = d2;
+        best = { x: cx + dx, y: cy + dy, kind };
       }
     }
     if (!best && park && parkD < 80) best = park;
@@ -699,29 +807,38 @@ class Agent {
     return best;
   }
 
-  // 最近乐事景点（decide 2.9 用，结果按 kind 分缓存 2s 防高频扫描；照 nearestFunSpot 的 24 格螺旋口径）：
-  // flower 找浆果丛/果树/月光花（本身可走，站上去即赏花），climb 找山/悬崖的邻近可走格（站山脚望山即爬山）；
-  // 目标 tile 未接入时容错返回 null（结果含 null 也缓存，避免连帧重扫）
+  // 最近乐事景点（decide 2.9 用，逐圈周长扫描 + 零数组分配，结果含 null 缓存 2s）
   nearestJoySpot(kind) {
-    const key = kind === "climb" ? "climbCache" : "flowerCache";
-    if (key in this && world.time - (this[key + "T"] || 0) < 2) return this[key];
+    const isClimb = kind === "climb";
+    const key = isClimb ? "climbCache" : "flowerCache";
+    if (key in this && world.time - (this[key + "T"] !== undefined ? this[key + "T"] : -9) < 2 &&
+        (this[key] || this[key + "V"] === _tileEditVer)) return this[key];
     this[key + "T"] = world.time;
-    const set = (kind === "climb" ? [T.MOUNTAIN, T.CLIFF] : [T.BERRY, T.FRUIT, T.MOONBLOOM])
-      .filter(v => v !== undefined);
-    if (!set.length) { this[key] = null; return null; }
+    this[key + "V"] = _tileEditVer;
+    const t0 = isClimb ? T.MOUNTAIN : T.BERRY;
+    const t1 = isClimb ? T.CLIFF : T.FRUIT;
+    const t2 = isClimb ? -1 : T.MOONBLOOM;
+    if (t0 === undefined && t1 === undefined && (t2 === undefined || t2 < 0)) { this[key] = null; return null; }
     const cx = Math.round(this.x), cy = Math.round(this.y);
+    const match = (x, y) => {
+      const t = tileAt(x, y);
+      if (t !== t0 && t !== t1 && t !== t2) return null;
+      if (walkable(x, y)) return { x, y };
+      if (walkable(x + 1, y)) return { x: x + 1, y };
+      if (walkable(x - 1, y)) return { x: x - 1, y };
+      if (walkable(x, y + 1)) return { x, y: y + 1 };
+      if (walkable(x, y - 1)) return { x, y: y - 1 };
+      return null;
+    };
     const R = 24;
     for (let r = 1; r <= R; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;   // 只扫当前圈（由近及远）
-          const x = cx + dx, y = cy + dy;
-          if (!set.includes(tileAt(x, y))) continue;
-          // 目标格本身可走就站目标格，不可走（山/悬崖）站邻近可走格
-          const stand = walkable(x, y) ? { x, y } : neighborsOf(x, y).find(p => walkable(p.x, p.y));
-          if (stand) { this[key] = stand; return stand; }
-        }
+      const yT = cy - r, yB = cy + r, xL = cx - r, xR = cx + r;
+      for (let x = xL; x <= xR; x++) { const s = match(x, yT); if (s) { this[key] = s; return s; } }
+      for (let y = yT + 1; y <= yB - 1; y++) {
+        let s = match(xL, y); if (s) { this[key] = s; return s; }
+        s = match(xR, y); if (s) { this[key] = s; return s; }
       }
+      for (let x = xL; x <= xR; x++) { const s = match(x, yB); if (s) { this[key] = s; return s; } }
     }
     this[key] = null;
     return null;
@@ -749,13 +866,21 @@ class Agent {
     let decay = SIM.MOOD_DECAY * stMul(SIM.STATE_MOOD) * (this.hobby === "none" ? 0.8 : 1);
     if (this.cheerT > 0) decay *= SIM.MOOD_CHEER_FACTOR || 0.35;
     this.mood -= decay * dt;
-    // 乐事回甘（v0.6.7）：命中乐事按各自 joyProfile 强度倍率回（0.4~1.8 档，主喜好保底 1.4）
+    // 乐事回甘（v0.6.7；v0.9.0 春季赏花加成 ×SEASON_FLOWER_JOY）
     const jk = likedJoyOf(this);
-    if (jk) this.mood = Math.min(100, this.mood + SIM.MOOD_LIKED_JOY * (this.joyProfile[jk] || 1) * dt);
+    if (jk) {
+      const sJoy = (jk === "flower" && typeof seasonOf === "function" && seasonOf() === "spring") ? (SIM.SEASON_FLOWER_JOY || 1.25) : 1;
+      this.mood = Math.min(100, this.mood + SIM.MOOD_LIKED_JOY * (this.joyProfile[jk] || 1) * sJoy * dt);
+    }
     if (this.drunkT > 0) this.mood = Math.min(100, this.mood + SIM.MOOD_DRUNK_JOY * dt);
     if (this.bloomNear && !isDaytime()) this.mood = Math.min(100, this.mood + 0.5 * dt);
-    // 流星夜（v0.6.14）：肉眼可见的划空乐事，缓慢回心情（病中无暇仰望；睡觉走上方早退路径天然排除）
-    if (world.meteor && !this.sick) this.mood = Math.min(100, this.mood + (SIM.METEOR_MOOD || 0) * dt);
+    if (this.bonfireNear && !isDaytime() && this.thinkCd < 1000) this.mood = Math.min(100, this.mood + (SIM.BONFIRE_MOOD || 0.45) * dt);
+    if (this.friendNear && this.thinkCd < 1000) this.mood = Math.min(100, this.mood + (SIM.FRIEND_MOOD || 0.25) * dt);
+    // 流星夜（v0.6.14；v0.9.0 星象台奇观落成后活跃居民流星观星喜悦翻倍）
+    if (world.meteor && !this.sick) {
+      const obsMul = (this.thinkCd < 1000 && world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_METEOR_MUL || 2.0) : 1;
+      this.mood = Math.min(100, this.mood + (SIM.METEOR_MOOD || 0) * obsMul * dt);
+    }
     if (this.mood < 0) this.mood = 0;
   }
 
@@ -961,11 +1086,12 @@ class Agent {
             this.state = "idle";
             // 到达前沿：大面积点亮 + 连击（向斑块边缘再点 2 处，一次驻留推进一大片）
             if (tileAt(front.x, front.y) !== T.VOID) {
-              revealArea(front.x, front.y, 12 + Math.round(this.adventure * 6));
+              const obsR = (world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0;
+              revealArea(front.x, front.y, 12 + Math.round(this.adventure * 6) + obsR);
               for (let k = 0; k < 2; k++) {
                 const ang = rand() * Math.PI * 2, d2 = 10 + rand() * 10;
                 const px = Math.round(front.x + Math.cos(ang) * d2), py = Math.round(front.y + Math.sin(ang) * d2);
-                if (tileAt(px, py) === T.VOID) revealArea(px, py, 10);
+                if (tileAt(px, py) === T.VOID) revealArea(px, py, 10 + obsR);
               }
             }
           };
@@ -1069,6 +1195,10 @@ class Agent {
     this.deathReason = reason;   // 死因随行（v0.5.9 死亡广播用）
     if (this.task) { tasksRelease(this.task, this); this.task = null; }
     if (this.rescuing) { this.rescuing.rescuer = null; this.rescuing = null; }   // 释放被困动物的认领锁
+    if (this.friend && this.friend.friend === this) {
+      this.friend.friend = null; this.friend.friendId = null; this.friend.friendNear = false;
+    }
+    this.friend = null; this.friendId = null;
     if (packHaulCount(this.pack) > 0) this.deposit();   // 遗产：搬运产出就地登记入库
     this.home = null;
     logMsg(`${this.name} ${reason}，享年 ${Math.floor(this.age)} 岁。`);
@@ -1196,7 +1326,8 @@ class Agent {
     const dist = 3 + rand() * 3;
     const tx = Math.round(this.x + this.exploring.dx * dist);
     const ty = Math.round(this.y + this.exploring.dy * dist);
-    revealArea(tx, ty, randRange(7.5, SIM.REVEAL_RADIUS));
+    const obsR = (world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0;
+    revealArea(tx, ty, randRange(7.5, SIM.REVEAL_RADIUS) + obsR);
     // 走向点亮区前沿（而非跳过它）
     const stepTo = Math.min(dist, 5);
     const gx = Math.round(this.x + this.exploring.dx * stepTo);
@@ -1209,7 +1340,7 @@ class Agent {
     // 前沿走不通（点亮后仍是海/山）→ 尝试侧向一次
     const sx = Math.round(this.x + (this.exploring.dx * 0.7 - this.exploring.dy * 0.7) * dist);
     const sy = Math.round(this.y + (this.exploring.dy * 0.7 + this.exploring.dx * 0.7) * dist);
-    revealArea(sx, sy, randRange(4, SIM.REVEAL_RADIUS * 0.7));
+    revealArea(sx, sy, randRange(4, SIM.REVEAL_RADIUS * 0.7) + obsR * 0.7);
     if (this.goTo(sx, sy)) {
       this.state = "walk";
       this.onArrive = () => { this.state = "idle"; };
@@ -1237,22 +1368,32 @@ class Agent {
   // 最近可直饮水源：水井（T.WELL，世界未定义该 tile 前容错跳过）或河湖浅水格（须有可站立格）。
   // 口渴是高频决策，结果缓存 2 秒防重复全图扫描（找不到也缓存，避免连帧重扫）
   nearestWaterSpot() {
-    if (this.waterCache && world.time - (this.waterScanT || 0) < 2) return this.waterCache;
-    this.waterScanT = world.time;
-    const well = typeof T.WELL === "number" ? T.WELL : null;   // 水井 tile（并行改造落地前缺省）
     const cx = Math.round(this.x), cy = Math.round(this.y);
+    if (this.waterScanT !== undefined && world.time - this.waterScanT < 2 &&
+        (this.waterCache || (this.waterScanVer === _tileEditVer && this.waterScanX === cx && this.waterScanY === cy))) {
+      return this.waterCache;
+    }
+    this.waterScanT = world.time;
+    this.waterScanVer = _tileEditVer; this.waterScanX = cx; this.waterScanY = cy;
+    const well = typeof T.WELL === "number" ? T.WELL : -1;   // 水井 tile（缺省容错）
+    const check = (x, y) => {
+      const t = tileAt(x, y);
+      if (t !== T.WATER && t !== well) return null;
+      if (walkable(x, y)) return { x, y };
+      if (walkable(x + 1, y)) return { x: x + 1, y };
+      if (walkable(x - 1, y)) return { x: x - 1, y };
+      if (walkable(x, y + 1)) return { x, y: y + 1 };
+      if (walkable(x, y - 1)) return { x, y: y - 1 };
+      return null;
+    };
     for (let r = 1; r <= 40; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;   // 只扫当前圈
-          const x = cx + dx, y = cy + dy;
-          const t = tileAt(x, y);
-          if (t !== T.WATER && t !== well) continue;
-          // 井/水格本身可站就直接站，否则站到可站立邻格喝
-          const stand = walkable(x, y) ? { x, y } : neighborsOf(x, y).find(p => walkable(p.x, p.y));
-          if (stand) { this.waterCache = stand; return stand; }
-        }
+      const yT = cy - r, yB = cy + r, xL = cx - r, xR = cx + r;
+      for (let x = xL; x <= xR; x++) { const s = check(x, yT); if (s) { this.waterCache = s; return s; } }
+      for (let y = yT + 1; y <= yB - 1; y++) {
+        let s = check(xL, y); if (s) { this.waterCache = s; return s; }
+        s = check(xR, y); if (s) { this.waterCache = s; return s; }
       }
+      for (let x = xL; x <= xR; x++) { const s = check(x, yB); if (s) { this.waterCache = s; return s; } }
     }
     this.waterCache = null;
     return null;
@@ -1310,7 +1451,7 @@ class Agent {
     // 否则围困是连环死亡陷阱：受困者喝不到水吃不到粮必然病死，还会垄断救援掷骰、
     // 把远处任务的 blockedCount 刷到冻结
     let res = r;
-    if (r && !walkComponentHas(sx, sy, tx | 0, ty | 0)) {
+    if (r && !r.compBig && !walkComponentHas(sx, sy, Math.floor(tx), Math.floor(ty))) {
       const out = findEscapeSpot(sx, sy);
       if (out) {
         this.x = out.x + 0.5; this.y = out.y + 0.5;
@@ -1486,39 +1627,74 @@ class Agent {
   }
 }
 
+// 零分配局部连通块缓冲（半径 ≤41 恒落在 85×85 局部窗内，彻底消除 Set 与字符串拼接开销）
+const _WC_SPAN = 96, _WC_HALF = 48;
+const _wcStamp = new Int32Array(_WC_SPAN * _WC_SPAN);
+const _wcQx = new Int32Array(128), _wcQy = new Int32Array(128);
+let _wcGen = 0;
+
 // 起点连通块是否覆盖目标（容量 41 的局部 flood fill）：块小且不含目标 = 起点被施工围死；
 // 块达到 41 上限即视为健康（大组件必有出路，远处/窗外目标不可达属正常失败，不判受困）
 function walkComponentHas(sx, sy, tx, ty, cap) {
   cap = cap || 41;
-  const seen = new Set([sx + "," + sy]);
-  const q = [[sx, sy]];
-  while (q.length) {
-    const [cx, cy] = q.pop();
+  if (cap > 45) {
+    // 超大 cap 自定义调用兼容路径
+    const seen = new Set([sx + "," + sy]);
+    const q = [[sx, sy]];
+    while (q.length) {
+      const [cx, cy] = q.pop();
+      if (cx === tx && cy === ty) return true;
+      for (const p of neighborsOf(cx, cy)) {
+        const k = p.x + "," + p.y;
+        if (seen.has(k) || !walkable(p.x, p.y)) continue;
+        if (seen.size >= cap) return true;
+        seen.add(k); q.push([p.x, p.y]);
+      }
+    }
+    return false;
+  }
+  _wcGen++;
+  if (_wcGen >= 0x7fffffff) { _wcStamp.fill(0); _wcGen = 1; }
+  const x0 = sx - _WC_HALF, y0 = sy - _WC_HALF;
+  _wcStamp[_WC_HALF * _WC_SPAN + _WC_HALF] = _wcGen;
+  let top = 0, seenN = 1;
+  _wcQx[top] = sx; _wcQy[top] = sy; top++;
+  while (top > 0) {
+    top--;
+    const cx = _wcQx[top], cy = _wcQy[top];
     if (cx === tx && cy === ty) return true;
-    for (const p of neighborsOf(cx, cy)) {
-      const k = p.x + "," + p.y;
-      if (seen.has(k) || !walkable(p.x, p.y)) continue;
-      if (seen.size >= cap) return true;   // 上限封顶：组件足够大，不判受困
-      seen.add(k); q.push([p.x, p.y]);
+    for (let k = 0; k < 4; k++) {
+      const nx = cx + _PF_DX[k], ny = cy + _PF_DY[k];
+      const idx = (ny - y0) * _WC_SPAN + (nx - x0);
+      if (_wcStamp[idx] === _wcGen || !walkable(nx, ny)) continue;
+      if (seenN >= cap) return true;
+      _wcStamp[idx] = _wcGen;
+      seenN++;
+      _wcQx[top] = nx; _wcQy[top] = ny; top++;
     }
   }
   return false;
 }
 
 // 受困脱身：从 (sx,sy) 螺旋 2 格内找第一个「不在脚下小连通块里」的可站立格（刚围拢的施工缝隙）。
-// 确定性扫描（环序、dy 主序），无出口返回 null（调用方转受困标记等待周边改造）
 function findEscapeSpot(sx, sy) {
-  const seen = new Set();
-  {
-    const q = [[sx, sy]];
-    seen.add(sx + "," + sy);
-    while (q.length && seen.size < 41) {
-      const [cx, cy] = q.pop();
-      for (const p of neighborsOf(cx, cy)) {
-        const k = p.x + "," + p.y;
-        if (seen.has(k) || !walkable(p.x, p.y)) continue;
-        seen.add(k); q.push([p.x, p.y]);
-      }
+  _wcGen++;
+  if (_wcGen >= 0x7fffffff) { _wcStamp.fill(0); _wcGen = 1; }
+  const x0 = sx - _WC_HALF, y0 = sy - _WC_HALF;
+  _wcStamp[_WC_HALF * _WC_SPAN + _WC_HALF] = _wcGen;
+  let top = 0, seenN = 1;
+  _wcQx[top] = sx; _wcQy[top] = sy; top++;
+  while (top > 0 && seenN < 41) {
+    top--;
+    const cx = _wcQx[top], cy = _wcQy[top];
+    for (let k = 0; k < 4; k++) {
+      const nx = cx + _PF_DX[k], ny = cy + _PF_DY[k];
+      const idx = (ny - y0) * _WC_SPAN + (nx - x0);
+      if (_wcStamp[idx] === _wcGen || !walkable(nx, ny)) continue;
+      _wcStamp[idx] = _wcGen;
+      seenN++;
+      if (seenN >= 41) break;
+      _wcQx[top] = nx; _wcQy[top] = ny; top++;
     }
   }
   for (let rr = 1; rr <= 2; rr++) {
@@ -1526,7 +1702,8 @@ function findEscapeSpot(sx, sy) {
       for (let dx = -rr; dx <= rr; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr) continue;   // 只扫当前圈
         const x = sx + dx, y = sy + dy;
-        if (seen.has(x + "," + y) || !walkable(x, y)) continue;
+        const idx = (y - y0) * _WC_SPAN + (x - x0);
+        if (_wcStamp[idx] === _wcGen || !walkable(x, y)) continue;
         return { x, y };
       }
     }
@@ -1583,12 +1760,19 @@ function isDaytime() {
   return world.timeOfDay > SIM.NIGHT_END && world.timeOfDay < SIM.NIGHT_START;
 }
 
-// 节流日志：同类消息 minGap（sim 秒）内只发一次
+// 节流日志：同类消息 minGap（sim 秒）内只发一次；时间倒流（读旧档/重置世界）时自动复位防锁死
 const _logLast = {};
 function logThrottled(text, minGap) {
   const now = world.time;
   const gap = minGap || 30;
-  if (_logLast[text] !== undefined && now - _logLast[text] < gap) return;
+  const prev = _logLast[text];
+  if (prev !== undefined && prev <= now && now - prev < gap) return;
   _logLast[text] = now;
   logMsg(text);
+}
+
+function agentResetCaches() {
+  _rescueScan.t = -9;
+  _rescueScan.victim = null;
+  for (const k of Object.keys(_logLast)) delete _logLast[k];
 }

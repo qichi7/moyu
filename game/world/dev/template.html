@@ -15,7 +15,8 @@
   #ui-top {
     position: fixed; top: 0; left: 0; right: 0;
     display: flex; flex-direction: column; gap: 5px; padding: 8px 16px 7px;
-    background: rgba(10, 13, 20, 0.82); border-bottom: 1px solid #1c2333;
+    background: rgba(10, 13, 20, 0.84); border-bottom: 1px solid #1c2333;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     color: #cfd6e4; font-size: 13px; line-height: 1.5; z-index: 10; user-select: none;
   }
   #ui-top .title { font-weight: 600; color: #e8d9a0; letter-spacing: 1px; }
@@ -33,8 +34,9 @@
   .w-pop { width: 64px; }
   .w-food { width: 78px; }
   .w-house { width: 64px; }
-  .w-date { width: 150px; }
+  .w-date { width: 184px; }
   .w-era { width: 110px; }
+  .season-tag { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid #2a3448; background: #141b29; font-weight: 600; }
   #rate-box { width: 110px; }
   #speed-ctl { display: flex; gap: 5px; }
   #zoom-ctl { display: flex; align-items: center; gap: 8px; color: #6b7688; font-size: 12px; }
@@ -44,49 +46,44 @@
   #top-ctl button {
     background: #161c2a; color: #8f9ab0; border: 1px solid #2a3448;
     border-radius: 4px; height: 24px; padding: 0 10px; cursor: pointer; font-size: 12px;
+    transition: color 0.12s, border-color 0.12s, background 0.12s;
   }
-  #top-ctl button:hover { color: #dfe5f0; }
+  #top-ctl button:hover { color: #dfe5f0; border-color: #3d4c68; }
   #top-ctl button.active { background: #2c3a58; color: #fff; border-color: #4a5f8a; }
 
   #log-panel {
-    position: fixed; left: 12px; bottom: 12px; width: 340px; max-height: 200px;
-    background: rgba(10, 13, 20, 0.82); border: 1px solid #1c2333; border-radius: 6px;
+    position: fixed; left: 12px; bottom: 12px; width: 348px; max-height: 214px;
+    background: rgba(10, 13, 20, 0.85); border: 1px solid #1c2333; border-radius: 6px;
     padding: 8px 12px; z-index: 10; overflow: hidden;
   }
-  #log-panel .log-title { color: #e8d9a0; font-size: 12px; margin-bottom: 6px; letter-spacing: 1px; }
-  #logs { max-height: 160px; overflow-y: auto; font-size: 12px; line-height: 1.7; color: #aeb7c9; }
+  .log-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px; }
+  #log-panel .log-title { color: #e8d9a0; font-size: 12px; letter-spacing: 1px; white-space: nowrap; }
+  #log-filters { display: flex; gap: 3px; flex-wrap: nowrap; }
+  .log-tab {
+    background: #121723; color: #6b7688; border: 1px solid #232c40; border-radius: 3px;
+    font-size: 10px; padding: 1px 6px; cursor: pointer; user-select: none; line-height: 1.4;
+  }
+  .log-tab:hover { color: #cfd6e4; border-color: #3a4763; }
+  .log-tab.active { background: #26324c; color: #e8d9a0; border-color: #4a5f8a; }
+  #logs { max-height: 168px; overflow-y: auto; font-size: 12px; line-height: 1.7; color: #aeb7c9; }
   #logs::-webkit-scrollbar { width: 4px; }
   #logs::-webkit-scrollbar-thumb { background: #2a3448; border-radius: 2px; }
-  .log-line .log-t { color: #56617a; margin-right: 6px; }
+  .log-line .log-t { color: #56617a; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .log-loc { color: #d8c384; cursor: pointer; border-bottom: 1px dotted #6c6142; }
+  .log-loc:hover { color: #fff; border-bottom-color: #e8d9a0; }
+  .log-empty { color: #56617a; font-size: 11px; padding: 6px 0; }
 
   #hint {
     position: fixed; right: 12px; bottom: 12px; color: #56617a; font-size: 11px;
-    background: rgba(10, 13, 20, 0.6); padding: 4px 10px; border-radius: 4px; z-index: 10;
+    background: rgba(10, 13, 20, 0.65); padding: 4px 10px; border-radius: 4px; z-index: 10;
   }
   #build-id {
     border: 1px solid #3a4468; color: #8f9ab0; border-radius: 999px;
     font-size: 10px; padding: 1px 8px; white-space: nowrap; line-height: 1.4;
   }
 
-  /* 手机端适配：两行可换行、组间距收紧、面板下移让位、隐藏提示 */
-  @media (max-width: 700px) {
-    #ui-top { padding: 4px 8px; gap: 3px; font-size: 11px; }
-    #top-info, #top-ctl { flex-wrap: wrap; gap: 3px 12px; }
-    .grp { flex-wrap: wrap; gap: 3px 6px; }
-    #ui-top .title, #build-id, #hint { display: none; }
-    .stat { gap: 3px; }
-    #zoom-ctl { gap: 5px; }
-    #zoom-slider { width: 72px; }
-    #top-ctl button { height: 22px; padding: 0 6px; font-size: 11px; }
-    #roster-panel { left: 6px; top: 112px; width: 46vw; max-height: 38vh; font-size: 11px; }
-    #activity-panel { right: 6px; top: 112px; width: 40vw; max-height: 34vh; font-size: 11px; }
-    #log-panel { left: auto; right: 6px; bottom: 8px; width: 52vw; max-height: 18vh; }
-    #logs { max-height: 12vh; }
-    #info-panel { max-width: 46vw; font-size: 11px; }
-  }
-
   #info-panel {
-    position: fixed; min-width: 175px; max-width: 250px;
+    position: fixed; min-width: 185px; max-width: 264px;
     background: rgba(10, 13, 20, 0.94); border: 1px solid #2a3448; border-radius: 6px;
     padding: 8px 14px 8px 12px; color: #cfd6e4; font-size: 12px; z-index: 20;
     line-height: 1.8; box-shadow: 0 4px 16px rgba(0,0,0,0.5);
@@ -94,13 +91,26 @@
   #info-panel.hidden { display: none; }
 
   #roster-panel {
-    position: fixed; left: 12px; top: 78px; width: 186px; max-height: calc(100vh - 180px);
+    position: fixed; left: 12px; top: 78px; width: 196px; max-height: calc(100vh - 306px);
     background: rgba(10, 13, 20, 0.88); border: 1px solid #1c2333; border-radius: 6px;
     padding: 8px 6px; z-index: 9; overflow-y: auto; font-size: 12px; color: #aeb7c9;
   }
   #roster-panel::-webkit-scrollbar { width: 4px; }
   #roster-panel::-webkit-scrollbar-thumb { background: #2a3448; border-radius: 2px; }
-  #roster-panel .roster-title { color: #e8d9a0; letter-spacing: 1px; margin: 0 0 4px 6px; }
+  #roster-panel .roster-title { color: #e8d9a0; letter-spacing: 1px; margin: 0 0 5px 6px; }
+  #roster-search-wrap { position: relative; margin: 0 4px 6px; }
+  #roster-search {
+    width: 100%; height: 23px; background: #101521; color: #dfe5f0;
+    border: 1px solid #253047; border-radius: 4px; padding: 0 20px 0 7px;
+    font-size: 11px; outline: none;
+  }
+  #roster-search:focus { border-color: #4a5f8a; background: #141b2b; }
+  #roster-search::placeholder { color: #56617a; }
+  #roster-search-clear {
+    position: absolute; right: 5px; top: 2px; color: #6b7688; cursor: pointer;
+    font-size: 13px; line-height: 18px; display: none; user-select: none;
+  }
+  #roster-search-clear:hover { color: #fff; }
   .roster-group-head {
     display: flex; justify-content: space-between; align-items: center;
     padding: 3px 6px; border-radius: 4px; cursor: pointer; user-select: none;
@@ -110,21 +120,22 @@
   .roster-names { padding: 1px 0 3px 8px; }
   .roster-name { padding: 2px 6px; border-radius: 3px; cursor: pointer; }
   .roster-name:hover { background: #1c2333; color: #fff; }
-  .roster-name.selected { color: #e8d9a0; }
+  .roster-name.selected { color: #e8d9a0; background: rgba(232, 217, 160, 0.08); }
   .roster-name .nat { color: #56617a; margin-left: 4px; }
   .roster-sec { color: #56617a; font-size: 11px; letter-spacing: 2px; margin: 6px 0 2px 6px; border-top: 1px solid #1c2333; padding-top: 6px; }
-  .roster-res { padding: 2px 6px; color: #8f9ab0; }
+  .roster-sec:first-child { margin-top: 2px; border-top: none; padding-top: 0; }
+  .roster-res { padding: 2px 6px; color: #8f9ab0; line-height: 1.5; }
   .roster-res b { color: #e8d9a0; font-variant-numeric: tabular-nums; }
-  .roster-group-head .lv { color: #6b7688; font-size: 10px; }
+  .roster-group-head .lv { color: #6b7688; font-size: 10px; font-variant-numeric: tabular-nums; }
   .fly-btn {
     cursor: pointer; color: #4a5f8a; padding: 1px 5px; border-radius: 3px;
     border: 1px solid #2a3448; font-size: 11px; user-select: none;
   }
   .fly-btn:hover { color: #fff; background: #2c3a58; border-color: #4a5f8a; }
 
-  /* 世界动态面板：与左侧居民名册对称的右侧活动目录（样式沿用名册深色系） */
+  /* 世界动态面板：与左侧居民名册对称的右侧活动目录 */
   #activity-panel {
-    position: fixed; right: 12px; top: 78px; width: 170px; max-height: calc(100vh - 180px);
+    position: fixed; right: 12px; top: 78px; width: 172px; max-height: calc(100vh - 260px);
     background: rgba(10, 13, 20, 0.88); border: 1px solid #1c2333; border-radius: 6px;
     padding: 8px 6px; z-index: 9; overflow-y: auto; font-size: 12px; color: #aeb7c9;
   }
@@ -137,20 +148,111 @@
   .act-row.zero { color: #4a5366; cursor: default; }
   .act-row.zero:hover { background: none; color: #4a5366; }
 
-  /* 三面板折叠：标题可点击，collapsed 时仅隐藏内容区（标题常驻，▾/▸ 由 JS 同步） */
-  #roster-panel .roster-title, #log-panel .log-title, #activity-panel .panel-title {
+  /* 交互式世界微缩图（v0.8.0 纯观察者导航：展示已探索疆域/聚落/船队/台风/当前视口，点击或拖拽平滑移镜） */
+  #minimap-panel {
+    position: fixed; right: 12px; bottom: 42px; width: 172px;
+    background: rgba(10, 13, 20, 0.88); border: 1px solid #1c2333; border-radius: 6px;
+    padding: 7px 7px 6px; z-index: 10; font-size: 12px; color: #aeb7c9; user-select: none;
+  }
+  #minimap-panel .panel-title {
+    color: #e8d9a0; letter-spacing: 1px; margin: 0 0 5px 2px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  #minimap-panel .mm-sub { color: #56617a; font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #minimap-body { display: flex; flex-direction: column; gap: 4px; }
+  #minimap-cv {
+    width: 156px; height: 112px; display: block; background: #05070c;
+    border: 1px solid #232c40; border-radius: 4px; cursor: crosshair;
+    image-rendering: pixelated; touch-action: none;
+  }
+
+  /* 四面板折叠：标题可点击，collapsed 时仅隐藏内容区（标题常驻，▾/▸ 由 JS 同步） */
+  #roster-panel .roster-title, #log-panel .log-title, #activity-panel .panel-title, #minimap-panel .panel-title {
     cursor: pointer; user-select: none;
   }
+  #roster-panel.collapsed #roster-search-wrap,
   #roster-panel.collapsed #roster-body,
+  #log-panel.collapsed #log-filters,
   #log-panel.collapsed #logs,
-  #activity-panel.collapsed #activity-body { display: none; }
+  #activity-panel.collapsed #activity-body,
+  #minimap-panel.collapsed #minimap-body { display: none; }
 
-  #info-panel .ip-title { color: #e8d9a0; font-weight: 600; margin-bottom: 2px; }
+  /* 手机端适配：两行可换行、组间距收紧、面板下移让位、隐藏提示 */
+  @media (max-width: 700px) {
+    #ui-top { padding: 4px 8px; gap: 3px; font-size: 11px; }
+    #top-info, #top-ctl { flex-wrap: wrap; gap: 3px 12px; }
+    .grp { flex-wrap: wrap; gap: 3px 6px; }
+    #ui-top .title, #build-id, #hint { display: none; }
+    .stat { gap: 3px; }
+    #zoom-ctl { gap: 5px; }
+    #zoom-slider { width: 72px; }
+    #top-ctl button { height: 22px; padding: 0 6px; font-size: 11px; }
+    #roster-panel { left: 6px; top: 112px; width: 46vw; max-height: 38vh; font-size: 11px; }
+    #activity-panel { right: 6px; top: 112px; width: 42vw; max-height: 32vh; font-size: 11px; }
+    #minimap-panel { display: none; }
+    #log-panel { left: 6px; right: 6px; bottom: 8px; width: auto; max-height: 19vh; }
+    #logs { max-height: 12vh; }
+    #info-panel { max-width: 54vw; font-size: 11px; }
+  }
+
+  #info-panel .ip-title { color: #e8d9a0; font-weight: 600; margin-bottom: 2px; padding-right: 68px; }
   #info-panel .ip-title .ip-sub { color: #8a93a8; font-weight: 400; font-size: 10px; margin-left: 5px; }
   #info-panel .ip-line { color: #aeb6c6; margin: 2px 0; line-height: 1.45; }
   #info-panel .ip-line b { color: #d8dee9; font-weight: 500; }
   #info-panel .ip-tag { color: #8a93a8; }
+  #info-panel .ip-link { color: #e8d9a0; cursor: pointer; border-bottom: 1px dotted #6c6142; }
+  #info-panel .ip-link:hover { color: #ffffff; border-bottom-color: #e8d9a0; }
   #info-panel .ip-sec { color: #5f6b80; font-size: 9px; letter-spacing: 2px; margin: 6px 0 3px; border-top: 1px solid #232c40; padding-top: 5px; }
+
+  /* 沉浸纯享观景模式（v0.9.0：一键隐藏全部 HUD 面板，仅留纯净动态像素世界与右上角轻浮退出钮） */
+  body.zen-mode #ui-top,
+  body.zen-mode #roster-panel,
+  body.zen-mode #activity-panel,
+  body.zen-mode #log-panel,
+  body.zen-mode #minimap-panel,
+  body.zen-mode #hint,
+  body.zen-mode #info-panel { display: none !important; }
+  #zen-exit {
+    position: fixed; top: 12px; right: 14px; z-index: 55;
+    background: rgba(10, 13, 20, 0.72); color: #cfd6e4; border: 1px solid #2a3448;
+    border-radius: 999px; padding: 4px 12px; font-size: 11px; cursor: pointer;
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); user-select: none;
+  }
+  #zen-exit:hover { color: #ffffff; border-color: #4a5f8a; background: rgba(22, 28, 42, 0.9); }
+  #zen-exit.hidden { display: none; }
+
+  /* 世界图鉴与统计弹窗（v0.9.0 纯观察者全景仪表盘） */
+  .atlas-box { width: min(760px, 95vw); }
+  .atlas-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  .atlas-kpi { background: #0d1320; border: 1px solid #222b3e; border-radius: 6px; padding: 7px 10px; }
+  .atlas-kpi .ak-lab { color: #6b7688; font-size: 10px; }
+  .atlas-kpi .ak-val { color: #e8d9a0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .atlas-kpi .ak-sub { color: #7e8a9e; font-size: 10px; margin-top: 1px; }
+  #atlas-chart-wrap { background: #0b101b; border: 1px solid #222b3e; border-radius: 6px; padding: 8px 10px 6px; margin-bottom: 10px; }
+  .atlas-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: #8f9ab0; margin-bottom: 5px; align-items: center; }
+  .atlas-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  #atlas-cv { width: 100%; height: 156px; display: block; }
+  .atlas-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .atlas-tab {
+    background: #141b2a; color: #8f9ab0; border: 1px solid #263148; border-radius: 5px;
+    padding: 4px 11px; font-size: 12px; cursor: pointer; user-select: none;
+  }
+  .atlas-tab:hover { color: #ffffff; border-color: #3d4c68; }
+  .atlas-tab.active { background: #283654; color: #e8d9a0; border-color: #4a5f8a; }
+  #atlas-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; max-height: 230px; overflow-y: auto; padding-right: 2px; }
+  .atlas-card {
+    background: #0e1422; border: 1px solid #222b3e; border-radius: 6px; padding: 7px 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .atlas-card.clickable { cursor: pointer; }
+  .atlas-card.clickable:hover { border-color: #4a5f8a; background: #141d30; }
+  .atlas-card .ac-title { color: #dfe5f0; font-size: 12px; font-weight: 500; }
+  .atlas-card .ac-desc { color: #788397; font-size: 11px; margin-top: 2px; }
+  .atlas-card .ac-go { color: #e8d9a0; font-size: 11px; white-space: nowrap; }
+  @media (max-width: 700px) {
+    .atlas-kpis { grid-template-columns: repeat(2, 1fr); }
+    #atlas-list { grid-template-columns: 1fr; }
+  }
   /* 四维状态条：2×2 紧凑网格（标签在左、条在右），一屏看完生存状态 */
   #info-panel .ip-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 4px 0; }
   #info-panel .ip-b { display: flex; align-items: center; gap: 5px; min-width: 0; }
@@ -158,7 +260,7 @@
   #info-panel .ip-b .ip-bar { flex: 1; margin: 0; min-width: 0; }
   #info-panel .ip-bar { height: 5px; background: #1c2333; border-radius: 3px; overflow: hidden; margin: 3px 0 7px; }
   #info-panel .ip-bar > div { height: 100%; border-radius: 3px; }
-  /* 死亡广播（v0.5.9）：被跟随的小人死亡时全屏横幅昭告——姓名/死因/地点/时间，点击致哀 */
+  /* 死亡广播（v0.5.9）：被选中的小人或动物离世时全屏横幅昭告——姓名/死因/地点/时间，点击致哀 */
   #death-broadcast {
     position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 60;
     background: rgba(26,13,15,0.94); border: 1px solid #7a3a3a; border-radius: 8px;
@@ -200,6 +302,7 @@
   .modal-close:hover { color: #fff; }
   .modal-body { padding: 10px 14px 14px; color: #aeb6c6; font-size: 12px; }
   /* 更新日志（v0.6.5）：一条 = 版本号+标题（高亮）+ 破折号一句描述 */
+  #changelog-modal .cl-line { margin: 4px 0; line-height: 1.65; }
   #changelog-modal .cl-line b { color: #d8dee9; font-weight: 600; }
   /* 读档确认弹窗（v0.7.0）：复用 modal 结构，按钮沿用顶栏深色系 */
   #confirm-modal .modal-box { width: min(400px, 92vw); }
@@ -210,7 +313,7 @@
   #confirm-modal button:hover { color: #fff; border-color: #3d4c68; }
   .help-sec { color: #8a93a8; font-size: 10px; letter-spacing: 2px; margin: 10px 0 4px; }
   .help-sec:first-child { margin-top: 0; }
-  .help-grid { display: grid; grid-template-columns: 72px 1fr; gap: 5px 10px; }
+  .help-grid { display: grid; grid-template-columns: 76px 1fr; gap: 5px 10px; }
   .help-grid span:nth-child(odd) { color: #d8dee9; }
   #info-close {
     position: absolute; top: 2px; right: 7px; background: none; border: none;
@@ -218,7 +321,7 @@
   }
   #info-close:hover { color: #fff; }
   #follow-btn {
-    position: absolute; top: 2px; right: 24px; background: #161c2a; border: 1px solid #2a3448;
+    position: absolute; top: 4px; right: 24px; background: #161c2a; border: 1px solid #2a3448;
     color: #8f9ab0; border-radius: 3px; font-size: 10px; padding: 1px 6px; cursor: pointer;
   }
   #follow-btn:hover { color: #fff; border-color: #4a5f8a; }
@@ -265,7 +368,7 @@
       <span class="stat w-house"><span class="lab">房屋</span><b id="stat-houses">0</b></span>
     </span>
     <span class="grp">
-      <span class="stat w-date"><span class="lab">历法</span><b id="stat-date">1年1月</b><b id="stat-clock">--:--</b></span>
+      <span class="stat w-date"><span class="lab">历法</span><b id="stat-date">1年1月</b><span id="stat-season" class="season-tag">春</span><b id="stat-clock">--:--</b></span>
       <span class="stat w-era"><span class="lab">时代</span><b id="stat-era">蛮荒时代</b></span>
     </span>
     <span class="grp">
@@ -274,7 +377,7 @@
   </div>
   <div id="top-ctl">
     <span class="grp grp-view">
-      <button id="go-home">回原点</button>
+      <button id="go-home" title="平滑飞回主岛（快捷键 H / 0）">回原点</button>
       <span id="zoom-ctl">
         <span class="lab">缩放</span>
         <input type="range" id="zoom-slider" min="0.1" max="6" step="0.1" value="1.6">
@@ -300,6 +403,8 @@
       <input type="file" id="load-file" accept="image/png" style="display:none">
     </span>
     <span class="grp">
+      <button id="atlas-btn" title="世界图鉴与文明统计曲线（快捷键 G）">📊 图鉴</button>
+      <button id="zen-btn" title="沉浸纯享观景模式（快捷键 V）">👁 沉浸</button>
       <button id="help-btn" title="玩法教程">教程</button>
       <button id="changelog-btn" title="更新日志">日志</button>
       <button id="demo-btn" title="机制演示（会暂停主世界）">▶ 演示</button>
@@ -312,26 +417,35 @@
   <div class="modal-box">
     <div class="modal-head">玩法教程<span class="modal-close" data-close="help-modal">×</span></div>
     <div class="modal-body">
-      <div class="help-sec">基础操作</div>
+      <div class="help-sec">基础观察操作（零干预模拟）</div>
       <div class="help-grid">
-        <span>平移视角</span><span>按住鼠标 / 单指拖拽</span>
+        <span>平移视角</span><span>按住鼠标 / 单指拖拽，或在右下微缩图上点击 / 拖动移镜</span>
         <span>缩放</span><span>滚轮（鼠标锚）· 双指捏合（触屏）· 顶栏滑轴 0.1×~6×</span>
-        <span>回原点</span><span>顶栏「回原点」按钮——平滑飞回主岛（四角定位的家）</span>
+        <span>回原点</span><span>顶栏「回原点」按钮或 H / 0 键——平滑飞回主岛</span>
         <span>暂停 / 变速</span><span>空格暂停；1/2/3/4/5 键 = 1×/2×/10×/100×/1000×；顶栏同款按钮</span>
-        <span>查看一切</span><span>点击小人 / 动物 / 地块：信息框显示状态、四维条、背包、地块归属与进度</span>
-        <span>视角跟随</span><span>信息框「跟随视角」按钮或 F 键——相机锁定选中生物（v0.5.9：被跟随者去世会全屏讣告）</span>
+        <span>查看一切</span><span>点击小人 / 动物 / 商船与帆船 / 奇观与地块：查看状态、四维条、挚友、背包、商船货单、奇观增益、聚落繁荣度与农田节令；选中居民行走时浮现足迹路径</span>
+        <span>图鉴统计</span><span>顶栏「📊 图鉴」或 G 键——查看人口/存粮/心情/聚落历史折线图，以及奇观、海上商船队、珍稀生灵、长寿名人的飞达名录</span>
+        <span>沉浸观景</span><span>顶栏「👁 沉浸」或 V 键——隐藏全部界面面板，壁纸级纯享观景（按 V / Esc 或右上浮钮恢复）</span>
+        <span>视角跟随</span><span>信息框「跟随视角」按钮或 F 键——相机锁定选中目标（离世时全屏讣告）；Esc 键依次关闭弹窗、信息框或沉浸模式</span>
+      </div>
+      <div class="help-sec">四季、商贸与四大奇观（v0.9.0）</div>
+      <div class="help-grid">
+        <span>四季流转</span><span>一年 12 个月流转春/夏/秋/冬：春花漫野（春耕 ×1.12、赏花 ×1.25）、夏夜流萤（近海鱼汛 ×0.8）、秋林红叶（秋收 ×1.18）、冬霜围炉（农田 ×0.85）</span>
+        <span>城际商船</span><span>多座聚落进入城邦时代后，富余港会自动派出红白条纹商船跨海运送粮/木/石/麦酒/果汁/咖啡支援紧缺港，抵港卸货令居民欣喜</span>
+        <span>奇观地标</span><span>篝火广场（夜间围炉暖心省力）、海岸灯塔（夜间旋转探照灯，32 格海域船速 ×1.18 且省粮）、风车磨坊（周边农田成熟 ×1.2 且收成 +1）、星象台奇观（繁荣 +8、视野 +3 格、流星夜观星回甘翻倍）</span>
+        <span>挚友羁绊</span><span>并肩劳作或围坐篝火夜话的居民会结为挚友，同行时心情持续回甘（信息框点击挚友名可直接跳转）</span>
       </div>
       <div class="help-sec">顶栏操作</div>
       <div class="help-grid">
-        <span>两行布局</span><span>上行=世界状态：人口 / 存粮 / 房屋 / 历法（日期+时钟）/ 时代（调试时另有实际速率）；下行=操作：左侧回原点与缩放滑轴 0.1×~6×，右侧变速 / 音效 / 教程 / 日志 / 演示</span>
+        <span>两行布局</span><span>上行=世界状态：人口 / 存粮 / 房屋 / 历法（日期+时钟）/ 时代（高倍速时显示实际速率）；下行=操作：左侧回原点与缩放滑轴 0.1×~6×，右侧变速 / 音效 / 存档读档 / 教程 / 日志 / 演示</span>
         <span>分组徽章</span><span>标题旁是版本徽章；同功能按组就近排列，组与组之间留白分隔</span>
       </div>
-      <div class="help-sec">面板与定位</div>
+      <div class="help-sec">四面板与定位</div>
       <div class="help-grid">
-        <span>居民名册</span><span>左栏按地区分组：点名字定位 + 对话框；点 ▸/▾ 折叠；点 ⌖ 飞往地区中心</span>
-        <span>定位岛屿</span><span>名册「已命名岛屿 / 未知岛屿」条目或 ⌖ 按钮直接飞到该岛</span>
-        <span>世界动态</span><span>右栏实时活动目录（航海/喝酒/游玩/抑郁…），点行随机定位一名参与者并跟随；多人同做一事会轮播</span>
-        <span>世界纪事</span><span>左下事件流；三块面板标题都可折叠</span>
+        <span>居民名册</span><span>左栏支持按姓名 / 职业 / 喜好 / 地区实时搜索筛选；按地区分组展示人口与库存，点名字飞往并检视，点 ⌖ 飞往地区中心</span>
+        <span>世界微缩图</span><span>右下角实时缩略全图（M 键折叠）：显示已探索海陆、聚落标记、航行船队、台风圈与当前相机视口框，点击或拖拽即可跨海移镜</span>
+        <span>世界动态</span><span>右栏实时活动目录（航海/喝酒/游玩/抑郁…），点行随机定位一名参与者；多人同做一事自动轮播姓名</span>
+        <span>世界纪事</span><span>左下事件流：支持「全部/城建/探索/生态/人生」分类筛选，点击带下划线的聚落名或坐标可直接飞往事发地；四块面板标题皆可点击折叠</span>
       </div>
       <div class="help-sec">心情与乐事</div>
       <div class="help-grid">
@@ -345,7 +459,7 @@
       </div>
       <div class="help-sec">天象与气候</div>
       <div class="help-grid">
-        <span>流星夜空</span><span>夜晚偶有流星划过——清醒的人看见了心情微涨</span>
+        <span>流星夜空</span><span>夜晚偶有流星划过——清醒的人看见了心情微涨；夜幕下亮窗屋舍与月光花泛起柔光</span>
         <span>迁徙</span><span>兽群、候鸟与鲸群会周期性远行迁徙，来去有时</span>
         <span>气候带</span><span>定居区北缘越走越冷：草地现细碎雪迹、海面飘薄冰痕、山树与屋顶尖戴雪帽；南缘草地见枯迹——痕迹随深入渐密，无变色分区；农场与采集轻微放缓</span>
         <span>洋流</span><span>海上洋流顺流提速、逆流减速，出航看流向</span>
@@ -406,6 +520,8 @@
       <div class="cl-line"><b>v0.6.18 时代提速</b>——聚落升级线下调（城镇 36 / 城市 90 分），疆土每 30 人生长一片——酒坊、岛际大桥与游乐园有望在自然演化中更早出现</div>
       <div class="cl-line"><b>v0.6.19 气候贴花精修</b>——雪迹/冰痕/枯迹更细腻克制（范围收窄、交界干净），新增房顶积雪与山树雪帽点缀边疆</div>
       <div class="cl-line"><b>v0.7.0 存档与读档</b>——顶栏「存档/读档」：世界状态藏进 PNG 图片元数据（图片即已点亮地图），读档确认覆盖后完整还原进度与随机序列；新版本兼容旧存档</div>
+      <div class="cl-line"><b>v0.8.0 全景观察与引擎提速</b>——新增交互式世界微缩图（点击/拖拽跨海移镜）、居民名册实时搜索、世界纪事五分类筛选与地名坐标一键飞达、海上船只与聚落粮仓深度检视、选中居民行进路线指引；补齐晨昏金辉、夜灯与月光花柔光、航船尾迹、工坊炊烟与农田丰收闪光，并大幅提升后期百倍/千倍速模拟流畅度</div>
+      <div class="cl-line"><b>v0.9.0 四季商帆 · 奇观与百态</b>——画面与玩法全面升级：新增春/夏/秋/冬四季节令循环与生态粒子（春花瓣、夏夜萤火虫、秋林红叶、冬霜浓烟）、昼夜太阳斜影投射、虚空夜空繁星与浅海珊瑚礁；新增篝火广场、海岸灯塔（夜间 360° 探照领航）、风车磨坊（四翼旋转惠农增产）与全域奇观星象台；新增城际海上商船队跨岛调配富余物资、居民挚友羁绊与微表情气泡；新增「📊 世界图鉴与统计」历史趋势图弹窗、「👁 沉浸观赏模式」（V 键）及 17 主题机制演示</div>
     </div>
   </div>
 </div>
@@ -446,21 +562,70 @@
   </div>
 </div>
 
+<!-- 世界图鉴与统计弹窗（v0.9.0：纯观察者历史折线图 + 奇观/商船/珍稀生灵/长者挚友一键飞达名录） -->
+<div id="atlas-modal" class="modal hidden">
+  <div class="modal-box atlas-box">
+    <div class="modal-head">世界图鉴与文明统计<span class="modal-close" data-close="atlas-modal">×</span></div>
+    <div class="modal-body">
+      <div id="atlas-kpis" class="atlas-kpis"></div>
+      <div id="atlas-chart-wrap">
+        <div class="atlas-legend">
+          <span><i style="background:#e8d9a0"></i>人口</span>
+          <span><i style="background:#7ad08a"></i>总存粮</span>
+          <span><i style="background:#7ab8ff"></i>平均心情</span>
+          <span><i style="background:#f0a060"></i>聚落数</span>
+          <span id="atlas-span" style="margin-left:auto;color:#5f6b80;font-size:10px"></span>
+        </div>
+        <canvas id="atlas-cv" width="700" height="156"></canvas>
+      </div>
+      <div id="atlas-tabs" class="atlas-tabs">
+        <span class="atlas-tab active" data-atab="wonders">奇观与地标</span>
+        <span class="atlas-tab" data-atab="fleet">海上商船与舰队</span>
+        <span class="atlas-tab" data-atab="rare">珍稀生灵名录</span>
+        <span class="atlas-tab" data-atab="notables">长寿与挚友</span>
+      </div>
+      <div id="atlas-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="zen-exit" class="hidden" title="退出沉浸纯享模式（快捷键 V / Esc）">👁 退出沉浸 (V)</div>
+
 <div id="log-panel">
-  <div class="log-title" id="log-title">▾ 世界纪事</div>
+  <div class="log-head">
+    <div class="log-title" id="log-title">▾ 世界纪事</div>
+    <div id="log-filters">
+      <span class="log-tab active" data-cat="all">全部</span>
+      <span class="log-tab" data-cat="city">城建</span>
+      <span class="log-tab" data-cat="explore">探索</span>
+      <span class="log-tab" data-cat="eco">生态</span>
+      <span class="log-tab" data-cat="life">人生</span>
+    </div>
+  </div>
   <div id="logs"></div>
 </div>
 
-<div id="hint">拖拽平移 · 滚轮/滑轴缩放 · 空格暂停 · 1/2/3/4 变速 · 拖到虚空探索发现新大陆</div>
+<div id="hint">拖拽平移 · 滚轮缩放 · 空格暂停 · 1~5 变速 · G 图鉴 · V 沉浸 · F 跟随 · M 微缩图 · H 回原点</div>
 
 <div id="roster-panel">
   <div class="roster-title" id="roster-title">▾ 居民名册</div>
+  <div id="roster-search-wrap">
+    <input type="text" id="roster-search" placeholder="搜索姓名 / 职业 / 喜好 / 地区…" autocomplete="off">
+    <span id="roster-search-clear" title="清空搜索">×</span>
+  </div>
   <div id="roster-body"></div>
 </div>
 
 <div id="activity-panel">
   <div class="panel-title" id="activity-title">▾ 世界动态</div>
   <div id="activity-body"></div>
+</div>
+
+<div id="minimap-panel">
+  <div class="panel-title" id="minimap-title"><span>▾ 世界微缩图</span><span class="mm-sub" id="minimap-coords">0, 0</span></div>
+  <div id="minimap-body">
+    <canvas id="minimap-cv" width="156" height="112"></canvas>
+  </div>
 </div>
 
 <div id="death-broadcast" class="hidden" title="点击致哀"></div>

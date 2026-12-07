@@ -28,22 +28,26 @@ onEvent("discovery", isl => {
 // 全局：离 (x,y) 最近的进食点（主粮仓 + 新区粮仓 + 农田）
 // exclude: 排除与该坐标重合的粮仓（测锚点自身缺粮程度时用）
 function nearestFoodTo(x, y, exclude) {
-  let best = world.store;
-  let bestD = Math.abs(world.store.x - x) + Math.abs(world.store.y - y);
-  const consider = (px, py) => {
-    if (exclude && px === exclude.x && py === exclude.y) return;
-    const d = Math.abs(px - x) + Math.abs(py - y);
-    if (d < bestD) { bestD = d; best = { x: px, y: py }; }
-  };
-  for (const f of world.farms) {
+  let bestX = world.store.x, bestY = world.store.y, useStore = true;
+  let bestD = Math.abs(bestX - x) + Math.abs(bestY - y);
+  const ex = !!exclude, exX = ex ? exclude.x : 0, exY = ex ? exclude.y : 0;
+  const farms = world.farms;
+  for (let i = 0; i < farms.length; i++) {
+    const f = farms[i];
     if (f.crop === "coffee") continue;   // 咖啡田不产粮：不算进食点
-    consider(f.x, f.y);
+    if (ex && f.x === exX && f.y === exY) continue;
+    const d = Math.abs(f.x - x) + Math.abs(f.y - y);
+    if (d < bestD) { bestD = d; bestX = f.x; bestY = f.y; useStore = false; }
   }
-  for (const h of world.houses) {
+  const houses = world.houses;
+  for (let i = 0; i < houses.length; i++) {
+    const h = houses[i];
     if (!h.granary) continue;
-    consider(h.x, h.y);
+    if (ex && h.x === exX && h.y === exY) continue;
+    const d = Math.abs(h.x - x) + Math.abs(h.y - y);
+    if (d < bestD) { bestD = d; bestX = h.x; bestY = h.y; useStore = false; }
   }
-  return { spot: best, dist: bestD };
+  return { spot: useStore ? world.store : { x: bestX, y: bestY }, dist: bestD };
 }
 
 // 一群点的重心
@@ -141,6 +145,56 @@ function settlementFacility(s, type) {
 // 饮品链库存全域汇总（water/juice/beer/coffee/beans：逐城 ensureStock 兜底后求和，世界不设全局池）
 function totalStockOf(res) {
   return world.settlements.reduce((sum, s) => sum + (ensureStock(s)[res] || 0), 0);
+}
+
+// 确定性零 rand 地标选址（v0.9.0：海岸灯塔取临海草地/沙滩；星象台优先临山高地，回退开阔草地）
+function coastalLandmarkSpot(cx, cy, maxR, busy) {
+  for (let r = 3; r <= maxR; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = cx + dx, y = cy + dy;
+      if (busy && busy.has(x + "," + y)) continue;
+      const t = tileAt(x, y);
+      if (t !== T.GRASS && t !== T.SAND) continue;
+      if (nearAny(x, y, [T.LIGHTHOUSE, T.DOCK, T.HOUSE], 2)) continue;
+      const hasSea = tileAt(x + 1, y) === T.WATER || tileAt(x - 1, y) === T.WATER ||
+                     tileAt(x, y + 1) === T.WATER || tileAt(x, y - 1) === T.WATER ||
+                     tileAt(x + 1, y) === T.DEEP || tileAt(x - 1, y) === T.DEEP ||
+                     tileAt(x, y + 1) === T.DEEP || tileAt(x, y - 1) === T.DEEP;
+      if (hasSea) return { x, y };
+    }
+  }
+  return null;
+}
+function highlandLandmarkSpot(cx, cy, maxR, busy) {
+  for (let r = 2; r <= maxR; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = cx + dx, y = cy + dy;
+      if (busy && busy.has(x + "," + y)) continue;
+      if (tileAt(x, y) !== T.GRASS) continue;
+      if (nearAny(x, y, [T.MOUNTAIN, T.CLIFF], 1) && !nearAny(x, y, [T.HOUSE, T.SITE], 1)) return { x, y };
+    }
+  }
+  return expandSpot({ x: cx, y: cy }, 3, maxR, T.GRASS, busy);
+}
+function coastalWaterNear(cx, cy, maxR) {
+  for (const d of world.docks) {
+    if (Math.abs(d.x - cx) + Math.abs(d.y - cy) <= maxR) {
+      const w = neighborsOf(d.x, d.y).find(p => tileAt(p.x, p.y) === T.WATER || tileAt(p.x, p.y) === T.DEEP);
+      if (w) return w;
+    }
+  }
+  for (let r = 1; r <= maxR; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = cx + dx, y = cy + dy;
+      const t = tileAt(x, y);
+      if (t !== T.WATER && t !== T.DEEP) continue;
+      if (walkable(x + 1, y) || walkable(x - 1, y) || walkable(x, y + 1) || walkable(x, y - 1)) return { x, y };
+    }
+  }
+  return null;
 }
 
 function plannerTick() {
@@ -626,6 +680,92 @@ function plannerTick() {
       }
     }
   }
+  // 2f2b. 地标与奇观（v0.9.0：篝火广场/风车磨坊/海岸灯塔/星象台——全确定性选址，零 rand 消耗）
+  {
+    const busyL = new Set(tasks.list.filter(k => !k.done).map(k => k.x + "," + k.y));
+    for (const s of world.settlements) {
+      const g = world.houses.find(h => h.granary && ownerSettle(h.x, h.y) === s) || s;
+      // ① 篝火广场（era≥1·pop≥20，每城一座）：夜间暖意回心情+省精力
+      if (world.era >= 1 && pop >= (SIM.BONFIRE_POP_MIN || 20) && !settlementFacility(s, T.BONFIRE) &&
+          tasksPending("BONFIRE", true).length < 1) {
+        const b = expandSpot(g, 2, 8, T.GRASS, busyL);
+        if (b) { tasksAdd({ type: "BONFIRE", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
+      // ② 风车磨坊（era≥2·pop≥16，每城有 ≥3 块农田时立一座）：周边农田成熟×1.2 且粮田收成 +1
+      if (world.era >= 2 && pop >= (SIM.WINDMILL_POP_MIN || 16) && !settlementFacility(s, T.WINDMILL) &&
+          !world.windmills.some(w => ownerSettle(w.x, w.y) === s) && tasksPending("WINDMILL", true).length < 1) {
+        const lf = localFacilities(world.farms, s);
+        if (lf.length >= 3) {
+          const b = expandSpot(lf[0], 1, 6, T.GRASS, busyL) || expandSpot(g, 2, 9, T.GRASS, busyL);
+          if (b) { tasksAdd({ type: "WINDMILL", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+        }
+      }
+      // ③ 海岸灯塔（era≥2·pop≥18，沿海聚落各一座）：近海 32 格船队提速 ×1.18 且远航省粮 15%
+      if (world.era >= 2 && pop >= (SIM.LIGHTHOUSE_POP_MIN || 18) &&
+          !world.lighthouses.some(l => Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= 24) &&
+          tasksPending("LIGHTHOUSE", true).length < 1) {
+        const b = coastalLandmarkSpot(s.x, s.y, 18, busyL);
+        if (b) { tasksAdd({ type: "LIGHTHOUSE", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
+    }
+    // ④ 星象台奇观（era≥3·pop≥28，全域唯一）：流星观星喜悦翻倍 + 探险点亮视野 +3 + 城市繁荣度 +8
+    if (world.era >= 3 && pop >= (SIM.OBSERVATORY_POP_MIN || 28) && world.observatories.length === 0 &&
+        tasksPending("OBSERVATORY", true).length < 1 && world.settlements.length > 0) {
+      const topCity = world.settlements.slice().sort((a, b) => (b.level || 0) - (a.level || 0))[0];
+      const b = highlandLandmarkSpot(topCity.x, topCity.y, 14, busyL);
+      if (b) {
+        tasksAdd({ type: "OBSERVATORY", x: b.x, y: b.y });
+        logMsg(`规划署在「${topCity.name}」选址筹建文明奇观——星象台！`);
+      }
+    }
+  }
+  // 2f2c. 城际海上商船队（v0.9.0：多城格局下富余港自动向紧缺港派发商船，零 rand 确定性调度）
+  if (world.era >= 1 && world.settlements.length >= 2 && world.time - _tradeCd >= (SIM.TRADE_CD || 45)) {
+    _tradeCd = world.time;
+    const activeTrades = world.ships.filter(s => s.trade && s.state === "trading").length;
+    if (activeTrades < (SIM.TRADE_SHIP_CAP || 3)) {
+      const items = ["food", "wood", "stone", "beer", "juice", "coffee"];
+      let dispatched = false;
+      for (let ii = 0; ii < items.length && !dispatched; ii++) {
+        const item = items[ii];
+        const surp = (SIM.TRADE_SURPLUS && SIM.TRADE_SURPLUS[item]) || 50;
+        const defc = (SIM.TRADE_DEFICIT && SIM.TRADE_DEFICIT[item]) !== undefined ? SIM.TRADE_DEFICIT[item] : 10;
+        const batch = (SIM.TRADE_BATCH && SIM.TRADE_BATCH[item]) || 10;
+        let src = null, srcAmt = -1, dst = null, dstAmt = 1e9;
+        for (const s of world.settlements) {
+          const v = ensureStock(s)[item] || 0;
+          if (v >= surp && v > srcAmt) { srcAmt = v; src = s; }
+        }
+        if (!src) continue;
+        for (const s of world.settlements) {
+          if (s === src || Math.hypot(s.x - src.x, s.y - src.y) < 12) continue;
+          const v = ensureStock(s)[item] || 0;
+          const enRoute = world.ships.some(sh => sh.trade && sh.state === "trading" && sh.toName === s.name && sh.cargoItem === item);
+          if (v <= defc && !enRoute && v < dstAmt) { dstAmt = v; dst = s; }
+        }
+        if (!dst) continue;
+        const wFrom = coastalWaterNear(src.x, src.y, 22);
+        const wTo = coastalWaterNear(dst.x, dst.y, 22);
+        if (wFrom && wTo) {
+          const amt = Math.min(batch, Math.floor((ensureStock(src)[item] || 0) - defc));
+          if (amt > 0) {
+            ensureStock(src)[item] -= amt;
+            jointStockDirty();
+            world.ships.push({
+              x: wFrom.x + 0.5, y: wFrom.y + 0.5,
+              ang: Math.atan2(wTo.y - wFrom.y, wTo.x - wFrom.x),
+              sailor: null, trade: true, state: "trading",
+              fromName: src.name, toName: dst.name,
+              fromX: wFrom.x, fromY: wFrom.y, toX: wTo.x, toY: wTo.y,
+              cargoItem: item, cargoAmt: amt, born: world.time, dist: 0,
+            });
+            logMsg(`商船队满载 ${amt} 份${TRADE_ITEM_CN[item] || item}自「${src.name}」启航，驶向「${dst.name}」。`);
+            dispatched = true;
+          }
+        }
+      }
+    }
+  }
   // 2f3. 岛际大桥（v0.5.1）：已命名岛屿两两邻近（中心距 ≤50）→ 沿两岛中心连线架跨海大桥——
   //      海上段全部架桥（浅海/深海皆可架），corridor 链式生长直达对岸即停；同一对岛只修一条
   if (world.era >= 2 && world.time - _interBridgeCd > 30 && tasksPending("BRIDGE", true).length < 30) {
@@ -796,10 +936,11 @@ function plannerTick() {
     t.freezeAge = (t.freezeAge || 0) + SIM.PLANNER_INTERVAL;
     t.freezeTotal = (t.freezeTotal || 0) + SIM.PLANNER_INTERVAL;   // 永不重置的冻结累计（60s 自愈会清 freezeAge——放弃判定要用它）
 
-    // 新式饮品建筑与建房同款：累计冻结 180s 仍无法施工 → 放弃恢复草地，释放名额（防堵死饮品链）
+    // 新式饮品建筑与地标同款：累计冻结 180s 仍无法施工 → 放弃恢复草地，释放名额
     if (t.freezeAge >= 180 && (t.type === "BUILD" || t.type === "FARM" || t.type === "FILL" ||
         t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
-        t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA")) {
+        t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA" ||
+        t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY")) {
       setTile(t.x, t.y, t.type === "FILL" ? T.WATER : T.GRASS);   // 填海放弃恢复为水
       tasks.list.splice(i, 1);
       logThrottled("规划署放弃了一处无法施工的地块。", 60);
@@ -830,6 +971,7 @@ function plannerTick() {
     if (t.freezeAge < 60) continue;
     t.freezeAge = 0;
     t.blockedCount = 0;
+    bumpTaskVer();
     if (t.type !== "DIG") continue;   // 只有开凿需要横向扩宽（凹形山壁卡死），水路已改用桥线
     if (tasksPending("DIG").length >= 40) continue;   // 自愈扩宽总量护栏：冻结 DIG 的 5×5 撒种不再无界繁衍
     for (let dy2 = -2; dy2 <= 2; dy2++) {
@@ -863,6 +1005,10 @@ function plannerTick() {
     for (const f of world.farms) {
       if (Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 2;
     }
+    for (const b of (world.bonfires || [])) if (Math.abs(b.x - s.x) + Math.abs(b.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 3;
+    for (const w of (world.windmills || [])) if (Math.abs(w.x - s.x) + Math.abs(w.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
+    for (const l of (world.lighthouses || [])) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 6) score += 4;
+    for (const o of (world.observatories || [])) if (Math.abs(o.x - s.x) + Math.abs(o.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
     const lv = score >= SIM.SETTLEMENT_SCORE[2] ? 3
              : score >= SIM.SETTLEMENT_SCORE[1] ? 2
              : score >= SIM.SETTLEMENT_SCORE[0] ? 1 : 0;
@@ -980,16 +1126,19 @@ function farmTick(dt) {
       if (was && !f.irrigated) logThrottled("一片农田失去了灌溉水源，收成停滞了。", 60);
     }
     if (!f.irrigated) continue;   // 缺水：停止生长（不倒退，等水来了继续）
-    // 气候因子（v0.6.15）：雪原寒缓（×SNOW_FARM）、旱带干渴（×DROUGHT_FARM）；coffee 田同乘
+    // 气候因子（v0.6.15）× 四季节令因子（v0.9.0）× 风车磨坊惠农因子（v0.9.0）
     const cl = climateAt(f.x, f.y);
-    f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1);
+    const sMul = (SIM.SEASON_FARM && SIM.SEASON_FARM[seasonOf()]) || 1;
+    const wm = windmillNear(f.x, f.y);
+    const wMul = wm ? (SIM.WINDMILL_FARM_FAST || 1.2) : 1;
+    f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1) * sMul * wMul;
     // 咖啡田走独立成熟周期与产出：产咖啡豆（不产粮，不进粮食产能口径）
     if (f.grow >= (f.crop === "coffee" ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY)) {
       f.grow = 0;
       const st = ownerSettle(f.x, f.y);
       if (st) {
         if (f.crop === "coffee") ensureStock(st).beans += SIM.COFFEE_YIELD;   // 咖啡豆进所属城市库存
-        else ensureStock(st).food += SIM.FARM_YIELD;   // 粮食进所属城市库存
+        else ensureStock(st).food += SIM.FARM_YIELD + (wm ? (SIM.WINDMILL_YIELD_BONUS || 1) : 0);   // 磨坊旁粮田收成 +1
       }
       f.flash = 0.6; // 成熟闪光（渲染用）
     }
@@ -997,9 +1146,17 @@ function farmTick(dt) {
   }
 }
 
-// ---- 天象与天气（v0.6.14/15）：流星调度 + 台风生成/漂移（掷骰每 sim 秒一窗）----
+// ---- 天象、节令与文明曲线采样（v0.6.14/15 + v0.9.0 四季轮转/月度统计）----
 // 契约：world.meteor = null | { t0, dur }；world.storm = null | { x, y, dx, dy, born, life, r }
 let _skySec = -1;
+let _lastSeason = "spring";
+let _lastHistMonth = -1;
+const _SEASON_LOGS = {
+  spring: "春风拂过群岛，百花初绽，万物迎来了春耕时节。",
+  summer: "盛夏来临，阳光炽烈，近海鱼汛渐盛。",
+  autumn: "金秋时节，层林尽染，田野飘来丰收的谷香。",
+  winter: "凛冬降临，寒风掠过海岸，篝火广场愈发温暖。",
+};
 function weatherTick(dt) {
   // 台风：逐帧漂移（0.5 格/秒），生命到点即消散（出界/靠岸不硬检）
   if (world.storm) {
@@ -1010,6 +1167,35 @@ function weatherTick(dt) {
   const sec = Math.floor(world.time);
   if (sec === _skySec) return;   // 掷骰窗口：每 sim 秒一次
   _skySec = sec;
+  // 四季更迭播报（零 rand 消耗）
+  const curSeason = seasonOf();
+  if (curSeason !== _lastSeason) {
+    _lastSeason = curSeason;
+    if (world.time >= SIM.DAY_LEN && _SEASON_LOGS[curSeason]) {
+      logMsg(_SEASON_LOGS[curSeason]);
+      emit("season-change", curSeason);
+    }
+  }
+  // 月度文明统计采样（供世界图鉴历史趋势折线图绘制，保留最近 180 个月 = 15 游戏年）
+  const curMonth = Math.floor(world.time / SIM.DAY_LEN);
+  if (curMonth !== _lastHistMonth) {
+    _lastHistMonth = curMonth;
+    let moodSum = 0, aliveN = 0;
+    for (let i = 0; i < agents.length; i++) {
+      if (!agents[i].dead) { moodSum += agents[i].mood || 0; aliveN++; }
+    }
+    if (!world.history) world.history = [];
+    if (!world.history.length || world.history[world.history.length - 1].m !== curMonth) {
+      world.history.push({
+        m: curMonth,
+        pop: aliveN,
+        food: Math.floor(totalFood()),
+        mood: aliveN ? Math.round((moodSum / aliveN) * 10) / 10 : 0,
+        settles: world.settlements.length,
+      });
+      if (world.history.length > 180) world.history.shift();
+    }
+  }
   // 流星：夜间偶现（上颗过期 → 清空并进入 2~4 游戏夜冷却；先到点先掷骰）
   if (world.meteor && world.time > world.meteor.t0 + world.meteor.dur) {
     world.meteor = null;
@@ -1042,6 +1228,20 @@ let _lastFeast = -999;
 let _resScanTick = 0;   // 资源采集选址扫描节流计数（每 5 个规划周期扫一次，见 plannerTick 2e）
 let _interBridgeCd = -999;   // 岛际大桥立项节流（30s 一查）
 let _frontierCd = -999;
+let _tradeCd = -999;         // 城际海贸商船调度节流（v0.9.0）
+
+function simResetTimers(tNow) {
+  const base = (tNow || 0) - 999;
+  _plannerCd = SIM.PLANNER_INTERVAL;
+  _lastFeast = base;
+  _resScanTick = 0;
+  _interBridgeCd = base;
+  _frontierCd = base;
+  _tradeCd = base;
+  _skySec = Math.floor(tNow || 0) - 1;
+  _lastSeason = typeof seasonOf === "function" ? seasonOf(tNow || 0) : "spring";
+  _lastHistMonth = -1;
+}
 
 function simUpdate(dt) {
   world.time += dt;
@@ -1101,7 +1301,9 @@ function jobMarketTick(pop) {
                  tasksPending("SANDPIT", true).length + tasksPending("PLANT", true).length +
                  tasksPending("PLANT_BERRY", true).length +
                  tasksPending("WELL", true).length + tasksPending("BREWERY", true).length +
-                 tasksPending("PRESS", true).length + tasksPending("ROASTERY", true).length,
+                 tasksPending("PRESS", true).length + tasksPending("ROASTERY", true).length +
+                 tasksPending("BONFIRE", true).length + tasksPending("LIGHTHOUSE", true).length +
+                 tasksPending("WINDMILL", true).length + tasksPending("OBSERVATORY", true).length,
     explorer:    1,   // 探索自有行为，恒有需求
   };
   const workers = {};

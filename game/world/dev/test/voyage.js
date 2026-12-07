@@ -298,6 +298,47 @@ if (!pairA) { assert(true, "场景D：地理不满足（无沿岸构造点），
       tileAt(pairA.x + dirScan[0] * (k + 1), pairA.y + dirScan[1] * (k + 1))).filter(t => t === T.BRIDGE).length : 0;
   }
   assert(built >= 8, "岛际大桥：corridor 链式生长贯通（海上桥格 " + built + "/10）");
+  plannerTick = _rawPlannerD;
+}
+
+// ---- 场景 E：海岸灯塔领航提速与城际海上商船队自主调配（v0.9.0）----
+{
+  simInit(42);
+  const dummyShip = { x: world.store.x + 12.5, y: world.store.y + 4.5 };
+  const baseMul = shipNavMul(dummyShip, 1, 0);
+  world.lighthouses.push({ x: world.store.x + 10, y: world.store.y + 4 });
+  const nearMul = shipNavMul(dummyShip, 1, 0);
+  world.lighthouses[0] = { x: world.store.x + 90, y: world.store.y + 90 };
+  const farMul = shipNavMul(dummyShip, 1, 0);
+  world.lighthouses.length = 0;
+  assert(Math.abs(nearMul / baseMul - SIM.LIGHTHOUSE_SHIP_FAST) < 1e-9 && Math.abs(farMul - baseMul) < 1e-9,
+    "场景E：海岸灯塔领航圈（32 格内）船速 ×" + SIM.LIGHTHOUSE_SHIP_FAST + " 生效、圈外恢复基准（v0.9.0）");
+
+  // 开辟第二座沿海聚落：验证富余港→紧缺港自动派发商船并跨海送达入库
+  expand();
+  world.era = 2;
+  world.time = 120;
+  simResetTimers(0);
+  assert(world.settlements.length >= 2, "场景E：双城格局就绪（聚落数=" + world.settlements.length + "）");
+  const sSrc = world.settlements[0], sDst = world.settlements[1];
+  ensureStock(sSrc).food = 95;
+  ensureStock(sDst).food = 10;
+  jointStockDirty();
+  plannerTick();
+  const mShip = world.ships.find(s => s.trade && s.state === "trading");
+  assert(!!mShip && mShip.fromName === sSrc.name && mShip.toName === sDst.name &&
+    mShip.cargoItem === "food" && mShip.cargoAmt === SIM.TRADE_BATCH.food &&
+    ensureStock(sSrc).food === 95 - SIM.TRADE_BATCH.food,
+    "场景E：富余港自动扣货派发城际商船（" + sSrc.name + " → " + sDst.name + "，装载粮食 " + (mShip ? mShip.cargoAmt : 0) + "）");
+  if (mShip) {
+    // 推进商船航行直至抵达卸货（上限 2500 步 = 250s > 220s 保底送达窗口）
+    for (let i = 0; i < 2500 && mShip.state === "trading"; i++) {
+      world.time += STEP;
+      tickTradeShips(STEP);
+    }
+    assert(mShip.state === "docked" && ensureStock(sDst).food === 10 + SIM.TRADE_BATCH.food && world.tradeCount === 1,
+      "场景E：商船抵达紧缺港卸货入库（库存 10→" + ensureStock(sDst).food + "，tradeCount=" + world.tradeCount + "，v0.9.0）");
+  }
 }
 `;
 

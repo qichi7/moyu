@@ -16,7 +16,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.7.0";
+const BUILD_ID = "v0.9.0";
 
 // tile 类型
 const T = {
@@ -29,6 +29,7 @@ const T = {
   PAVILION: 28, THEATER: 29, ARENA: 30,      // v0.5.0 娱乐链：凉亭（era1）/戏台（era2）/斗兽场（era2）
   PARK_GATE: 31, FERRIS: 32, CAROUSEL: 33, COASTER: 34, PIER: 35,   // 游乐园：门楼/摩天轮/旋转木马/过山车/水上浮台
   GATE: 36,                                // 牧场门（v0.5.3：围栏留门，牲畜可外出自由活动）
+  BONFIRE: 37, LIGHTHOUSE: 38, WINDMILL: 39, OBSERVATORY: 40,       // v0.9.0 地标与奇观：篝火广场/海岸灯塔/风车磨坊/星象台
 };
 
 const TILE_META = {
@@ -69,6 +70,10 @@ const TILE_META = {
   [T.COASTER]:  { name: "过山车", color: "#c07840", walk: false, h: 0 },
   [T.PIER]:     { name: "水上浮台", color: "#9a8468", walk: true, h: 0 },
   [T.GATE]:     { name: "牧场门", color: "#7a5a2e", walk: true, h: 0 },
+  [T.BONFIRE]:  { name: "篝火广场", color: "#d86c28", walk: false, h: 0 },
+  [T.LIGHTHOUSE]:{ name: "海岸灯塔", color: "#e6dec8", walk: false, h: 0 },
+  [T.WINDMILL]: { name: "风车磨坊", color: "#c89c5a", walk: false, h: 0 },
+  [T.OBSERVATORY]:{ name: "星象台", color: "#7090d0", walk: false, h: 0 },
 };
 
 const WORLD_W = 240, WORLD_H = 180;   // 仅作语义参考：无限地图时代初始生成以主岛原点为中心（genWorld），无固定区域
@@ -103,7 +108,7 @@ const SIM = {
   PASTURE_YIELD: 2,     // 每次产粮
   PASTURE_CAP: 6,       // 单牧场圈养上限
   BREED_CHANCE: 0.1,    // 繁殖概率（每 120 秒判定）
-  WILD_BREED_CAP: 120,  // 陆生系野生总量护栏（v0.6.17 降级为全局性能护栏：繁衍均衡化后每物种各有硬上限，此值只防陆生系实体总量失控，超护栏当 tick 跳过陆生繁衍）
+  WILD_BREED_CAP: 120,  // 陆生系野生总量护栏（v0.6.17 性能护栏：控制无专键陆生牛群与全局陆生上限）
   WILD_BREED_SAFETY: 1.25,  // 均衡出生安全系数：期望出生 = 种群×tick÷寿命秒×此值（替换率 1.0 留 25% 爬坡余量，种群向物种上限缓慢恢复）
   TURTLE_CAP: 12,       // 海龟总量上限
   WHALE_CAP: 5,         // 鲸总量上限
@@ -218,6 +223,35 @@ const SIM = {
   TYPHOON_CHANCE: 1 / 20000,  // 每秒窗口生成概率
   TYPHOON_LIFE_MIN: 60,       // 台风寿命下限（秒）
   TYPHOON_LIFE_MAX: 120,      // 台风寿命上限（秒）
+  // ---- 四季节令（v0.9.0：1 年 12 个月 = 春/夏/秋/冬各 3 个月）----
+  SEASON_FARM: { spring: 1.12, summer: 1.05, autumn: 1.18, winter: 0.85 },   // 四季农田生长倍率（年均 1.05）
+  SEASON_FLOWER_JOY: 1.25,    // 春季赏花愉悦倍率
+  SEASON_FISH_FAST: 0.8,      // 夏季渔船起网周期倍率（鱼汛更频）
+  // ---- 地标与奇观（v0.9.0）----
+  BONFIRE_POP_MIN: 20,        // 篝火广场人口门槛（era≥1，每城一座）
+  BONFIRE_R: 4,               // 篝火暖意光环半径（格）
+  BONFIRE_MOOD: 0.45,         // 篝火夜话心情回复/秒
+  BONFIRE_ENERGY_FACTOR: 0.78,// 篝火旁夜间精力消耗倍率
+  LIGHTHOUSE_POP_MIN: 18,     // 海岸灯塔人口门槛（era≥2，沿海聚落）
+  LIGHTHOUSE_R: 32,           // 灯塔领航海域半径（格）
+  LIGHTHOUSE_SHIP_FAST: 1.18, // 灯塔海域航速倍率（shipNavMul 叠加，不污染 shipEnvMul 单元契约）
+  LIGHTHOUSE_PROV_FACTOR: 0.85,// 灯塔海域远航补给消耗倍率
+  WINDMILL_POP_MIN: 16,       // 风车磨坊人口门槛（era≥2，每城最多 1 座）
+  WINDMILL_R: 7,              // 风车磨坊惠农半径（格）
+  WINDMILL_FARM_FAST: 1.2,    // 磨坊周边农田成熟提速倍率
+  WINDMILL_YIELD_BONUS: 1,    // 磨坊周边粮田每次收成额外产粮
+  OBSERVATORY_POP_MIN: 28,    // 星象台奇观人口门槛（era≥3，全域唯一）
+  OBSERVATORY_REVEAL_BONUS: 3,// 星象台建成后探险点亮视野额外半径（格）
+  OBSERVATORY_METEOR_MUL: 2.0,// 星象台建成后流星夜心情回复翻倍
+  // ---- 城际海上商船队（v0.9.0：多城物资调配，富余港 → 紧缺港）----
+  TRADE_SHIP_CAP: 3,          // 同时在航商船上限
+  TRADE_CD: 45,               // 商船调度间隔（sim 秒）
+  TRADE_BATCH: { food: 16, wood: 12, stone: 8, beer: 3, juice: 3, coffee: 2 },   // 单航次调配货量
+  TRADE_SURPLUS: { food: 75, wood: 36, stone: 18, beer: 4, juice: 4, coffee: 3 },// 出口港富余门槛
+  TRADE_DEFICIT: { food: 35, wood: 14, stone: 6, beer: 1, juice: 1, coffee: 0 }, // 进口港紧缺门槛
+  TRADE_ARRIVE_MOOD: 6,       // 商船抵港卸货时本城居民欣喜心情+
+  // ---- 居民挚友羁绊（v0.9.0：协同劳作/篝火夜话结缘，零 rand 确定性判定）----
+  FRIEND_MOOD: 0.25,          // 挚友同行（4 格内）心情回复/秒
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）
@@ -337,77 +371,100 @@ const PF_W = 160, PF_H = 160;
 const _pfPrev = new Int32Array(PF_W * PF_H);
 const _pfStamp = new Int32Array(PF_W * PF_H);
 const _pfQueue = new Int32Array(PF_W * PF_H);
+const _PF_DX = [1, -1, 0, 0];
+const _PF_DY = [0, 0, 1, -1];
+const _pfChunks = new Array(49);   // 160×160 窗口至多跨 6×6 个 32×32 chunk，预留 7×7 局部网格直接寻址
 let _pfGen = 0;
 
-// 返回 { path, blocked }
+// 返回 { path, blocked, compBig }
 // blocked = 搜到过离起点最近的不可通行格（山/水/树），用于触发改造
+// compBig = BFS 已证实起点连通可走块 ≥41 格（调用方无需再跑受困 flood-fill）
 function findPath(sx, sy, tx, ty, maxNodes) {
   maxNodes = maxNodes || 20000;
-  sx |= 0; sy |= 0; tx |= 0; ty |= 0;
+  sx = Math.floor(sx); sy = Math.floor(sy); tx = Math.floor(tx); ty = Math.floor(ty);
   const wx0 = sx - (PF_W >> 1), wy0 = sy - (PF_H >> 1);
 
-  // 目标不可走 → 找它相邻的可走格作为实际目标
+  // 目标不可走 → 找它相邻的可走格作为实际目标（内联 4 邻，零对象数组分配，顺序与 neighborsOf 一致）
   if (!walkable(tx, ty)) {
-    const alt = neighborsOf(tx, ty).find(p => walkable(p.x, p.y));
-    if (!alt) return { path: null, blocked: null };
-    tx = alt.x; ty = alt.y;
+    let foundAlt = false;
+    for (let k = 0; k < 4; k++) {
+      const ax = tx + _PF_DX[k], ay = ty + _PF_DY[k];
+      if (walkable(ax, ay)) { tx = ax; ty = ay; foundAlt = true; break; }
+    }
+    if (!foundAlt) return { path: null, blocked: null, compBig: false };
   }
-  if (sx === tx && sy === ty) return { path: [], blocked: null };
+  if (sx === tx && sy === ty) return { path: [], blocked: null, compBig: true };
 
   // 目标/起点出窗 → 不可达
   if (tx < wx0 || tx >= wx0 + PF_W || ty < wy0 || ty >= wy0 + PF_H ||
       sx < wx0 || sx >= wx0 + PF_W || sy < wy0 || sy >= wy0 + PF_H) {
-    return { path: null, blocked: null };
+    return { path: null, blocked: null, compBig: false };
   }
 
-  const widx = (x, y) => (y - wy0) * PF_W + (x - wx0);
+  // 预取窗口覆盖的 7×7 chunk 指针表：热循环内直接数组下标取 tile，零函数调用
+  const cxBase = wx0 >> 5, cyBase = wy0 >> 5;
+  const cxMax = (wx0 + PF_W - 1) >> 5, cyMax = (wy0 + PF_H - 1) >> 5;
+  for (let cy = cyBase; cy <= cyMax; cy++) {
+    const rowOff = (cy - cyBase) * 7;
+    for (let cx = cxBase; cx <= cxMax; cx++) {
+      const ch = chunkAtFast(cx, cy);
+      _pfChunks[rowOff + (cx - cxBase)] = (ch && ch.gen) ? ch.tiles : null;
+    }
+  }
+
   _pfGen++;
+  if (_pfGen >= 0x7fffffff) { _pfStamp.fill(0); _pfGen = 1; }
   let qh = 0, qt = 0, nodes = 0;
-  const si = widx(sx, sy);
+  const si = (sy - wy0) * PF_W + (sx - wx0);
   _pfQueue[qt++] = si;
   _pfStamp[si] = _pfGen;
   _pfPrev[si] = -1;
 
   let blocked = null, blockedD = 1e9;
-  const D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   let found = false;
+  const tc = tx - wx0, tr = ty - wy0;
 
   while (qh < qt && nodes < maxNodes) {
     const cur = _pfQueue[qh++];
-    const cx = wx0 + (cur % PF_W), cy = wy0 + ((cur / PF_W) | 0);
+    const cr = (cur / PF_W) | 0, cc = cur - cr * PF_W;
+    const cx = wx0 + cc, cy = wy0 + cr;
     nodes++;
 
     for (let k = 0; k < 4; k++) {
-      const nx = cx + D[k][0], ny = cy + D[k][1];
-      if (nx < wx0 || nx >= wx0 + PF_W || ny < wy0 || ny >= wy0 + PF_H) continue;
-      const ni = widx(nx, ny);
+      const nc = cc + _PF_DX[k], nr = cr + _PF_DY[k];
+      if (nc < 0 || nc >= PF_W || nr < 0 || nr >= PF_H) continue;
+      const ni = nr * PF_W + nc;
       if (_pfStamp[ni] === _pfGen) continue;
       _pfStamp[ni] = _pfGen;
 
-      if (!walkable(nx, ny)) {
+      const nx = wx0 + nc, ny = wy0 + nr;
+      const tiles = _pfChunks[((ny >> 5) - cyBase) * 7 + ((nx >> 5) - cxBase)];
+      const tl = tiles ? tiles[(ny & 31) * 32 + (nx & 31)] : 0;
+      if (_WALK_LUT[tl] === 0) {
         const d = Math.abs(nx - sx) + Math.abs(ny - sy);
         if (d < blockedD) {
-          const meta = TILE_META[tileAt(nx, ny)];
+          const meta = TILE_META[tl];
           if (meta.diggable || meta.fillable || meta.bridgeable) { blockedD = d; blocked = { x: nx, y: ny }; }
         }
         continue;
       }
       _pfPrev[ni] = cur;
-      if (nx === tx && ny === ty) { found = true; qh = qt; break; }
+      if (nc === tc && nr === tr) { found = true; qh = qt; break; }
       _pfQueue[qt++] = ni;
     }
   }
-  if (!found) return { path: null, blocked };
+  if (!found) return { path: null, blocked, compBig: qt > 41 };
 
   const path = [];
-  let cur = widx(tx, ty);
+  let cur = tr * PF_W + tc;
   while (cur !== -1) {
-    path.push({ x: wx0 + (cur % PF_W), y: wy0 + ((cur / PF_W) | 0) });
+    const cr = (cur / PF_W) | 0;
+    path.push({ x: wx0 + (cur - cr * PF_W), y: wy0 + cr });
     cur = _pfPrev[cur];
   }
   path.pop(); // 起点不要
   path.reverse();
-  return { path, blocked };
+  return { path, blocked, compBig: true };
 }
 
 function neighborsOf(x, y) {
@@ -453,12 +510,13 @@ const world = {
   caves: [],            // [{x,y}] 洞穴（采石场选址）
   quarries: [],         // [{x,y}] 采石场（定期产石材）
   sandpits: [],         // [{x,y}] 沙场（定期产沙土）
-  ponds: new Set(),     // 人工池塘（genWorld 重置）
-  mushrooms: new Set(), // 蘑菇格（genWorld 重置）
-  parks: [],            // 游乐园（genWorld 重置）
-  interBridges: new Set(), // 岛际大桥对（genWorld 重置）
-  lastBridgeHead: null,
-  lastBridgeDir: null,
+  bonfires: [],         // [{x,y}] 篝火广场（v0.9.0）
+  lighthouses: [],      // [{x,y}] 海岸灯塔（v0.9.0）
+  windmills: [],        // [{x,y}] 风车磨坊（v0.9.0）
+  observatories: [],    // [{x,y}] 星象台奇观（v0.9.0）
+  tradeCount: 0,        // 累计完成城际海贸航次（v0.9.0）
+  history: [],          // [{m,pop,food,mood,settles}] 月度文明历史统计采样（v0.9.0）
+  rivers: new Set(),    // 河流水格登记表
   meteor: null,         // 流星（v0.6.14）：{ t0, dur }（sim 秒），null = 无
   meteorNext: 0,        // 下一颗流星的最早时刻（sim 秒）
   storm: null,          // 台风（v0.6.15）：{ x, y, dx, dy, born, life, r }，null = 无
@@ -473,14 +531,61 @@ function logMsg(text) {
 
 // ---- chunk 与 tile 访问 ----
 const chunkKey = (cx, cy) => cx + "," + cy;
+const _packChunk = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768);
+let _numChunks = new Map(), _numMapRef = null, _numMapSize = -1;
+let _lastCx0 = 1e9, _lastCy0 = 1e9, _lastC0 = null;
+let _lastCx1 = 1e9, _lastCy1 = 1e9, _lastC1 = null;
+let _tileEditVer = 0;   // 地形改动版本号（供邻域 null 搜索缓存即时失效）
+
+function _syncNumChunks(chunks) {
+  _numChunks.clear();
+  for (const [k, ch] of chunks) {
+    const p = k.indexOf(",");
+    if (p > 0) _numChunks.set(_packChunk(+k.slice(0, p), +k.slice(p + 1)), ch);
+  }
+  _numMapRef = chunks;
+  _numMapSize = chunks.size;
+  _lastCx0 = 1e9; _lastCy0 = 1e9; _lastC0 = null;
+  _lastCx1 = 1e9; _lastCy1 = 1e9; _lastC1 = null;
+}
+
+function chunkAtFast(cx, cy) {
+  const chunks = world.chunks;
+  if (chunks !== _numMapRef || chunks.size !== _numMapSize) _syncNumChunks(chunks);
+  if (cx === _lastCx0 && cy === _lastCy0) return _lastC0;
+  if (cx === _lastCx1 && cy === _lastCy1) {
+    const c = _lastC1;
+    _lastCx1 = _lastCx0; _lastCy1 = _lastCy0; _lastC1 = _lastC0;
+    _lastCx0 = cx; _lastCy0 = cy; _lastC0 = c;
+    return c;
+  }
+  const pk = _packChunk(cx, cy);
+  let c = _numChunks.get(pk);
+  if (c === undefined) {
+    c = chunks.get(cx + "," + cy) || null;
+    _numChunks.set(pk, c);
+  }
+  _lastCx1 = _lastCx0; _lastCy1 = _lastCy0; _lastC1 = _lastC0;
+  _lastCx0 = cx; _lastCy0 = cy; _lastC0 = c;
+  return c;
+}
 
 function ensureChunk(cx, cy) {
-  const k = chunkKey(cx, cy);
-  let c = world.chunks.get(k);
+  const chunks = world.chunks;
+  if (chunks !== _numMapRef || chunks.size !== _numMapSize) _syncNumChunks(chunks);
+  const pk = _packChunk(cx, cy);
+  let c = _numChunks.get(pk);
   if (!c) {
-    c = { tiles: new Uint8Array(CHUNK * CHUNK), hp: new Float32Array(CHUNK * CHUNK), gen: false };
-    world.chunks.set(k, c);
-    _lastChunkKey = null; _lastChunk = null;   // 单槽记忆失效（新 chunk 可能让旧缓存里 undefined 过期）
+    const k = chunkKey(cx, cy);
+    c = chunks.get(k);
+    if (!c) {
+      c = { tiles: new Uint8Array(CHUNK * CHUNK), hp: new Float32Array(CHUNK * CHUNK), gen: false };
+      chunks.set(k, c);
+    }
+    _numChunks.set(pk, c);
+    _numMapSize = chunks.size;
+    if (_lastCx1 === cx && _lastCy1 === cy) _lastC1 = c;
+    _lastCx0 = cx; _lastCy0 = cy; _lastC0 = c;
   }
   return c;
 }
@@ -488,19 +593,30 @@ function ensureChunk(cx, cy) {
 const cIdx = (x, y) => (y & (CHUNK - 1)) * CHUNK + (x & (CHUNK - 1));
 
 // 未生成的 chunk = 虚空（不可走、渲染为深渊色），探索到后由 generateRegion 显现内容。
-// v0.5.0 性能：单槽 chunk 记忆——tile 读取有强空间局部性（BFS/扫描连续命中同 chunk），
-// 省掉热路径上每次的 chunkKey 字符串拼接 + Map.get；Map 身份校验兼容 genWorld 重置
-let _memoMap = null, _lastChunkKey = null, _lastChunk = null;
+// v0.8.0 性能：零字符串拼接的双槽 MRU + 整数键二级索引（含未探索负缓存），兼容外部直接替换/写入 world.chunks
 function tileAt(x, y) {
   const chunks = world.chunks;
-  const k = (x >> 5) + "," + (y >> 5);
+  const cx = x >> 5, cy = y >> 5;
   let c;
-  if (chunks === _memoMap && k === _lastChunkKey) c = _lastChunk;
-  else { c = chunks.get(k); _memoMap = chunks; _lastChunkKey = k; _lastChunk = c; }
+  if (chunks === _numMapRef && chunks.size === _numMapSize) {
+    if (cx === _lastCx0 && cy === _lastCy0) c = _lastC0;
+    else if (cx === _lastCx1 && cy === _lastCy1) {
+      c = _lastC1;
+      _lastCx1 = _lastCx0; _lastCy1 = _lastCy0; _lastC1 = _lastC0;
+      _lastCx0 = cx; _lastCy0 = cy; _lastC0 = c;
+    } else c = chunkAtFast(cx, cy);
+  } else {
+    c = chunkAtFast(cx, cy);
+  }
   if (!c || !c.gen) return T.VOID;
-  return c.tiles[cIdx(x, y)];
+  return c.tiles[(y & 31) * 32 + (x & 31)];
 }
-const walkable = (x, y) => TILE_META[tileAt(x, y)].walk === true;
+const _WALK_LUT = (() => {
+  const lut = new Uint8Array(64);
+  for (const k of Object.keys(TILE_META)) if (TILE_META[k] && TILE_META[k].walk === true) lut[+k] = 1;
+  return lut;
+})();
+const walkable = (x, y) => _WALK_LUT[tileAt(x, y)] === 1;
 
 function setTile(x, y, t) {
   const c = ensureChunk(x >> 5, y >> 5);
@@ -509,8 +625,8 @@ function setTile(x, y, t) {
   c.tiles[i] = t;
   c.hp[i] = 0;
   c.thumbDirty = true;                              // 缩略图缓存失效
-  const k = x + "," + y;
-  if (t !== T.WATER) world.ponds.delete(k);          // 水格被改作他用：池塘标记移除
+  _tileEditVer++;
+  if (t !== T.WATER && world.ponds.size > 0) world.ponds.delete(x + "," + y); // 水格被改作他用：池塘标记移除
 }
 
 // 兼容旧调用点：无限地图无边界
@@ -532,14 +648,23 @@ function _climBase() {
   return c;
 }
 // 边界扰动：fbm 采样（x/48 尺度平滑，3 倍频）中心对称折算 → ±WOBBLE 漂移；
-// 雪线/旱线不同盐 = 坐标位移折算（参照 currentAt 的 hash2 位移法：两维各加常量错开相位）
-function _climWobble(x, sx, sy) {
+// 整数列 x 结果随当前 world.noise 缓存（渲染/农田按列高频复用，浮点船坐标仍精确直算）
+let _wobNoise = null;
+const _wobSnow = new Map(), _wobDrought = new Map();
+function _climWobble(x, sx, sy, cache) {
   const N = world.noise;
-  return N ? (N.fbm(x / 48 + sx, sy, 3) - 0.5) * 2 * SIM.CLIMATE.WOBBLE : 0;
+  if (!N) return 0;
+  if (N !== _wobNoise) { _wobNoise = N; _wobSnow.clear(); _wobDrought.clear(); }
+  if (cache && x === (x | 0)) {
+    let v = cache.get(x);
+    if (v === undefined) { v = (N.fbm(x / 48 + sx, sy, 3) - 0.5) * 2; cache.set(x, v); }
+    return v * SIM.CLIMATE.WOBBLE;
+  }
+  return (N.fbm(x / 48 + sx, sy, 3) - 0.5) * 2 * SIM.CLIMATE.WOBBLE;
 }
 // 雪线/旱线 y 值（纯函数，按 x）
-const snowEdgeY = x => _climBase().minY + SIM.CLIMATE.EDGE_INSET + _climWobble(x, 137.5, 711.3);
-const droughtEdgeY = x => _climBase().maxY - SIM.CLIMATE.EDGE_INSET + _climWobble(x, 919.1, 313.7);
+const snowEdgeY = x => _climBase().minY + SIM.CLIMATE.EDGE_INSET + _climWobble(x, 137.5, 711.3, _wobSnow);
+const droughtEdgeY = x => _climBase().maxY - SIM.CLIMATE.EDGE_INSET + _climWobble(x, 919.1, 313.7, _wobDrought);
 function climateAt(x, y) {
   if (!world.houses.length) return "temperate";
   if (y < snowEdgeY(x)) return "snow";
@@ -577,6 +702,40 @@ function shipEnvMul(s, hx, hy) {
   const t = tileAt(Math.floor(s.x), Math.floor(s.y));
   if ((t === T.WATER || t === T.DEEP) && climateIntensity(s.x, s.y) >= 0.5) m *= SIM.CLIMATE.ICE_SHIP || 0.85;
   return m;
+}
+
+// 四季节令与奇观光环辅助（v0.9.0：纯函数/空间邻近查询，零 rand 消耗）
+const SEASON_KEYS = ["spring", "summer", "autumn", "winter"];
+const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
+const TRADE_ITEM_CN = { food: "粮食", wood: "木材", stone: "石材", beer: "麦酒", juice: "果汁", coffee: "咖啡" };
+function seasonOf(t) {
+  const tt = t === undefined ? world.time : t;
+  const m = Math.max(0, Math.floor(tt / SIM.DAY_LEN)) % SIM.YEAR_DAYS;
+  return SEASON_KEYS[(m / 3) | 0] || "spring";
+}
+function lighthouseNear(x, y) {
+  const list = world.lighthouses;
+  if (!list || !list.length) return false;
+  const r = SIM.LIGHTHOUSE_R || 32, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function windmillNear(x, y) {
+  const list = world.windmills;
+  if (!list || !list.length) return false;
+  const r = SIM.WINDMILL_R || 7, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x - x, dy = list[i].y - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+// 船只综合航速乘数（v0.9.0）：环境乘数之上叠加海岸灯塔领航加成（保留 shipEnvMul 纯环境契约）
+function shipNavMul(s, hx, hy) {
+  return shipEnvMul(s, hx, hy) * (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_SHIP_FAST || 1.18) : 1);
 }
 
 // ---- 探索发现：虚空被探索到时，随机显现小岛（确定性 hash，同一网格结果恒定） ----
@@ -640,6 +799,26 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
   const need = w * h;
   if (_grElev.length < need) { _grElev = new Float32Array(need); _grFirst = new Uint8Array(need); }
   const elev = _grElev, firstPass = _grFirst;
+  firstPass.fill(0, 0, need);
+  let liveCnt = null;
+  const trySeaSpawn = (x, y, type, cap) => {
+    if (!liveCnt) {
+      liveCnt = {};
+      for (let k = 0; k < creatures.length; k++) {
+        const cr = creatures[k];
+        if (!cr.dead) liveCnt[cr.type] = (liveCnt[cr.type] || 0) + 1;
+      }
+    }
+    if ((liveCnt[type] || 0) >= cap) return;
+    const cx2 = x + 0.5, cy2 = y + 0.5;
+    for (let k = 0; k < creatures.length; k++) {
+      const cr = creatures[k];
+      const dx = cr.x - cx2, dy = cr.y - cy2;
+      if (dx > -1.5 && dx < 1.5 && dy > -1.5 && dy < 1.5 && dx * dx + dy * dy < 2.25) return;
+    }
+    spawnCreature(x, y, type);
+    liveCnt[type] = (liveCnt[type] || 0) + 1;
+  };
   for (let y = ey0; y <= ey1; y++) {
     for (let x = ex0; x <= ex1; x++) {
       const c = ensureChunk(x >> 5, y >> 5);
@@ -650,9 +829,12 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       const li = (y - ey0) * w + (x - ex0);
       if (!relevant.length) { settleFarTile(c, i, x, y, reveal, litTest, wasGen); elev[li] = -1; continue; }
       let bump = 0, inInfluence = false;
-      for (const o of relevant) {
-        const d = Math.hypot(x - o.x, y - o.y);
-        if (d < o.r + 9) {
+      for (let k = 0; k < relevant.length; k++) {
+        const o = relevant[k], rMax = o.r + 9;
+        const dx = x - o.x, dy = y - o.y;
+        if (dx <= -rMax || dx >= rMax || dy <= -rMax || dy >= rMax) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < rMax) {
           inInfluence = true;
           const b = d < o.r ? 0.45 * (1 - d / o.r) + 0.1 : 0.1 * (1 - (d - o.r) / 9);
           if (b > bump) bump = b;
@@ -677,41 +859,19 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       let t;
       if (e < 0.28) {
         t = T.DEEP;
-        // 深海鲸：概率极低，同格防重（区域重算不重复生成）；v0.6.17 接缝修复：补 WHALE_CAP 守卫
-        //（普查实测 12000s 鲸 12 > cap 5——探索点亮新深海的 hash spawn 绕过繁衍上限表，cap 语义被架空；
-        //  与下方 shark/moonfish 及 creature.js 探索偶现分支的守卫口径对齐）
-        if (hash2(x + 441, y + 819) < 0.008 &&
-            creatures.filter(c => c.type === "whale" && !c.dead).length < SIM.WHALE_CAP &&
-            !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "whale");
-        // 深海新物种（v0.5.0）：鲨（氛围捕食者）/月光鱼（珍稀渔获）——hash 确定性 + 全局上限防泛滥
-        else if (hash2(x + 371, y + 533) < 0.004 &&
-                 creatures.filter(c => c.type === "shark" && !c.dead).length < (SIM.SPECIES_CAP.shark || 8) &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "shark");
-        else if (hash2(x + 719, y + 421) < 0.002 &&
-                 creatures.filter(c => c.type === "moonfish" && !c.dead).length < (SIM.SPECIES_CAP.moonfish || 10) &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "moonfish");
+        if (hash2(x + 441, y + 819) < 0.008) trySeaSpawn(x, y, "whale", SIM.WHALE_CAP);
+        else if (hash2(x + 371, y + 533) < 0.004) trySeaSpawn(x, y, "shark", SIM.SPECIES_CAP.shark || 8);
+        else if (hash2(x + 719, y + 421) < 0.002) trySeaSpawn(x, y, "moonfish", SIM.SPECIES_CAP.moonfish || 10);
       }
       else if (e < 0.38) {
         t = T.WATER;
-        // 鱼点登记与鱼群实体解耦（v0.5.0）：fishStock 是渔场经济的资源位（渔船/垂钓目标），
-        // 恒定登记；鱼群实体（视觉+生态）另受 SPECIES_CAP.fish 上限约束
         if (hash2(x + 555, y + 777) < 0.02) {
           world.fishStock.set(x + "," + y, 3);
-          if (creatures.filter(c => c.type === "fish" && !c.dead).length < (SIM.SPECIES_CAP.fish || 60) &&
-              !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "fish");
+          trySeaSpawn(x, y, "fish", SIM.SPECIES_CAP.fish || 60);
         }
-        // 海龟 spawn 同受 TURTLE_CAP 约束（v0.6.17 接缝修复：普查实测 33 > cap 12，口径与鲸一致——
-        // 海龟寿命 30 游戏年几乎不老死，点亮新浅海的持续 spawn 会把 cap 无限顶破）
-        else if (hash2(x + 613, y + 209) < 0.005 &&
-                 creatures.filter(c => c.type === "turtle" && !c.dead).length < SIM.TURTLE_CAP &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "turtle");
-        // 浅海新物种（v0.5.0）：锦鲤（珍稀渔获）/人鱼（氛围幻影）——hash 确定性 + 全局上限
-        else if (hash2(x + 827, y + 619) < 0.0025 &&
-                 creatures.filter(c => c.type === "koi" && !c.dead).length < (SIM.SPECIES_CAP.koi || 12) &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "koi");
-        else if (hash2(x + 941, y + 701) < 0.0012 &&
-                 creatures.filter(c => c.type === "mermaid" && !c.dead).length < (SIM.SPECIES_CAP.mermaid || 6) &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "mermaid");
+        else if (hash2(x + 613, y + 209) < 0.005) trySeaSpawn(x, y, "turtle", SIM.TURTLE_CAP);
+        else if (hash2(x + 827, y + 619) < 0.0025) trySeaSpawn(x, y, "koi", SIM.SPECIES_CAP.koi || 12);
+        else if (hash2(x + 941, y + 701) < 0.0012) trySeaSpawn(x, y, "mermaid", SIM.SPECIES_CAP.mermaid || 6);
       }
       else if (e < 0.42) t = T.SAND;
       else if (e > 0.68) {
@@ -723,7 +883,6 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
         if (m > 0.58 && hash2(x, y) < 0.55) t = T.TREE;
         else if (hash2(x + 777, y + 331) < 0.012) { t = T.BERRY; world.berryStock.set(x + "," + y, SIM.BERRY_STOCK); }
         else if (hash2(x + 919, y + 553) < 0.005) { t = T.FRUIT; world.berryStock.set(x + "," + y, SIM.BERRY_STOCK); }
-        // 新植物（v0.5.0）：竹林（快木材）/蘑菇（一次性行走粮点，采完消失）/月光花（夜光环，兼作奇景点缀）
         else if (hash2(x + 257, y + 839) < 0.008) t = T.BAMBOO;
         else if (hash2(x + 457, y + 139) < 0.006) { t = T.MUSHROOM; world.mushrooms.add(x + "," + y); }
         else if (hash2(x + 613, y + 971) < 0.0012) t = T.MOONBLOOM;
@@ -741,10 +900,8 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       const er = x < ex1 && firstPass[li + 1] ? elev[li + 1] : e;
       const ed = y < ey1 && firstPass[li + w] ? elev[li + w] : e;
       if (e > 0.5 && Math.max(e - er, e - ed) > 0.11) {
-        const c = world.chunks.get(chunkKey(x >> 5, y >> 5));
-        // v0.6.18 守卫：悬崖只落在本遍新生成的虚空格——探针实测已点亮的桥格被复写为悬崖
-        //（firstPass 标记在重叠点亮区存在复用漏洞），已生成地形/造物绝不改写
-        if (c.tiles[cIdx(x, y)] === T.VOID) c.tiles[cIdx(x, y)] = T.CLIFF;
+        const c = chunkAtFast(x >> 5, y >> 5);
+        if (c && c.tiles[cIdx(x, y)] === T.VOID) c.tiles[cIdx(x, y)] = T.CLIFF;
       }
     }
   }
@@ -753,11 +910,12 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
     for (let x = ex0; x <= ex1; x++) {
       const li = (y - ey0) * w + (x - ex0);
       if (elev[li] < 0) continue;
-      const c = world.chunks.get(chunkKey(x >> 5, y >> 5));
+      const c = chunkAtFast(x >> 5, y >> 5);
       if (!c.elev) { c.elev = new Float32Array(CHUNK * CHUNK).fill(-1); }
       c.elev[cIdx(x, y)] = elev[li];
     }
   }
+  _tileEditVer++;
   // 地形写入完成后才广播发现事件（监听器需要可通行的岛面来安置原住民）
   for (const d of discovered) emit("discovery", d);
   return discovered;
@@ -770,6 +928,7 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
 function shipTick(dt) {
   const ships = world.ships;
   tickFishingBoats(dt);   // 渔船独立状态机（fishing/fishingReturn），与远航船共用实体表
+  tickTradeShips(dt);     // 城际海上商船队（v0.9.0：富余港 → 紧缺港物资调配）
   // 被困呼救：为每艘被困船派一艘救援船（粮池足够才出发，不足则等待并提示）
   for (const s of ships) {
     if (s.state !== "stranded" || s.rescueQueued) continue;
@@ -791,8 +950,9 @@ function shipTick(dt) {
   for (const s of ships) {
     if (s.state !== "sailing") continue;
     s.ang += (rand() - 0.5) * 0.25;   // 轻微偏航，航线自然弯曲
-    // 补给消耗与预留：余量不足以返航即调头（无特殊情况时永远预留足够回程物资）
-    s.prov -= SIM.SHIP_PROVISION_RATE * dt;
+    // 补给消耗与预留：余量不足以返航即调头（灯塔海域领航降低 15% 补给损耗）
+    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     const dHome = Math.hypot(world.store.x - s.x, world.store.y - s.y);
     if (s.prov <= 0) {
       s.state = "stranded";
@@ -804,7 +964,7 @@ function shipTick(dt) {
       if (s.sailor) logMsg(`航海家 ${s.sailor.name} 的船补给仅够回程，调头返航。`);
       continue;
     }
-    const spd = SIM.SHIP_SPEED * shipEnvMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风（v0.6.15）
+    const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风 + 灯塔领航（v0.9.0）
     const nx = s.x + Math.cos(s.ang) * spd * dt;
     const ny = s.y + Math.sin(s.ang) * spd * dt;
     // 航行沿途大面积点亮虚空（航海开拓的核心价值）
@@ -841,13 +1001,14 @@ function shipTick(dt) {
     if (s.state !== "return") continue;
     const dx = world.store.x - s.x, dy = world.store.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
-    s.prov -= SIM.SHIP_PROVISION_RATE * dt;
+    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     if (s.prov <= 0) {
       s.state = "stranded";
       if (s.sailor) logMsg(`航海家 ${s.sailor.name} 的船在归途中补给耗尽，被困海上，发出求救信号！`);
       continue;
     }
-    const spd = SIM.SHIP_SPEED * shipEnvMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风（v0.6.15）
+    const spd = SIM.SHIP_SPEED * shipNavMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风 + 灯塔领航
     const nx = s.x + (dx / d) * spd * dt, ny = s.y + (dy / d) * spd * dt;
     s.revealCd -= dt;
     if (s.revealCd <= 0) { s.revealCd = 2; revealArea(Math.round(nx), Math.round(ny), 15); }
@@ -866,7 +1027,8 @@ function shipTick(dt) {
     // 目标已自行脱困或消失 → 转入返航
     if (!t || t.state !== "stranded") { s.state = "return"; continue; }
     // 救援船补给可耗尽：营救使命优先，不设返航预留（路线偏离的余量已计入装载）
-    s.prov -= SIM.SHIP_PROVISION_RATE * dt;
+    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     const dx = t.x - s.x, dy = t.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
     if (d < 2.5) {
@@ -886,13 +1048,62 @@ function shipTick(dt) {
       let diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.ang), Math.cos(Math.atan2(dy, dx) - s.ang));
       s.ang += diff * Math.min(1, dt * 2);
     }
-    const spd = SIM.SHIP_SPEED * shipEnvMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风（v0.6.15）
+    const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));
     s.x += Math.cos(s.ang) * spd * dt;
     s.y += Math.sin(s.ang) * spd * dt;
   }
-  // 长期停靠的船清理（远航需另造新船）
+  // 长期停靠的船清理（商船卸货后 30s 回收防塞港；远航船 600s 留作海岸风景）
   for (let i = ships.length - 1; i >= 0; i--) {
-    if (ships[i].state === "docked" && world.time - ships[i].dockedAt > 600) ships.splice(i, 1);
+    const lim = ships[i].trade ? 30 : 600;
+    if (ships[i].state === "docked" && world.time - ships[i].dockedAt > lim) ships.splice(i, 1);
+  }
+}
+
+// 城际海上商船队（v0.9.0）：富余聚落 → 紧缺聚落自动调配粮/木/石/饮品，零 rand 确定性航行
+function tickTradeShips(dt) {
+  const ships = world.ships;
+  for (const s of ships) {
+    if (!s.trade || s.state !== "trading") continue;
+    const tx = s.toX + 0.5, ty = s.toY + 0.5;
+    const dx = tx - s.x, dy = ty - s.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const age = world.time - (s.born || 0);
+    const aheadX = Math.round(s.x + (dx / d) * 1.6), aheadY = Math.round(s.y + (dy / d) * 1.6);
+    const aheadT = tileAt(aheadX, aheadY);
+    const hitDestShore = d < 7 && aheadT !== T.VOID && aheadT !== T.DEEP && aheadT !== T.WATER && aheadT !== T.BRIDGE;
+    if (d < 2.2 || hitDestShore || age > 220) {
+      const dst = world.settlements.find(k => k.name === s.toName) || ownerSettle(s.toX, s.toY);
+      if (dst && s.cargoItem && s.cargoAmt > 0) {
+        ensureStock(dst)[s.cargoItem] = (ensureStock(dst)[s.cargoItem] || 0) + s.cargoAmt;
+        jointStockDirty();
+        world.tradeCount = (world.tradeCount || 0) + 1;
+        const boost = SIM.TRADE_ARRIVE_MOOD || 6;
+        if (typeof agents !== "undefined") {
+          for (let i = 0; i < agents.length; i++) {
+            const a = agents[i];
+            if (!a.dead && !a.sick && a.thinkCd < 1000 && ownerSettle(a.x, a.y) === dst) a.mood = Math.min(100, a.mood + boost);
+          }
+        }
+        logMsg(`商船队自「${s.fromName || "远港"}」抵达「${dst.name}」，卸下 ${s.cargoAmt} 份${TRADE_ITEM_CN[s.cargoItem] || s.cargoItem}，港口一片欢腾。`);
+        emit("trade-arrive", s);
+      }
+      s.cargoAmt = 0;
+      s.state = "docked";
+      s.dockedAt = world.time;
+      continue;
+    }
+    const probeX = Math.round(s.x + Math.cos(s.ang) * 2.5), probeY = Math.round(s.y + Math.sin(s.ang) * 2.5);
+    const probeT = tileAt(probeX, probeY);
+    if (probeT !== T.VOID && probeT !== T.DEEP && probeT !== T.WATER && probeT !== T.BRIDGE) {
+      s.ang += (hash2(probeX + 17, probeY + 53) < 0.5 ? 1 : -1) * 2.2 * dt;
+    } else {
+      const want = Math.atan2(dy, dx);
+      s.ang += Math.atan2(Math.sin(want - s.ang), Math.cos(want - s.ang)) * Math.min(1, dt * 2.6);
+    }
+    const spd = SIM.SHIP_SPEED * 1.05 * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));
+    s.x += Math.cos(s.ang) * spd * dt;
+    s.y += Math.sin(s.ang) * spd * dt;
+    s.dist = (s.dist || 0) + spd * dt;
   }
 }
 
@@ -938,14 +1149,14 @@ function tickFishingBoats(dt) {
         const want = Math.atan2(dy, dx);
         s.ang += Math.atan2(Math.sin(want - s.ang), Math.cos(want - s.ang)) * Math.min(1, dt * 2);
       }
-      const spd = SIM.SHIP_SPEED * shipEnvMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风（v0.6.15）
+      const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风 + 灯塔领航
       s.x += Math.cos(s.ang) * spd * dt;
       s.y += Math.sin(s.ang) * spd * dt;
     } else if (!(world.storm && Math.hypot(world.storm.x - s.x, world.storm.y - s.y) < world.storm.r)) {
-      // 到点起网：扣鱼群资源，渔获入舱（台风圈内暂停捕捞推进，渔船原地顶风抛锚）
+      // 到点起网：扣鱼群资源，渔获入舱（夏季鱼汛起网加速 ×SEASON_FISH_FAST；台风圈内暂停捕捞）
       s.fishCd -= dt;
       if (s.fishCd <= 0) {
-        s.fishCd = SIM.FISHING_INTERVAL;
+        s.fishCd = SIM.FISHING_INTERVAL * (seasonOf() === "summer" ? (SIM.SEASON_FISH_FAST || 0.8) : 1);
         catchFish(Math.round(s.target.x - 0.5), Math.round(s.target.y - 0.5));
         s.hold += SIM.BOAT_FISH_YIELD;
       }
@@ -956,7 +1167,7 @@ function tickFishingBoats(dt) {
     if (s.state !== "fishingReturn") continue;
     const dx = world.store.x - s.x, dy = world.store.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
-    const spd = SIM.SHIP_SPEED * shipEnvMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风（v0.6.15，渔船归航）
+    const spd = SIM.SHIP_SPEED * shipNavMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风 + 灯塔领航（渔船归航）
     const nx = s.x + (dx / d) * spd * dt, ny = s.y + (dy / d) * spd * dt;
     const aheadT = tileAt(Math.round(nx), Math.round(ny));
     if (walkable(Math.round(nx), Math.round(ny)) && aheadT !== T.WATER && aheadT !== T.DEEP && aheadT !== T.BRIDGE) {
@@ -1124,12 +1335,27 @@ function genWorld(seed) {
   world.seed = seed || 1;   // v0.7.0 存档：记录生成种子（saveExport 序列化，读档经 genWorld(data.seed) 重建骨架）
   world.noise = makeNoise(seed || 1);
   _jsCache.t = -1;   // 新世界：联合库存缓存失效
+  world.time = 0;
+  world.timeOfDay = 0.3;
+  world.era = 0;
+  world.expansions = 0;
+  world.birthSeq = 0;
+  world.zonesVersion = 0;
+  world.jobIdle = {};
   world.chunks = new Map();
   world.islands = [];
   world.settlements = [];
   world.houses = [];
   world.farms = [];
   world.foundGrid = new Set();
+  world.litCells = new Set();
+  world.ponds = new Set();
+  world.mushrooms = new Set();
+  world.parks = [];
+  world.interBridges = new Set();
+  world.rivers = new Set();
+  world.lastBridgeHead = null;
+  world.lastBridgeDir = null;
   world.berryStock = new Map();
   world.fishStock = new Map();
   world.pastures = [];
@@ -1138,9 +1364,20 @@ function genWorld(seed) {
   world.caves = [];
   world.quarries = [];
   world.sandpits = [];
+  world.bonfires = [];
+  world.lighthouses = [];
+  world.windmills = [];
+  world.observatories = [];
+  world.tradeCount = 0;
+  world.history = [];
+  world.logs = [];
+  world.logSeq = 0;
   world.meteor = null; world.meteorNext = 0; world.storm = null;   // 天象/天气随世界重置
-  // 种群随世界重置（v0.6.18 接缝修复）：creatures/agents 是模块级数组，genWorld 原本不清——
-  // 同进程多次 simInit（测试场景/未来重开世界）会残留旧世界实体，污染生态计数与 WILD_BREED_CAP 护栏
+  _exploreQueue.length = 0; _queued.clear();
+  if (typeof tasks !== "undefined" && tasks.list) tasks.list.length = 0;
+  if (typeof simResetTimers === "function") simResetTimers(0);
+  if (typeof agentResetCaches === "function") agentResetCaches();
+  // 种群随世界重置（v0.6.18 接缝修复）：creatures/agents 是模块级数组，同进程多次 simInit 清空防残留
   creatures.length = 0;
   agents.length = 0;
 
@@ -1225,6 +1462,23 @@ function expandSpot(ref, rMin, maxR, want, exclude) {
 }
 
 function nearAny(x, y, types, r) {
+  const n = types.length;
+  if (n === 1) {
+    const t0 = types[0];
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (tileAt(x + dx, y + dy) === t0) return true;
+    return false;
+  }
+  if (n === 2) {
+    const t0 = types[0], t1 = types[1];
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const t = tileAt(x + dx, y + dy);
+        if (t === t0 || t === t1) return true;
+      }
+    return false;
+  }
   for (let dy = -r; dy <= r; dy++)
     for (let dx = -r; dx <= r; dx++)
       if (types.includes(tileAt(x + dx, y + dy))) return true;
@@ -1483,7 +1737,7 @@ function jointConsume(res, n) {
 // ---- tile 改造：按任务类型决定成果 ----
 function workTile(task, amount) {
   const x = task.x, y = task.y;
-  const c = world.chunks.get(chunkKey(x >> 5, y >> 5));
+  const c = chunkAtFast(x >> 5, y >> 5);
   if (!c || !c.gen) return false;
   const t = c.tiles[cIdx(x, y)];
   const meta = TILE_META[t];
@@ -1509,10 +1763,12 @@ function workTile(task, amount) {
 // ============ 任务系统：建造 / 开荒 / 移山 / 填海 ============
 
 let _taskId = 1;
+let _taskVer = 0;   // 任务池结构/解冻版本号（供同帧任务候选预筛缓存失效）
+function bumpTaskVer() { _taskVer++; }
 
 // 存档系统入口（v0.7.0）：任务 id 序列快照/写回——读档后新任务不再与存量任务撞号（save.js 调用）
 function taskIdSeqGet() { return _taskId; }
-function taskIdSeqSet(v) { _taskId = v | 0; }
+function taskIdSeqSet(v) { _taskId = v | 0; _taskVer++; }
 let _lastPond = null;   // 最近挖的塘（池塘聚簇：下一个塘贴着它挖）
 const tasks = {
   list: [],
@@ -1520,7 +1776,8 @@ const tasks = {
 
 const TASK_DEFAULT_NEED = { BUILD: 10, FARM: 9, GATHER: 4, HUNT: 6, PASTURE: 16, CAPTURE: 5, FISH: 5, PLANT: 4, QUARRY: 18, SANDPIT: 12, PLANT_BERRY: 5, BRIDGE: 3, FILL: 10, EXCAV: 8,
   WELL: 12, BREWERY: 18, PRESS: 14, ROASTERY: 16, FETCH_WATER: 4, PRESS_JUICE: 6, BREW_BEER: 8, BREW_COFFEE: 7,
-  GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20 };
+  GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20,
+  BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28 };
 // 工程资源消耗：架桥耗木材、造陆耗沙土（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
 // 制作型任务耗水/粮/豆（非联合库存：完工时从所属城市库存扣除，tasksTake 领取时同步过滤——不足跳过省工）
 const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 },
@@ -1533,7 +1790,8 @@ function tasksAdd(t) {
   t.born = world.time;   // 立项时间：任务老化防饥饿（越久越优先被领取）
   t.workers = new Set();
   if (t.type === "BUILD" || t.type === "FARM" || t.type === "PASTURE" ||
-      t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY") setTile(t.x, t.y, T.SITE); // 立项即圈地（建筑类沿用 PASTURE 先例）
+      t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
+      t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY") setTile(t.x, t.y, T.SITE); // 立项即圈地（建筑类沿用 PASTURE 先例）
   // PARK 圈地（v0.5.0）：整个 bounding 铺 SITE 为工地；水面格登记进 waterCells（完工转浮台）
   if (t.type === "PARK") {
     t.waterCells = [];
@@ -1544,11 +1802,20 @@ function tasksAdd(t) {
     }
   }
   tasks.list.push(t);
+  _taskVer++;
   return t;
 }
 
 function tasksPending(type, excludeFrozen) {
-  return tasks.list.filter(t => (!type || t.type === type) && !t.done && (!excludeFrozen || (t.blockedCount || 0) < 3));
+  const out = [], list = tasks.list;
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    if (t.done) continue;
+    if (type && t.type !== type) continue;
+    if (excludeFrozen && (t.blockedCount || 0) >= 3) continue;
+    out.push(t);
+  }
+  return out;
 }
 
 // 任务 → 职业偏好映射（DIG 按 res 区分伐木/采石；CAPTURE 鱼群归渔民、牲畜归猎人）
@@ -1557,7 +1824,8 @@ function taskJobPref(t) {
     case "FARM": return "FARM";
     case "BUILD": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT": case "EXCAV":
     case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
-    case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER": return "BUILD";
+    case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
+    case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY": return "BUILD";
     case "CAPTURE": return t.creature && t.creature.type === "fish" ? "FISH" : "HUNT";
     case "HUNT": return "HUNT";
     case "FISH": return "FISH";
@@ -1569,37 +1837,63 @@ function taskJobPref(t) {
 // 小人领取任务：职业匹配者优先（不锁死，防止没人干导致停摆）；
 // 工程任务资源不足时跳过（小人转去做资源采集，不空转）；
 // 先做"够得着"的（blockedCount 低者优先），再按距离取最近
+// 同时间步活跃候选池：后期大量冻结任务（blockedCount≥3）与缺料工程驻留 tasks.list，
+// 按 (time, _taskVer, length, wood, sand) 预筛一次活跃子集，同帧多居民共享遍历，行为逐位等价
+let _eligT = -1, _eligVer = -1, _eligLen = -1, _eligWood = -1, _eligSand = -1;
+const _eligTasks = [];
+
 function tasksTake(agent) {
+  const list = tasks.list;
+  const nList = list.length;
+  if (!nList) return null;
+  const woodStock = jointStock("wood");
+  const sandStock = jointStock("sand");
+  const now = world.time;
+  if (now !== _eligT || _taskVer !== _eligVer || nList !== _eligLen || woodStock !== _eligWood || sandStock !== _eligSand) {
+    _eligT = now; _eligVer = _taskVer; _eligLen = nList; _eligWood = woodStock; _eligSand = sandStock;
+    _eligTasks.length = 0;
+    for (let i = 0; i < nList; i++) {
+      const t = list[i];
+      if (t.done || (t.blockedCount || 0) >= 3) continue;
+      const tp = t.type;
+      if (tp === "BRIDGE" && woodStock < 1) continue;
+      if (tp === "FILL" && sandStock < 1) continue;
+      _eligTasks.push(t);
+    }
+  }
+  const nElig = _eligTasks.length;
+  if (!nElig) return null;
   const ax = Math.floor(agent.x), ay = Math.floor(agent.y);   // floor：负坐标段 |0 向零截断会错一行
   const myJob = JOBS[agent.job] ? JOBS[agent.job].task : null;
+  const crisisWood = Math.max(0, 8 - woodStock) * 200;
+  const thirsty = agent.thirst < 35;
   let best = null, bestScore = Infinity;
-  for (const t of tasks.list) {
+  for (let i = 0; i < nElig; i++) {
+    const t = _eligTasks[i];
     if (t.done) continue;
-    if ((t.blockedCount || 0) >= 3) continue;
-    if (t.type === "BRIDGE" || t.type === "FILL") {
-      const cost = TASK_RESOURCE_COST[t.type];
-      const lack = Object.keys(cost).some(k => jointStock(k) < cost[k]);
-      if (lack) continue;   // 库存不够一格的 → 不领
-    } else if (t.type === "PRESS_JUICE" || t.type === "BREW_BEER" || t.type === "BREW_COFFEE") {
+    const bc = t.blockedCount || 0;
+    if (bc >= 3) continue;
+    const tp = t.type;
+    const cap = (tp === "BUILD" || tp === "FARM") ? 2 : 4;
+    if (t.workers.size >= cap) continue;
+    if (tp === "PRESS_JUICE" || tp === "BREW_BEER" || tp === "BREW_COFFEE") {
       // 制作型任务：原料在所属城市库存（非联合库存），不足则跳过领取（领了也得挂起，提前跳过省工）
       const s = ownerSettle(t.x, t.y) || nearestSettlement(t.x, t.y);
-      const cost = TASK_RESOURCE_COST[t.type];
-      const lack = !s || Object.keys(cost).some(k => (ensureStock(s)[k] || 0) < cost[k]);
-      if (lack) continue;
+      if (!s) continue;
+      const st = ensureStock(s);
+      if ((st.water || 0) < 1) continue;
+      if (tp === "PRESS_JUICE" && (st.food || 0) < 2) continue;
+      if (tp === "BREW_BEER" && (st.food || 0) < 3) continue;
+      if (tp === "BREW_COFFEE" && (st.beans || 0) < 2) continue;
     }
-    const cap = t.type === "BUILD" || t.type === "FARM" ? 2 : 4;
-    if (t.workers.size >= cap) continue;
     const d = Math.abs(t.x - ax) + Math.abs(t.y - ay);
-    const jobMatch = myJob && taskJobPref(t) === myJob ? 1 : 0;
-    const age = world.time - (t.born || world.time);   // 任务老化：立项越久越优先，远任务不饿死
-    // 资源危机升权：联合木材枯竭时伐木任务急速提级（否则桥/船工程全饿死）
-    const crisis = (t.type === "DIG" && t.res === "wood") ? Math.max(0, 8 - jointStock("wood")) * 200 : 0;
-    // 走廊桥是国家工程（两岛间唯一通路），优先级高于日常任务
-    const natl = t.type === "BRIDGE" && t.corridor ? 1500 : 0;
-    // 渴者优先派打水：打水终点就是水井边（顺路自饮），否则渴着的人与打水任务互相错过——
-    // 行程门拦着渴人不接活、接活的人又不渴，城库水永远攒不起来（30 格内才导流，远途先喝）
-    const thirstFetch = agent.thirst < 35 && t.type === "FETCH_WATER" && d <= 30 ? -800 : 0;
-    const score = (t.blockedCount || 0) * 100000 + d * 10 - jobMatch * 5000 - age * 3 - crisis - natl + thirstFetch;
+    const pref = t._pref !== undefined ? t._pref : (t._pref = taskJobPref(t));
+    const jobMatch = myJob && pref === myJob ? 1 : 0;
+    const age = now - (t.born !== undefined ? t.born : now);   // 任务老化：立项越久越优先，远任务不饿死
+    const crisis = (tp === "DIG" && t.res === "wood") ? crisisWood : 0;
+    const natl = tp === "BRIDGE" && t.corridor ? 1500 : 0;
+    const thirstFetch = thirsty && tp === "FETCH_WATER" && d <= 30 ? -800 : 0;
+    const score = bc * 100000 + d * 10 - jobMatch * 5000 - age * 3 - crisis - natl + thirstFetch;
     if (score < bestScore) { bestScore = score; best = t; }
   }
   if (best) grantTaskTool(best, agent);   // 成功领取 → 首次执行对应工作自动领取工具（v0.4.0）
@@ -1617,6 +1911,7 @@ function taskToolOf(t) {
     case "BUILD": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT":
     case "EXCAV": case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
+    case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
     case "BRIDGE": case "FILL": case "DOCK": return "hammer";
     default: return null;   // HUNT/GATHER/CAPTURE/FETCH_WATER 等徒手活不发工具
   }
@@ -1658,6 +1953,7 @@ function tasksRelease(t, agent) {
 
 function tasksFinish(t, agent, was) {
   t.done = true;
+  _taskVer++;
   // 同任务的其他工人：引用清空 + 状态复位（否则他们对已完成任务继续施工——卡死/重复结算）
   for (const w of t.workers) {
     if (w.task === t) { w.task = null; w.onArrive = null; }
@@ -1668,7 +1964,8 @@ function tasksFinish(t, agent, was) {
   if (i >= 0) tasks.list.splice(i, 1);
 
   // 改造完成会改变通行性，解锁附近被冻结的任务
-  for (const k of tasks.list) {
+  for (let j = 0; j < tasks.list.length; j++) {
+    const k = tasks.list[j];
     if (Math.abs(k.x - t.x) + Math.abs(k.y - t.y) < 30) k.blockedCount = 0;
   }
 
@@ -1903,6 +2200,34 @@ function tasksFinish(t, agent, was) {
       logThrottled(`过山车铺完了最后一截轨道，尖叫声即将响彻园区。`, 30);
       break;
     }
+    case "BONFIRE": {
+      setTile(t.x, t.y, T.BONFIRE);
+      if (!world.bonfires.some(b => b.x === t.x && b.y === t.y)) world.bonfires.push({ x: t.x, y: t.y });
+      logMsg(`篝火广场燃起温暖的火光，夜晚归来的居民有了围炉夜话的去处。`);
+      emit("build-done");
+      break;
+    }
+    case "LIGHTHOUSE": {
+      setTile(t.x, t.y, T.LIGHTHOUSE);
+      if (!world.lighthouses.some(b => b.x === t.x && b.y === t.y)) world.lighthouses.push({ x: t.x, y: t.y });
+      logMsg(`海岸灯塔高耸入云，旋转的光束为近海船队照亮航道！`);
+      emit("build-done");
+      break;
+    }
+    case "WINDMILL": {
+      setTile(t.x, t.y, T.WINDMILL);
+      if (!world.windmills.some(b => b.x === t.x && b.y === t.y)) world.windmills.push({ x: t.x, y: t.y });
+      logMsg(`风车磨坊迎风转动，周边的农田灌溉与碾谷效率大幅提升。`);
+      emit("build-done");
+      break;
+    }
+    case "OBSERVATORY": {
+      setTile(t.x, t.y, T.OBSERVATORY);
+      if (!world.observatories.some(b => b.x === t.x && b.y === t.y)) world.observatories.push({ x: t.x, y: t.y });
+      logMsg(`奇观「星象台」落成！居民仰望群星，探险视野与观星喜悦迈入新境界。`);
+      emit("build-done");
+      break;
+    }
     case "FETCH_WATER": {
       // 打水：完成者背包驮水回仓（haul 槽，deposit 入所属城市 water 字段）；
       // 一趟 5 桶跨两格驮（3+2，低衰减口径下一次直饮约抵 5 桶，库存才攒得起来，酿造链才有原料）
@@ -2026,6 +2351,7 @@ class Creature {
     this.pasture = null;      // {x,y} 圈养位置（null = 野生）
     this.face = "down";       // 朝向：up/down/left/right（stepToward 实际位移后更新）
     this.faceHoldT = 1;       // 朝向持锁计时：1 = 不持锁（首次设向不受锁），切换后归 0 重新计锁（与 agent 同口径）
+    this.phase = hash2(x, y) * 10;   // 飞禽振翅相位（hash2 确定性，零 rand 消耗；修复 undefined 导致 NaN 锁死第 0 帧）
     this.moveCd = randRange(0, 2);
     this.breedCd = 120;
     this.outputCd = SIM.PASTURE_INTERVAL;
@@ -2128,8 +2454,13 @@ class Creature {
   // 狼：捕食野生羊（自然生态——靠近羊群停留数秒后羊消失），不主动攻击人
   updateWolf(dt) {
     this.moveCd -= dt;
-    const prey = creatures.find(c => !c.dead && c.type === "goat" && c.isWild() &&
-      Math.hypot(c.x - this.x, c.y - this.y) < 4);
+    let prey = null;
+    for (let i = 0; i < creatures.length; i++) {
+      const c = creatures[i];
+      if (c.dead || c.type !== "goat" || !c.isWild()) continue;
+      const dx = c.x - this.x, dy = c.y - this.y;
+      if (dx > -4 && dx < 4 && dy > -4 && dy < 4 && dx * dx + dy * dy < 16) { prey = c; break; }
+    }
     if (prey) {
       this.preyT = (this.preyT || 0) + dt;
       if (this.preyT > 4) {
@@ -2262,10 +2593,13 @@ class Creature {
       }
       if (this.target) this.stepToward(this.target, this.speed * dt);
       // 驯化：有小人靠近（1.5 格内）累计驯化度，喜爱牲畜的人在旁进度翻倍
-      let tamer = null, tamerD = 1.5;
-      for (const a of agents) {
-        const d = Math.hypot(a.x - this.x, a.y - this.y);
-        if (d < tamerD) { tamerD = d; tamer = a; }
+      let tamer = null, tamerD2 = 2.25;
+      for (let i = 0; i < agents.length; i++) {
+        const a = agents[i];
+        const dx = a.x - this.x, dy = a.y - this.y;
+        if (dx <= -1.5 || dx >= 1.5 || dy <= -1.5 || dy >= 1.5) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < tamerD2) { tamerD2 = d2; tamer = a; }
       }
       if (tamer) {
         this.tameness += dt * (tamer.hobby === "animal" ? 2 : 1);
@@ -2285,11 +2619,15 @@ class Creature {
 
   // 海豚（v0.5.0）：追随航行的船嬉戏（追随 26 格内最近的海上船只；无船则普通游荡）
   updateDolphin(dt) {
-    let best = null, bd = 26;
-    for (const s of world.ships) {
+    let best = null, bd2 = 676;
+    const ships = world.ships;
+    for (let i = 0; i < ships.length; i++) {
+      const s = ships[i];
       if (s.state !== "sailing" && s.state !== "fishing" && s.state !== "return") continue;
-      const d = Math.hypot(s.x - this.x, s.y - this.y);
-      if (d < bd) { bd = d; best = s; }
+      const dx = s.x - this.x, dy = s.y - this.y;
+      if (dx <= -26 || dx >= 26 || dy <= -26 || dy >= 26) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bd2) { bd2 = d2; best = s; }
     }
     if (best) { this.stepToward(best, this.speed * dt); return; }
     this.updateWild(dt);
@@ -2432,7 +2770,7 @@ function populateIslandCreatures(bx, by, r) {
     if (!underCap(type)) continue;
     const cnt = type === "cow" ? 3 + randInt(0, 3) : 4 + randInt(0, 4);
     const cx = bx + randInt(-r + 3, r - 3), cy = by + randInt(-r + 3, r - 3);
-    for (let i = 0; i < cnt; i++) {
+    for (let i = 0; i < cnt && underCap(type); i++) {
       const s = findSpot(cx, cy, 0, 4, T.GRASS);
       if (s) { spawnCreature(s.x, s.y, type); n++; }
     }
@@ -2856,6 +3194,10 @@ class Agent {
     }
     this.mount = null;                     // 坐骑（驯服马；creature.riddenBy 指回自己时坐标由本侧同步）
     this.mountCd = 0;                      // 上马判定节流
+    this.friend = null;                    // 挚友羁绊引用（v0.9.0：协同劳作/夜话结缘，零 rand 确定性判定）
+    this.friendId = null;
+    this.bonfireNear = false;
+    this.friendNear = false;
     // 随身背包（冻结契约 v0.4.1）：10 个物理槽位装任意东西（slot = { item, n, haul? }，全空起步）
     this.pack = new Array(10).fill(null);
     this.face = "down";                    // 朝向：up/down/left/right（移动按实际位移更新，开工面向任务格）
@@ -3073,9 +3415,10 @@ class Agent {
       (this.exploring || this.speed > 1.85 || (this.task && (this.task.type === "HUNT" || this.task.type === "CAPTURE")))
       ? "run" : this.state;
     const stMul = tbl => (tbl[stKey] !== undefined ? tbl[stKey] : tbl.idle);
-    // 饮品效果：醉酒时饥饿衰减放缓（酒液充饥）；咖啡因生效时精力衰减放缓（提神）
+    // 饮品效果：醉酒时饥饿衰减放缓（酒液充饥）；咖啡因生效时精力衰减放缓（提神）；夜晚篝火旁暖身省力（v0.9.0）
     this.hunger -= SIM.HUNGER_DECAY * stMul(SIM.STATE_HUNGER) * (this.drunkT > 0 ? SIM.BEER_HUNGER_FACTOR : 1) * dt;
-    if (this.state !== "sleep") this.energy -= SIM.ENERGY_DECAY * stMul(SIM.STATE_ENERGY) * (this.coffeeT > 0 ? SIM.COFFEE_ENERGY_FACTOR : 1) * dt;
+    const bfEnergyMul = (!isDaytime() && this.bonfireNear && this.thinkCd < 1000) ? (SIM.BONFIRE_ENERGY_FACTOR || 0.78) : 1;
+    if (this.state !== "sleep") this.energy -= SIM.ENERGY_DECAY * stMul(SIM.STATE_ENERGY) * (this.coffeeT > 0 ? SIM.COFFEE_ENERGY_FACTOR : 1) * bfEnergyMul * dt;
     this.thirst = Math.max(0, this.thirst - SIM.THIRST_DECAY * stMul(SIM.STATE_THIRST) * dt);
     this.updateMood(dt, stMul);
 
@@ -3083,17 +3426,64 @@ class Agent {
     if (this.drunkT > 0) this.drunkT = Math.max(0, this.drunkT - dt);
     if (this.coffeeT > 0) this.coffeeT = Math.max(0, this.coffeeT - dt);
 
-    // 月光花光环 + 赏花/爬山/牧羊邻近扫描（1s 节流；花田夜游/乐事/牧羊的快乐，见 updateMood/likedJoyOf）
+    // 月光花光环 + 赏花/爬山/牧羊/篝火/挚友邻近扫描（1s 节流；花田夜游/乐事/牧羊/夜话的快乐）
     this.bloomCd = (this.bloomCd || 0) - dt;
     if (this.bloomCd <= 0) {
       this.bloomCd = 1;
-      this.scanBloom();
-      this.scanFlower();
-      this.scanMountain();
+      if (this.scanBloom === Agent.prototype.scanBloom &&
+          this.scanFlower === Agent.prototype.scanFlower &&
+          this.scanMountain === Agent.prototype.scanMountain) {
+        this._scanSurroundings();
+      } else {
+        this.scanBloom();
+        this.scanFlower();
+        this.scanMountain();
+      }
       this.pastureNear = false;
       if (this.hobby === "animal") {
-        for (const c of creatures) {
-          if (!c.dead && c.pasture && Math.hypot(c.x - this.x, c.y - this.y) < 4) { this.pastureNear = true; break; }
+        for (let i = 0; i < creatures.length; i++) {
+          const c = creatures[i];
+          if (c.dead || !c.pasture) continue;
+          const dx = c.x - this.x, dy = c.y - this.y;
+          if (dx > -4 && dx < 4 && dy > -4 && dy < 4 && dx * dx + dy * dy < 16) { this.pastureNear = true; break; }
+        }
+      }
+      // 篝火广场暖意光环与挚友羁绊结缘（v0.9.0：thinkCd<1000 隔离测试冻结样本，hash2 零 rand 确定性）
+      this.bonfireNear = false;
+      if (this.thinkCd < 1000 && world.bonfires && world.bonfires.length) {
+        const br = SIM.BONFIRE_R || 4, br2 = br * br;
+        for (let i = 0; i < world.bonfires.length; i++) {
+          const b = world.bonfires[i];
+          const dx = b.x + 0.5 - this.x, dy = b.y + 0.5 - this.y;
+          if (dx * dx + dy * dy <= br2) { this.bonfireNear = true; break; }
+        }
+      }
+      if (this.friend && this.friend.dead) { this.friend = null; this.friendId = null; }
+      this.friendNear = false;
+      if (this.thinkCd < 1000) {
+        if (this.friend) {
+          const fdx = this.friend.x - this.x, fdy = this.friend.y - this.y;
+          this.friendNear = (fdx * fdx + fdy * fdy <= 16);
+        } else if (!this.depressed && !this.sick && this.age >= 12) {
+          let cand = null;
+          if (this.state === "work" && this.task && this.task.workers && this.task.workers.size >= 2) {
+            for (const w of this.task.workers) {
+              if (w !== this && !w.dead && !w.friend && w.age >= 12) { cand = w; break; }
+            }
+          } else if (this.bonfireNear || this.state === "play") {
+            for (let i = 0; i < agents.length; i++) {
+              const o = agents[i];
+              if (o === this || o.dead || o.friend || o.age < 12 || o.thinkCd >= 1000) continue;
+              const odx = o.x - this.x, ody = o.y - this.y;
+              if (odx > -3 && odx < 3 && ody > -3 && ody < 3 && odx * odx + ody * ody < 9) { cand = o; break; }
+            }
+          }
+          if (cand && hash2(this.id * 97 + cand.id * 31, world.time | 0) < 0.08) {
+            this.friend = cand; this.friendId = cand.id;
+            cand.friend = this; cand.friendId = this.id;
+            this.friendNear = true; cand.friendNear = true;
+            logThrottled(`${this.name} 与 ${cand.name} 在并肩劳作与夜话中结为挚友。`, 45);
+          }
         }
       }
       // 台风邻近（1s 节流缓存）：圈内的行人顶风跋涉，stepAlong 移速 ×TYPHOON_MAN
@@ -3103,9 +3493,16 @@ class Agent {
       if (this.mountCd > 0) this.mountCd -= 1;
       else if (!this.mount && this.state === "walk" && this.path &&
                (this.path.length - this.pi) > SIM.RIDE_MOUNT_DIST) {
-        const h = creatures.find(c => !c.dead && c.type === "horse" && c.tamed && c.owner === this &&
-          !c.riddenBy && Math.hypot(c.x - this.x, c.y - this.y) < SIM.RIDE_MOUNT_R);
-        if (h) { this.mount = h; h.riddenBy = this; h.x = this.x; h.y = this.y; this.mountCd = 1; }
+        const rMax = SIM.RIDE_MOUNT_R, rMax2 = rMax * rMax;
+        for (let i = 0; i < creatures.length; i++) {
+          const c = creatures[i];
+          if (c.dead || c.type !== "horse" || !c.tamed || c.owner !== this || c.riddenBy) continue;
+          const dx = c.x - this.x, dy = c.y - this.y;
+          if (dx > -rMax && dx < rMax && dy > -rMax && dy < rMax && dx * dx + dy * dy < rMax2) {
+            this.mount = c; c.riddenBy = this; c.x = this.x; c.y = this.y; this.mountCd = 1;
+            break;
+          }
+        }
       }
     }
 
@@ -3220,7 +3617,27 @@ class Agent {
     }
   }
 
-  // 月光花光环扫描（1s 节流，T.MOONBLOOM 未接入时恒 false）：夜晚身旁 3 格内有月光花 → updateMood 缓慢回复
+  // 单遍合并邻域扫描（1s 节流，零数组分配）：一次 7×7 圈扫描同时更新月光花/赏花/爬山三项标志
+  _scanSurroundings() {
+    const bx = Math.round(this.x), by = Math.round(this.y);
+    const bl = T.MOONBLOOM, br = T.BERRY, fr = T.FRUIT, mt = T.MOUNTAIN, cl = T.CLIFF;
+    let bloom = false, flower = false, mountain = false;
+    for (let dy = -3; dy <= 3; dy++) {
+      const y = by + dy;
+      for (let dx = -3; dx <= 3; dx++) {
+        const t = tileAt(bx + dx, y);
+        if (t === bl) { bloom = true; flower = true; }
+        else if (t === br || t === fr) flower = true;
+        else if (t === mt || t === cl) mountain = true;
+      }
+      if (bloom && flower && mountain) break;
+    }
+    this.bloomNear = bloom;
+    this.flowerNear = flower;
+    this.mountainNear = mountain;
+  }
+
+  // 月光花光环扫描（保留原型方法契约，兼容测试对单实例覆盖 scanFlower/scanMountain）
   scanBloom() {
     const bl = T.MOONBLOOM;
     if (bl === undefined) { this.bloomNear = false; return; }
@@ -3234,9 +3651,6 @@ class Agent {
     this.bloomNear = near;
   }
 
-  // 赏花/爬山邻近扫描（1s 节流，照 scanBloom 抄 7×7 圈 tileAt 判定）：v0.6.7 乐事画像的
-  // flower/climb 键在 idle/walk 邻近时被动加分（likedJoyOf 读 flowerNear/mountainNear）；
-  // T.BERRY/FRUIT/MOONBLOOM/MOUNTAIN/CLIFF 未接入时容错恒 false
   _scanNear(tiles, key) {
     const set = tiles.filter(v => v !== undefined);
     if (!set.length) { this[key] = false; return; }
@@ -3250,35 +3664,67 @@ class Agent {
     this[key] = near;
   }
 
-  scanFlower() { this._scanNear([T.BERRY, T.FRUIT, T.MOONBLOOM], "flowerNear"); }
+  scanFlower() {
+    const bx = Math.round(this.x), by = Math.round(this.y);
+    const bl = T.MOONBLOOM, br = T.BERRY, fr = T.FRUIT;
+    let near = false;
+    for (let dy = -3; dy <= 3 && !near; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const t = tileAt(bx + dx, by + dy);
+        if ((br !== undefined && t === br) || (fr !== undefined && t === fr) || (bl !== undefined && t === bl)) { near = true; break; }
+      }
+    }
+    this.flowerNear = near;
+  }
 
-  scanMountain() { this._scanNear([T.MOUNTAIN, T.CLIFF], "mountainNear"); }
+  scanMountain() {
+    const bx = Math.round(this.x), by = Math.round(this.y);
+    const mt = T.MOUNTAIN, cl = T.CLIFF;
+    let near = false;
+    for (let dy = -3; dy <= 3 && !near; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const t = tileAt(bx + dx, by + dy);
+        if ((mt !== undefined && t === mt) || (cl !== undefined && t === cl)) { near = true; break; }
+      }
+    }
+    this.mountainNear = near;
+  }
 
-  // 最近娱乐设施（decide 2.95 用，结果缓存 2s 防高频扫描）：
-  // 游乐园走 world.parks 注册表（免扫屏）；单格设施（凉亭/戏台/斗兽场）螺旋扫 24 格。
-  // mood<50 时优先游乐园（大乐子），否则取最近的任意设施
+  // 最近娱乐设施（decide 2.95 用，结果含 null 缓存 2s，地形或园区变化即时失效）
   nearestFunSpot() {
-    if (this.funCache && world.time - (this.funScanT || 0) < 2) return this.funCache;
+    const cx = Math.round(this.x), cy = Math.round(this.y);
+    const parksN = world.parks ? world.parks.length : 0;
+    const moodLow = this.mood < 50;
+    if (this.funScanT !== undefined && world.time - this.funScanT < 2 &&
+        (this.funCache || (this.funScanVer === _tileEditVer && this.funScanX === cx && this.funScanY === cy &&
+         this.funParksN === parksN && this.funMoodLow === moodLow))) {
+      if (!this.funCache || (this.funParksN === parksN && this.funScanVer === _tileEditVer)) return this.funCache;
+    }
     this.funScanT = world.time;
+    this.funScanVer = _tileEditVer; this.funScanX = cx; this.funScanY = cy;
+    this.funParksN = parksN; this.funMoodLow = moodLow;
     let park = null, parkD = Infinity;
     for (const p of (world.parks || [])) {
       const d = Math.hypot(p.x - this.x, p.y - this.y);
       if (d < parkD) { parkD = d; park = { x: p.x, y: p.y, kind: "park" }; }
     }
-    if (park && parkD < 80 && this.mood < 50) { this.funCache = park; return park; }
-    const cx = Math.round(this.x), cy = Math.round(this.y);
-    let best = null, bestD = Infinity;
+    if (park && parkD < 80 && moodLow) { this.funCache = park; return park; }
+    let best = null, bestD2 = Infinity;
     const R = 24;
     for (let dy = -R; dy <= R; dy++) {
+      const dy2 = dy * dy;
+      if (dy2 >= bestD2) continue;
       for (let dx = -R; dx <= R; dx++) {
+        const d2 = dx * dx + dy2;
+        if (d2 >= bestD2) continue;
         const t = tileAt(cx + dx, cy + dy);
         let kind = null;
         if (t === T.PAVILION) kind = "gazebo";
         else if (t === T.THEATER) kind = "theater";
         else if (t === T.ARENA) kind = "arena";
         if (!kind) continue;
-        const d = Math.hypot(dx, dy);
-        if (d < bestD) { bestD = d; best = { x: cx + dx, y: cy + dy, kind }; }
+        bestD2 = d2;
+        best = { x: cx + dx, y: cy + dy, kind };
       }
     }
     if (!best && park && parkD < 80) best = park;
@@ -3286,29 +3732,38 @@ class Agent {
     return best;
   }
 
-  // 最近乐事景点（decide 2.9 用，结果按 kind 分缓存 2s 防高频扫描；照 nearestFunSpot 的 24 格螺旋口径）：
-  // flower 找浆果丛/果树/月光花（本身可走，站上去即赏花），climb 找山/悬崖的邻近可走格（站山脚望山即爬山）；
-  // 目标 tile 未接入时容错返回 null（结果含 null 也缓存，避免连帧重扫）
+  // 最近乐事景点（decide 2.9 用，逐圈周长扫描 + 零数组分配，结果含 null 缓存 2s）
   nearestJoySpot(kind) {
-    const key = kind === "climb" ? "climbCache" : "flowerCache";
-    if (key in this && world.time - (this[key + "T"] || 0) < 2) return this[key];
+    const isClimb = kind === "climb";
+    const key = isClimb ? "climbCache" : "flowerCache";
+    if (key in this && world.time - (this[key + "T"] !== undefined ? this[key + "T"] : -9) < 2 &&
+        (this[key] || this[key + "V"] === _tileEditVer)) return this[key];
     this[key + "T"] = world.time;
-    const set = (kind === "climb" ? [T.MOUNTAIN, T.CLIFF] : [T.BERRY, T.FRUIT, T.MOONBLOOM])
-      .filter(v => v !== undefined);
-    if (!set.length) { this[key] = null; return null; }
+    this[key + "V"] = _tileEditVer;
+    const t0 = isClimb ? T.MOUNTAIN : T.BERRY;
+    const t1 = isClimb ? T.CLIFF : T.FRUIT;
+    const t2 = isClimb ? -1 : T.MOONBLOOM;
+    if (t0 === undefined && t1 === undefined && (t2 === undefined || t2 < 0)) { this[key] = null; return null; }
     const cx = Math.round(this.x), cy = Math.round(this.y);
+    const match = (x, y) => {
+      const t = tileAt(x, y);
+      if (t !== t0 && t !== t1 && t !== t2) return null;
+      if (walkable(x, y)) return { x, y };
+      if (walkable(x + 1, y)) return { x: x + 1, y };
+      if (walkable(x - 1, y)) return { x: x - 1, y };
+      if (walkable(x, y + 1)) return { x, y: y + 1 };
+      if (walkable(x, y - 1)) return { x, y: y - 1 };
+      return null;
+    };
     const R = 24;
     for (let r = 1; r <= R; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;   // 只扫当前圈（由近及远）
-          const x = cx + dx, y = cy + dy;
-          if (!set.includes(tileAt(x, y))) continue;
-          // 目标格本身可走就站目标格，不可走（山/悬崖）站邻近可走格
-          const stand = walkable(x, y) ? { x, y } : neighborsOf(x, y).find(p => walkable(p.x, p.y));
-          if (stand) { this[key] = stand; return stand; }
-        }
+      const yT = cy - r, yB = cy + r, xL = cx - r, xR = cx + r;
+      for (let x = xL; x <= xR; x++) { const s = match(x, yT); if (s) { this[key] = s; return s; } }
+      for (let y = yT + 1; y <= yB - 1; y++) {
+        let s = match(xL, y); if (s) { this[key] = s; return s; }
+        s = match(xR, y); if (s) { this[key] = s; return s; }
       }
+      for (let x = xL; x <= xR; x++) { const s = match(x, yB); if (s) { this[key] = s; return s; } }
     }
     this[key] = null;
     return null;
@@ -3336,13 +3791,21 @@ class Agent {
     let decay = SIM.MOOD_DECAY * stMul(SIM.STATE_MOOD) * (this.hobby === "none" ? 0.8 : 1);
     if (this.cheerT > 0) decay *= SIM.MOOD_CHEER_FACTOR || 0.35;
     this.mood -= decay * dt;
-    // 乐事回甘（v0.6.7）：命中乐事按各自 joyProfile 强度倍率回（0.4~1.8 档，主喜好保底 1.4）
+    // 乐事回甘（v0.6.7；v0.9.0 春季赏花加成 ×SEASON_FLOWER_JOY）
     const jk = likedJoyOf(this);
-    if (jk) this.mood = Math.min(100, this.mood + SIM.MOOD_LIKED_JOY * (this.joyProfile[jk] || 1) * dt);
+    if (jk) {
+      const sJoy = (jk === "flower" && typeof seasonOf === "function" && seasonOf() === "spring") ? (SIM.SEASON_FLOWER_JOY || 1.25) : 1;
+      this.mood = Math.min(100, this.mood + SIM.MOOD_LIKED_JOY * (this.joyProfile[jk] || 1) * sJoy * dt);
+    }
     if (this.drunkT > 0) this.mood = Math.min(100, this.mood + SIM.MOOD_DRUNK_JOY * dt);
     if (this.bloomNear && !isDaytime()) this.mood = Math.min(100, this.mood + 0.5 * dt);
-    // 流星夜（v0.6.14）：肉眼可见的划空乐事，缓慢回心情（病中无暇仰望；睡觉走上方早退路径天然排除）
-    if (world.meteor && !this.sick) this.mood = Math.min(100, this.mood + (SIM.METEOR_MOOD || 0) * dt);
+    if (this.bonfireNear && !isDaytime() && this.thinkCd < 1000) this.mood = Math.min(100, this.mood + (SIM.BONFIRE_MOOD || 0.45) * dt);
+    if (this.friendNear && this.thinkCd < 1000) this.mood = Math.min(100, this.mood + (SIM.FRIEND_MOOD || 0.25) * dt);
+    // 流星夜（v0.6.14；v0.9.0 星象台奇观落成后活跃居民流星观星喜悦翻倍）
+    if (world.meteor && !this.sick) {
+      const obsMul = (this.thinkCd < 1000 && world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_METEOR_MUL || 2.0) : 1;
+      this.mood = Math.min(100, this.mood + (SIM.METEOR_MOOD || 0) * obsMul * dt);
+    }
     if (this.mood < 0) this.mood = 0;
   }
 
@@ -3548,11 +4011,12 @@ class Agent {
             this.state = "idle";
             // 到达前沿：大面积点亮 + 连击（向斑块边缘再点 2 处，一次驻留推进一大片）
             if (tileAt(front.x, front.y) !== T.VOID) {
-              revealArea(front.x, front.y, 12 + Math.round(this.adventure * 6));
+              const obsR = (world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0;
+              revealArea(front.x, front.y, 12 + Math.round(this.adventure * 6) + obsR);
               for (let k = 0; k < 2; k++) {
                 const ang = rand() * Math.PI * 2, d2 = 10 + rand() * 10;
                 const px = Math.round(front.x + Math.cos(ang) * d2), py = Math.round(front.y + Math.sin(ang) * d2);
-                if (tileAt(px, py) === T.VOID) revealArea(px, py, 10);
+                if (tileAt(px, py) === T.VOID) revealArea(px, py, 10 + obsR);
               }
             }
           };
@@ -3656,6 +4120,10 @@ class Agent {
     this.deathReason = reason;   // 死因随行（v0.5.9 死亡广播用）
     if (this.task) { tasksRelease(this.task, this); this.task = null; }
     if (this.rescuing) { this.rescuing.rescuer = null; this.rescuing = null; }   // 释放被困动物的认领锁
+    if (this.friend && this.friend.friend === this) {
+      this.friend.friend = null; this.friend.friendId = null; this.friend.friendNear = false;
+    }
+    this.friend = null; this.friendId = null;
     if (packHaulCount(this.pack) > 0) this.deposit();   // 遗产：搬运产出就地登记入库
     this.home = null;
     logMsg(`${this.name} ${reason}，享年 ${Math.floor(this.age)} 岁。`);
@@ -3783,7 +4251,8 @@ class Agent {
     const dist = 3 + rand() * 3;
     const tx = Math.round(this.x + this.exploring.dx * dist);
     const ty = Math.round(this.y + this.exploring.dy * dist);
-    revealArea(tx, ty, randRange(7.5, SIM.REVEAL_RADIUS));
+    const obsR = (world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0;
+    revealArea(tx, ty, randRange(7.5, SIM.REVEAL_RADIUS) + obsR);
     // 走向点亮区前沿（而非跳过它）
     const stepTo = Math.min(dist, 5);
     const gx = Math.round(this.x + this.exploring.dx * stepTo);
@@ -3796,7 +4265,7 @@ class Agent {
     // 前沿走不通（点亮后仍是海/山）→ 尝试侧向一次
     const sx = Math.round(this.x + (this.exploring.dx * 0.7 - this.exploring.dy * 0.7) * dist);
     const sy = Math.round(this.y + (this.exploring.dy * 0.7 + this.exploring.dx * 0.7) * dist);
-    revealArea(sx, sy, randRange(4, SIM.REVEAL_RADIUS * 0.7));
+    revealArea(sx, sy, randRange(4, SIM.REVEAL_RADIUS * 0.7) + obsR * 0.7);
     if (this.goTo(sx, sy)) {
       this.state = "walk";
       this.onArrive = () => { this.state = "idle"; };
@@ -3824,22 +4293,32 @@ class Agent {
   // 最近可直饮水源：水井（T.WELL，世界未定义该 tile 前容错跳过）或河湖浅水格（须有可站立格）。
   // 口渴是高频决策，结果缓存 2 秒防重复全图扫描（找不到也缓存，避免连帧重扫）
   nearestWaterSpot() {
-    if (this.waterCache && world.time - (this.waterScanT || 0) < 2) return this.waterCache;
-    this.waterScanT = world.time;
-    const well = typeof T.WELL === "number" ? T.WELL : null;   // 水井 tile（并行改造落地前缺省）
     const cx = Math.round(this.x), cy = Math.round(this.y);
+    if (this.waterScanT !== undefined && world.time - this.waterScanT < 2 &&
+        (this.waterCache || (this.waterScanVer === _tileEditVer && this.waterScanX === cx && this.waterScanY === cy))) {
+      return this.waterCache;
+    }
+    this.waterScanT = world.time;
+    this.waterScanVer = _tileEditVer; this.waterScanX = cx; this.waterScanY = cy;
+    const well = typeof T.WELL === "number" ? T.WELL : -1;   // 水井 tile（缺省容错）
+    const check = (x, y) => {
+      const t = tileAt(x, y);
+      if (t !== T.WATER && t !== well) return null;
+      if (walkable(x, y)) return { x, y };
+      if (walkable(x + 1, y)) return { x: x + 1, y };
+      if (walkable(x - 1, y)) return { x: x - 1, y };
+      if (walkable(x, y + 1)) return { x, y: y + 1 };
+      if (walkable(x, y - 1)) return { x, y: y - 1 };
+      return null;
+    };
     for (let r = 1; r <= 40; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;   // 只扫当前圈
-          const x = cx + dx, y = cy + dy;
-          const t = tileAt(x, y);
-          if (t !== T.WATER && t !== well) continue;
-          // 井/水格本身可站就直接站，否则站到可站立邻格喝
-          const stand = walkable(x, y) ? { x, y } : neighborsOf(x, y).find(p => walkable(p.x, p.y));
-          if (stand) { this.waterCache = stand; return stand; }
-        }
+      const yT = cy - r, yB = cy + r, xL = cx - r, xR = cx + r;
+      for (let x = xL; x <= xR; x++) { const s = check(x, yT); if (s) { this.waterCache = s; return s; } }
+      for (let y = yT + 1; y <= yB - 1; y++) {
+        let s = check(xL, y); if (s) { this.waterCache = s; return s; }
+        s = check(xR, y); if (s) { this.waterCache = s; return s; }
       }
+      for (let x = xL; x <= xR; x++) { const s = check(x, yB); if (s) { this.waterCache = s; return s; } }
     }
     this.waterCache = null;
     return null;
@@ -3897,7 +4376,7 @@ class Agent {
     // 否则围困是连环死亡陷阱：受困者喝不到水吃不到粮必然病死，还会垄断救援掷骰、
     // 把远处任务的 blockedCount 刷到冻结
     let res = r;
-    if (r && !walkComponentHas(sx, sy, tx | 0, ty | 0)) {
+    if (r && !r.compBig && !walkComponentHas(sx, sy, Math.floor(tx), Math.floor(ty))) {
       const out = findEscapeSpot(sx, sy);
       if (out) {
         this.x = out.x + 0.5; this.y = out.y + 0.5;
@@ -4073,39 +4552,74 @@ class Agent {
   }
 }
 
+// 零分配局部连通块缓冲（半径 ≤41 恒落在 85×85 局部窗内，彻底消除 Set 与字符串拼接开销）
+const _WC_SPAN = 96, _WC_HALF = 48;
+const _wcStamp = new Int32Array(_WC_SPAN * _WC_SPAN);
+const _wcQx = new Int32Array(128), _wcQy = new Int32Array(128);
+let _wcGen = 0;
+
 // 起点连通块是否覆盖目标（容量 41 的局部 flood fill）：块小且不含目标 = 起点被施工围死；
 // 块达到 41 上限即视为健康（大组件必有出路，远处/窗外目标不可达属正常失败，不判受困）
 function walkComponentHas(sx, sy, tx, ty, cap) {
   cap = cap || 41;
-  const seen = new Set([sx + "," + sy]);
-  const q = [[sx, sy]];
-  while (q.length) {
-    const [cx, cy] = q.pop();
+  if (cap > 45) {
+    // 超大 cap 自定义调用兼容路径
+    const seen = new Set([sx + "," + sy]);
+    const q = [[sx, sy]];
+    while (q.length) {
+      const [cx, cy] = q.pop();
+      if (cx === tx && cy === ty) return true;
+      for (const p of neighborsOf(cx, cy)) {
+        const k = p.x + "," + p.y;
+        if (seen.has(k) || !walkable(p.x, p.y)) continue;
+        if (seen.size >= cap) return true;
+        seen.add(k); q.push([p.x, p.y]);
+      }
+    }
+    return false;
+  }
+  _wcGen++;
+  if (_wcGen >= 0x7fffffff) { _wcStamp.fill(0); _wcGen = 1; }
+  const x0 = sx - _WC_HALF, y0 = sy - _WC_HALF;
+  _wcStamp[_WC_HALF * _WC_SPAN + _WC_HALF] = _wcGen;
+  let top = 0, seenN = 1;
+  _wcQx[top] = sx; _wcQy[top] = sy; top++;
+  while (top > 0) {
+    top--;
+    const cx = _wcQx[top], cy = _wcQy[top];
     if (cx === tx && cy === ty) return true;
-    for (const p of neighborsOf(cx, cy)) {
-      const k = p.x + "," + p.y;
-      if (seen.has(k) || !walkable(p.x, p.y)) continue;
-      if (seen.size >= cap) return true;   // 上限封顶：组件足够大，不判受困
-      seen.add(k); q.push([p.x, p.y]);
+    for (let k = 0; k < 4; k++) {
+      const nx = cx + _PF_DX[k], ny = cy + _PF_DY[k];
+      const idx = (ny - y0) * _WC_SPAN + (nx - x0);
+      if (_wcStamp[idx] === _wcGen || !walkable(nx, ny)) continue;
+      if (seenN >= cap) return true;
+      _wcStamp[idx] = _wcGen;
+      seenN++;
+      _wcQx[top] = nx; _wcQy[top] = ny; top++;
     }
   }
   return false;
 }
 
 // 受困脱身：从 (sx,sy) 螺旋 2 格内找第一个「不在脚下小连通块里」的可站立格（刚围拢的施工缝隙）。
-// 确定性扫描（环序、dy 主序），无出口返回 null（调用方转受困标记等待周边改造）
 function findEscapeSpot(sx, sy) {
-  const seen = new Set();
-  {
-    const q = [[sx, sy]];
-    seen.add(sx + "," + sy);
-    while (q.length && seen.size < 41) {
-      const [cx, cy] = q.pop();
-      for (const p of neighborsOf(cx, cy)) {
-        const k = p.x + "," + p.y;
-        if (seen.has(k) || !walkable(p.x, p.y)) continue;
-        seen.add(k); q.push([p.x, p.y]);
-      }
+  _wcGen++;
+  if (_wcGen >= 0x7fffffff) { _wcStamp.fill(0); _wcGen = 1; }
+  const x0 = sx - _WC_HALF, y0 = sy - _WC_HALF;
+  _wcStamp[_WC_HALF * _WC_SPAN + _WC_HALF] = _wcGen;
+  let top = 0, seenN = 1;
+  _wcQx[top] = sx; _wcQy[top] = sy; top++;
+  while (top > 0 && seenN < 41) {
+    top--;
+    const cx = _wcQx[top], cy = _wcQy[top];
+    for (let k = 0; k < 4; k++) {
+      const nx = cx + _PF_DX[k], ny = cy + _PF_DY[k];
+      const idx = (ny - y0) * _WC_SPAN + (nx - x0);
+      if (_wcStamp[idx] === _wcGen || !walkable(nx, ny)) continue;
+      _wcStamp[idx] = _wcGen;
+      seenN++;
+      if (seenN >= 41) break;
+      _wcQx[top] = nx; _wcQy[top] = ny; top++;
     }
   }
   for (let rr = 1; rr <= 2; rr++) {
@@ -4113,7 +4627,8 @@ function findEscapeSpot(sx, sy) {
       for (let dx = -rr; dx <= rr; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr) continue;   // 只扫当前圈
         const x = sx + dx, y = sy + dy;
-        if (seen.has(x + "," + y) || !walkable(x, y)) continue;
+        const idx = (y - y0) * _WC_SPAN + (x - x0);
+        if (_wcStamp[idx] === _wcGen || !walkable(x, y)) continue;
         return { x, y };
       }
     }
@@ -4170,14 +4685,21 @@ function isDaytime() {
   return world.timeOfDay > SIM.NIGHT_END && world.timeOfDay < SIM.NIGHT_START;
 }
 
-// 节流日志：同类消息 minGap（sim 秒）内只发一次
+// 节流日志：同类消息 minGap（sim 秒）内只发一次；时间倒流（读旧档/重置世界）时自动复位防锁死
 const _logLast = {};
 function logThrottled(text, minGap) {
   const now = world.time;
   const gap = minGap || 30;
-  if (_logLast[text] !== undefined && now - _logLast[text] < gap) return;
+  const prev = _logLast[text];
+  if (prev !== undefined && prev <= now && now - prev < gap) return;
   _logLast[text] = now;
   logMsg(text);
+}
+
+function agentResetCaches() {
+  _rescueScan.t = -9;
+  _rescueScan.victim = null;
+  for (const k of Object.keys(_logLast)) delete _logLast[k];
 }
 
 
@@ -4211,22 +4733,26 @@ onEvent("discovery", isl => {
 // 全局：离 (x,y) 最近的进食点（主粮仓 + 新区粮仓 + 农田）
 // exclude: 排除与该坐标重合的粮仓（测锚点自身缺粮程度时用）
 function nearestFoodTo(x, y, exclude) {
-  let best = world.store;
-  let bestD = Math.abs(world.store.x - x) + Math.abs(world.store.y - y);
-  const consider = (px, py) => {
-    if (exclude && px === exclude.x && py === exclude.y) return;
-    const d = Math.abs(px - x) + Math.abs(py - y);
-    if (d < bestD) { bestD = d; best = { x: px, y: py }; }
-  };
-  for (const f of world.farms) {
+  let bestX = world.store.x, bestY = world.store.y, useStore = true;
+  let bestD = Math.abs(bestX - x) + Math.abs(bestY - y);
+  const ex = !!exclude, exX = ex ? exclude.x : 0, exY = ex ? exclude.y : 0;
+  const farms = world.farms;
+  for (let i = 0; i < farms.length; i++) {
+    const f = farms[i];
     if (f.crop === "coffee") continue;   // 咖啡田不产粮：不算进食点
-    consider(f.x, f.y);
+    if (ex && f.x === exX && f.y === exY) continue;
+    const d = Math.abs(f.x - x) + Math.abs(f.y - y);
+    if (d < bestD) { bestD = d; bestX = f.x; bestY = f.y; useStore = false; }
   }
-  for (const h of world.houses) {
+  const houses = world.houses;
+  for (let i = 0; i < houses.length; i++) {
+    const h = houses[i];
     if (!h.granary) continue;
-    consider(h.x, h.y);
+    if (ex && h.x === exX && h.y === exY) continue;
+    const d = Math.abs(h.x - x) + Math.abs(h.y - y);
+    if (d < bestD) { bestD = d; bestX = h.x; bestY = h.y; useStore = false; }
   }
-  return { spot: best, dist: bestD };
+  return { spot: useStore ? world.store : { x: bestX, y: bestY }, dist: bestD };
 }
 
 // 一群点的重心
@@ -4324,6 +4850,56 @@ function settlementFacility(s, type) {
 // 饮品链库存全域汇总（water/juice/beer/coffee/beans：逐城 ensureStock 兜底后求和，世界不设全局池）
 function totalStockOf(res) {
   return world.settlements.reduce((sum, s) => sum + (ensureStock(s)[res] || 0), 0);
+}
+
+// 确定性零 rand 地标选址（v0.9.0：海岸灯塔取临海草地/沙滩；星象台优先临山高地，回退开阔草地）
+function coastalLandmarkSpot(cx, cy, maxR, busy) {
+  for (let r = 3; r <= maxR; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = cx + dx, y = cy + dy;
+      if (busy && busy.has(x + "," + y)) continue;
+      const t = tileAt(x, y);
+      if (t !== T.GRASS && t !== T.SAND) continue;
+      if (nearAny(x, y, [T.LIGHTHOUSE, T.DOCK, T.HOUSE], 2)) continue;
+      const hasSea = tileAt(x + 1, y) === T.WATER || tileAt(x - 1, y) === T.WATER ||
+                     tileAt(x, y + 1) === T.WATER || tileAt(x, y - 1) === T.WATER ||
+                     tileAt(x + 1, y) === T.DEEP || tileAt(x - 1, y) === T.DEEP ||
+                     tileAt(x, y + 1) === T.DEEP || tileAt(x, y - 1) === T.DEEP;
+      if (hasSea) return { x, y };
+    }
+  }
+  return null;
+}
+function highlandLandmarkSpot(cx, cy, maxR, busy) {
+  for (let r = 2; r <= maxR; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = cx + dx, y = cy + dy;
+      if (busy && busy.has(x + "," + y)) continue;
+      if (tileAt(x, y) !== T.GRASS) continue;
+      if (nearAny(x, y, [T.MOUNTAIN, T.CLIFF], 1) && !nearAny(x, y, [T.HOUSE, T.SITE], 1)) return { x, y };
+    }
+  }
+  return expandSpot({ x: cx, y: cy }, 3, maxR, T.GRASS, busy);
+}
+function coastalWaterNear(cx, cy, maxR) {
+  for (const d of world.docks) {
+    if (Math.abs(d.x - cx) + Math.abs(d.y - cy) <= maxR) {
+      const w = neighborsOf(d.x, d.y).find(p => tileAt(p.x, p.y) === T.WATER || tileAt(p.x, p.y) === T.DEEP);
+      if (w) return w;
+    }
+  }
+  for (let r = 1; r <= maxR; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = cx + dx, y = cy + dy;
+      const t = tileAt(x, y);
+      if (t !== T.WATER && t !== T.DEEP) continue;
+      if (walkable(x + 1, y) || walkable(x - 1, y) || walkable(x, y + 1) || walkable(x, y - 1)) return { x, y };
+    }
+  }
+  return null;
 }
 
 function plannerTick() {
@@ -4809,6 +5385,92 @@ function plannerTick() {
       }
     }
   }
+  // 2f2b. 地标与奇观（v0.9.0：篝火广场/风车磨坊/海岸灯塔/星象台——全确定性选址，零 rand 消耗）
+  {
+    const busyL = new Set(tasks.list.filter(k => !k.done).map(k => k.x + "," + k.y));
+    for (const s of world.settlements) {
+      const g = world.houses.find(h => h.granary && ownerSettle(h.x, h.y) === s) || s;
+      // ① 篝火广场（era≥1·pop≥20，每城一座）：夜间暖意回心情+省精力
+      if (world.era >= 1 && pop >= (SIM.BONFIRE_POP_MIN || 20) && !settlementFacility(s, T.BONFIRE) &&
+          tasksPending("BONFIRE", true).length < 1) {
+        const b = expandSpot(g, 2, 8, T.GRASS, busyL);
+        if (b) { tasksAdd({ type: "BONFIRE", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
+      // ② 风车磨坊（era≥2·pop≥16，每城有 ≥3 块农田时立一座）：周边农田成熟×1.2 且粮田收成 +1
+      if (world.era >= 2 && pop >= (SIM.WINDMILL_POP_MIN || 16) && !settlementFacility(s, T.WINDMILL) &&
+          !world.windmills.some(w => ownerSettle(w.x, w.y) === s) && tasksPending("WINDMILL", true).length < 1) {
+        const lf = localFacilities(world.farms, s);
+        if (lf.length >= 3) {
+          const b = expandSpot(lf[0], 1, 6, T.GRASS, busyL) || expandSpot(g, 2, 9, T.GRASS, busyL);
+          if (b) { tasksAdd({ type: "WINDMILL", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+        }
+      }
+      // ③ 海岸灯塔（era≥2·pop≥18，沿海聚落各一座）：近海 32 格船队提速 ×1.18 且远航省粮 15%
+      if (world.era >= 2 && pop >= (SIM.LIGHTHOUSE_POP_MIN || 18) &&
+          !world.lighthouses.some(l => Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= 24) &&
+          tasksPending("LIGHTHOUSE", true).length < 1) {
+        const b = coastalLandmarkSpot(s.x, s.y, 18, busyL);
+        if (b) { tasksAdd({ type: "LIGHTHOUSE", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
+    }
+    // ④ 星象台奇观（era≥3·pop≥28，全域唯一）：流星观星喜悦翻倍 + 探险点亮视野 +3 + 城市繁荣度 +8
+    if (world.era >= 3 && pop >= (SIM.OBSERVATORY_POP_MIN || 28) && world.observatories.length === 0 &&
+        tasksPending("OBSERVATORY", true).length < 1 && world.settlements.length > 0) {
+      const topCity = world.settlements.slice().sort((a, b) => (b.level || 0) - (a.level || 0))[0];
+      const b = highlandLandmarkSpot(topCity.x, topCity.y, 14, busyL);
+      if (b) {
+        tasksAdd({ type: "OBSERVATORY", x: b.x, y: b.y });
+        logMsg(`规划署在「${topCity.name}」选址筹建文明奇观——星象台！`);
+      }
+    }
+  }
+  // 2f2c. 城际海上商船队（v0.9.0：多城格局下富余港自动向紧缺港派发商船，零 rand 确定性调度）
+  if (world.era >= 1 && world.settlements.length >= 2 && world.time - _tradeCd >= (SIM.TRADE_CD || 45)) {
+    _tradeCd = world.time;
+    const activeTrades = world.ships.filter(s => s.trade && s.state === "trading").length;
+    if (activeTrades < (SIM.TRADE_SHIP_CAP || 3)) {
+      const items = ["food", "wood", "stone", "beer", "juice", "coffee"];
+      let dispatched = false;
+      for (let ii = 0; ii < items.length && !dispatched; ii++) {
+        const item = items[ii];
+        const surp = (SIM.TRADE_SURPLUS && SIM.TRADE_SURPLUS[item]) || 50;
+        const defc = (SIM.TRADE_DEFICIT && SIM.TRADE_DEFICIT[item]) !== undefined ? SIM.TRADE_DEFICIT[item] : 10;
+        const batch = (SIM.TRADE_BATCH && SIM.TRADE_BATCH[item]) || 10;
+        let src = null, srcAmt = -1, dst = null, dstAmt = 1e9;
+        for (const s of world.settlements) {
+          const v = ensureStock(s)[item] || 0;
+          if (v >= surp && v > srcAmt) { srcAmt = v; src = s; }
+        }
+        if (!src) continue;
+        for (const s of world.settlements) {
+          if (s === src || Math.hypot(s.x - src.x, s.y - src.y) < 12) continue;
+          const v = ensureStock(s)[item] || 0;
+          const enRoute = world.ships.some(sh => sh.trade && sh.state === "trading" && sh.toName === s.name && sh.cargoItem === item);
+          if (v <= defc && !enRoute && v < dstAmt) { dstAmt = v; dst = s; }
+        }
+        if (!dst) continue;
+        const wFrom = coastalWaterNear(src.x, src.y, 22);
+        const wTo = coastalWaterNear(dst.x, dst.y, 22);
+        if (wFrom && wTo) {
+          const amt = Math.min(batch, Math.floor((ensureStock(src)[item] || 0) - defc));
+          if (amt > 0) {
+            ensureStock(src)[item] -= amt;
+            jointStockDirty();
+            world.ships.push({
+              x: wFrom.x + 0.5, y: wFrom.y + 0.5,
+              ang: Math.atan2(wTo.y - wFrom.y, wTo.x - wFrom.x),
+              sailor: null, trade: true, state: "trading",
+              fromName: src.name, toName: dst.name,
+              fromX: wFrom.x, fromY: wFrom.y, toX: wTo.x, toY: wTo.y,
+              cargoItem: item, cargoAmt: amt, born: world.time, dist: 0,
+            });
+            logMsg(`商船队满载 ${amt} 份${TRADE_ITEM_CN[item] || item}自「${src.name}」启航，驶向「${dst.name}」。`);
+            dispatched = true;
+          }
+        }
+      }
+    }
+  }
   // 2f3. 岛际大桥（v0.5.1）：已命名岛屿两两邻近（中心距 ≤50）→ 沿两岛中心连线架跨海大桥——
   //      海上段全部架桥（浅海/深海皆可架），corridor 链式生长直达对岸即停；同一对岛只修一条
   if (world.era >= 2 && world.time - _interBridgeCd > 30 && tasksPending("BRIDGE", true).length < 30) {
@@ -4979,10 +5641,11 @@ function plannerTick() {
     t.freezeAge = (t.freezeAge || 0) + SIM.PLANNER_INTERVAL;
     t.freezeTotal = (t.freezeTotal || 0) + SIM.PLANNER_INTERVAL;   // 永不重置的冻结累计（60s 自愈会清 freezeAge——放弃判定要用它）
 
-    // 新式饮品建筑与建房同款：累计冻结 180s 仍无法施工 → 放弃恢复草地，释放名额（防堵死饮品链）
+    // 新式饮品建筑与地标同款：累计冻结 180s 仍无法施工 → 放弃恢复草地，释放名额
     if (t.freezeAge >= 180 && (t.type === "BUILD" || t.type === "FARM" || t.type === "FILL" ||
         t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
-        t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA")) {
+        t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA" ||
+        t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY")) {
       setTile(t.x, t.y, t.type === "FILL" ? T.WATER : T.GRASS);   // 填海放弃恢复为水
       tasks.list.splice(i, 1);
       logThrottled("规划署放弃了一处无法施工的地块。", 60);
@@ -5013,6 +5676,7 @@ function plannerTick() {
     if (t.freezeAge < 60) continue;
     t.freezeAge = 0;
     t.blockedCount = 0;
+    bumpTaskVer();
     if (t.type !== "DIG") continue;   // 只有开凿需要横向扩宽（凹形山壁卡死），水路已改用桥线
     if (tasksPending("DIG").length >= 40) continue;   // 自愈扩宽总量护栏：冻结 DIG 的 5×5 撒种不再无界繁衍
     for (let dy2 = -2; dy2 <= 2; dy2++) {
@@ -5046,6 +5710,10 @@ function plannerTick() {
     for (const f of world.farms) {
       if (Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 2;
     }
+    for (const b of (world.bonfires || [])) if (Math.abs(b.x - s.x) + Math.abs(b.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 3;
+    for (const w of (world.windmills || [])) if (Math.abs(w.x - s.x) + Math.abs(w.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
+    for (const l of (world.lighthouses || [])) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 6) score += 4;
+    for (const o of (world.observatories || [])) if (Math.abs(o.x - s.x) + Math.abs(o.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
     const lv = score >= SIM.SETTLEMENT_SCORE[2] ? 3
              : score >= SIM.SETTLEMENT_SCORE[1] ? 2
              : score >= SIM.SETTLEMENT_SCORE[0] ? 1 : 0;
@@ -5163,16 +5831,19 @@ function farmTick(dt) {
       if (was && !f.irrigated) logThrottled("一片农田失去了灌溉水源，收成停滞了。", 60);
     }
     if (!f.irrigated) continue;   // 缺水：停止生长（不倒退，等水来了继续）
-    // 气候因子（v0.6.15）：雪原寒缓（×SNOW_FARM）、旱带干渴（×DROUGHT_FARM）；coffee 田同乘
+    // 气候因子（v0.6.15）× 四季节令因子（v0.9.0）× 风车磨坊惠农因子（v0.9.0）
     const cl = climateAt(f.x, f.y);
-    f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1);
+    const sMul = (SIM.SEASON_FARM && SIM.SEASON_FARM[seasonOf()]) || 1;
+    const wm = windmillNear(f.x, f.y);
+    const wMul = wm ? (SIM.WINDMILL_FARM_FAST || 1.2) : 1;
+    f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1) * sMul * wMul;
     // 咖啡田走独立成熟周期与产出：产咖啡豆（不产粮，不进粮食产能口径）
     if (f.grow >= (f.crop === "coffee" ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY)) {
       f.grow = 0;
       const st = ownerSettle(f.x, f.y);
       if (st) {
         if (f.crop === "coffee") ensureStock(st).beans += SIM.COFFEE_YIELD;   // 咖啡豆进所属城市库存
-        else ensureStock(st).food += SIM.FARM_YIELD;   // 粮食进所属城市库存
+        else ensureStock(st).food += SIM.FARM_YIELD + (wm ? (SIM.WINDMILL_YIELD_BONUS || 1) : 0);   // 磨坊旁粮田收成 +1
       }
       f.flash = 0.6; // 成熟闪光（渲染用）
     }
@@ -5180,9 +5851,17 @@ function farmTick(dt) {
   }
 }
 
-// ---- 天象与天气（v0.6.14/15）：流星调度 + 台风生成/漂移（掷骰每 sim 秒一窗）----
+// ---- 天象、节令与文明曲线采样（v0.6.14/15 + v0.9.0 四季轮转/月度统计）----
 // 契约：world.meteor = null | { t0, dur }；world.storm = null | { x, y, dx, dy, born, life, r }
 let _skySec = -1;
+let _lastSeason = "spring";
+let _lastHistMonth = -1;
+const _SEASON_LOGS = {
+  spring: "春风拂过群岛，百花初绽，万物迎来了春耕时节。",
+  summer: "盛夏来临，阳光炽烈，近海鱼汛渐盛。",
+  autumn: "金秋时节，层林尽染，田野飘来丰收的谷香。",
+  winter: "凛冬降临，寒风掠过海岸，篝火广场愈发温暖。",
+};
 function weatherTick(dt) {
   // 台风：逐帧漂移（0.5 格/秒），生命到点即消散（出界/靠岸不硬检）
   if (world.storm) {
@@ -5193,6 +5872,35 @@ function weatherTick(dt) {
   const sec = Math.floor(world.time);
   if (sec === _skySec) return;   // 掷骰窗口：每 sim 秒一次
   _skySec = sec;
+  // 四季更迭播报（零 rand 消耗）
+  const curSeason = seasonOf();
+  if (curSeason !== _lastSeason) {
+    _lastSeason = curSeason;
+    if (world.time >= SIM.DAY_LEN && _SEASON_LOGS[curSeason]) {
+      logMsg(_SEASON_LOGS[curSeason]);
+      emit("season-change", curSeason);
+    }
+  }
+  // 月度文明统计采样（供世界图鉴历史趋势折线图绘制，保留最近 180 个月 = 15 游戏年）
+  const curMonth = Math.floor(world.time / SIM.DAY_LEN);
+  if (curMonth !== _lastHistMonth) {
+    _lastHistMonth = curMonth;
+    let moodSum = 0, aliveN = 0;
+    for (let i = 0; i < agents.length; i++) {
+      if (!agents[i].dead) { moodSum += agents[i].mood || 0; aliveN++; }
+    }
+    if (!world.history) world.history = [];
+    if (!world.history.length || world.history[world.history.length - 1].m !== curMonth) {
+      world.history.push({
+        m: curMonth,
+        pop: aliveN,
+        food: Math.floor(totalFood()),
+        mood: aliveN ? Math.round((moodSum / aliveN) * 10) / 10 : 0,
+        settles: world.settlements.length,
+      });
+      if (world.history.length > 180) world.history.shift();
+    }
+  }
   // 流星：夜间偶现（上颗过期 → 清空并进入 2~4 游戏夜冷却；先到点先掷骰）
   if (world.meteor && world.time > world.meteor.t0 + world.meteor.dur) {
     world.meteor = null;
@@ -5225,6 +5933,20 @@ let _lastFeast = -999;
 let _resScanTick = 0;   // 资源采集选址扫描节流计数（每 5 个规划周期扫一次，见 plannerTick 2e）
 let _interBridgeCd = -999;   // 岛际大桥立项节流（30s 一查）
 let _frontierCd = -999;
+let _tradeCd = -999;         // 城际海贸商船调度节流（v0.9.0）
+
+function simResetTimers(tNow) {
+  const base = (tNow || 0) - 999;
+  _plannerCd = SIM.PLANNER_INTERVAL;
+  _lastFeast = base;
+  _resScanTick = 0;
+  _interBridgeCd = base;
+  _frontierCd = base;
+  _tradeCd = base;
+  _skySec = Math.floor(tNow || 0) - 1;
+  _lastSeason = typeof seasonOf === "function" ? seasonOf(tNow || 0) : "spring";
+  _lastHistMonth = -1;
+}
 
 function simUpdate(dt) {
   world.time += dt;
@@ -5284,7 +6006,9 @@ function jobMarketTick(pop) {
                  tasksPending("SANDPIT", true).length + tasksPending("PLANT", true).length +
                  tasksPending("PLANT_BERRY", true).length +
                  tasksPending("WELL", true).length + tasksPending("BREWERY", true).length +
-                 tasksPending("PRESS", true).length + tasksPending("ROASTERY", true).length,
+                 tasksPending("PRESS", true).length + tasksPending("ROASTERY", true).length +
+                 tasksPending("BONFIRE", true).length + tasksPending("LIGHTHOUSE", true).length +
+                 tasksPending("WINDMILL", true).length + tasksPending("OBSERVATORY", true).length,
     explorer:    1,   // 探索自有行为，恒有需求
   };
   const workers = {};
@@ -5571,6 +6295,12 @@ function saveExport() {
     caves: w.caves.map(dumpPlain),
     quarries: w.quarries.map(dumpPlain),
     sandpits: w.sandpits.map(dumpPlain),
+    bonfires: (w.bonfires || []).map(dumpPlain),
+    lighthouses: (w.lighthouses || []).map(dumpPlain),
+    windmills: (w.windmills || []).map(dumpPlain),
+    observatories: (w.observatories || []).map(dumpPlain),
+    tradeCount: w.tradeCount || 0,
+    history: (w.history || []).slice(-180).map(dumpPlain),
     ships: w.ships.map(s => {
       const d = dumpPlain(s);
       delete d.sailor; delete d.target;
@@ -5587,10 +6317,12 @@ function saveExport() {
     }),
     agents: agents.map(a => {
       const d = dumpPlain(a);
-      delete d.task; delete d.mount; delete d.rescuing;
+      delete d.task; delete d.mount; delete d.rescuing; delete d.friend;
       if (a.task) d.tid = a.task.id;
       if (a.mount) d.mcid = cidx.get(a.mount);
       if (a.rescuing) d.rcid = cidx.get(a.rescuing);
+      if (a.friend) d.frid = a.friend.id;
+      else if (a.friendId) d.frid = a.friendId;
       return d;
     }),
     creatures: creatures.map(c => {
@@ -5628,9 +6360,10 @@ const _AGENT_DEFAULTS = {
   face: "down", faceHoldT: 1, task: null, path: null, pi: 0, state: "idle",
   thinkCd: 0, phase: 0,   starving: false, speed: 1.7, adventure: 0.5, diligence: 0.5,
   age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null, mount: null,
+  friend: null, friendId: null, bonfireNear: false, friendNear: false,
 };
 const _CREATURE_DEFAULTS = {
-  dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0,
+  dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0, phase: 0,
   breedCd: 120, outputCd: 0, tameness: 0, riddenBy: null, migration: null, migNext: 0,
 };
 function hydrateAgent(a) {
@@ -5717,6 +6450,27 @@ function saveImport(data) {
   w.caves = (data.caves || []).map(o => Object.assign({}, o));
   w.quarries = (data.quarries || []).map(o => Object.assign({}, o));
   w.sandpits = (data.sandpits || []).map(o => Object.assign({}, o));
+  w.bonfires = (data.bonfires || []).map(o => Object.assign({}, o));
+  w.lighthouses = (data.lighthouses || []).map(o => Object.assign({}, o));
+  w.windmills = (data.windmills || []).map(o => Object.assign({}, o));
+  w.observatories = (data.observatories || []).map(o => Object.assign({}, o));
+  // 旧档兼容兜底：若存档无奇观列表但地图已有对应地标 tile，则从已生成 chunk 扫描补齐
+  if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories) {
+    for (const [k, c] of w.chunks) {
+      if (!c.gen) continue;
+      const p = k.split(",");
+      const bx = (+p[0]) * CHUNK, by = (+p[1]) * CHUNK;
+      for (let i = 0; i < CHUNK * CHUNK; i++) {
+        const tt = c.tiles[i];
+        if (tt === T.BONFIRE) w.bonfires.push({ x: bx + (i & 31), y: by + (i >> 5) });
+        else if (tt === T.LIGHTHOUSE) w.lighthouses.push({ x: bx + (i & 31), y: by + (i >> 5) });
+        else if (tt === T.WINDMILL) w.windmills.push({ x: bx + (i & 31), y: by + (i >> 5) });
+        else if (tt === T.OBSERVATORY) w.observatories.push({ x: bx + (i & 31), y: by + (i >> 5) });
+      }
+    }
+  }
+  w.tradeCount = data.tradeCount || 0;
+  w.history = (data.history || []).map(o => Object.assign({}, o));
   w.ships = (data.ships || []).map(o => Object.assign({}, o));
 
   tasks.list.length = 0;
@@ -5744,7 +6498,7 @@ function saveImport(data) {
     const a = Object.create(Agent.prototype);
     Object.assign(a, ad);
     hydrateAgent(a);
-    delete a.tid; delete a.mcid; delete a.rcid;
+    delete a.tid; delete a.mcid; delete a.rcid; delete a.frid;
     agents.push(a);
   }
 
@@ -5758,6 +6512,10 @@ function saveImport(data) {
     if ("tid" in d) a.task = tMap.get(d.tid) || null;
     if ("mcid" in d) a.mount = cMap.get(d.mcid) || null;
     if ("rcid" in d) a.rescuing = cMap.get(d.rcid) || null;
+    if ("frid" in d) {
+      a.friend = aMap.get(d.frid) || null;
+      a.friendId = a.friend ? a.friend.id : null;
+    }
   }
   for (let i = 0; i < cDump.length; i++) {
     const d = cDump[i], c = creatures[i];
@@ -5790,11 +6548,12 @@ function saveImport(data) {
   taskIdSeqSet(maxT + 1);
   if (data.rng !== undefined) rngRestore(data.rng);
 
-  // 失效清扫：联合库存缓存 / 缩略图 / 视口探索队列 / 受困动物扫描缓存（跨世界引用一律作废）
+  // 失效清扫：联合库存缓存 / 缩略图 / 视口探索队列 / 受困动物扫描缓存 / 规划器与日志节流时钟（防读旧档时光倒流导致节流锁死）
   jointStockDirty();
   for (const [, c] of w.chunks) c.thumbDirty = true;
   _exploreQueue.length = 0; _queued.clear();
-  _rescueScan.t = -9; _rescueScan.victim = null;
+  if (typeof simResetTimers === "function") simResetTimers(w.time);
+  if (typeof agentResetCaches === "function") agentResetCaches();
   _lastPond = null;
   return true;
 }

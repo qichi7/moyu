@@ -15,10 +15,12 @@ const STAGE_TILES = {
   X: T.THEATER, Z: T.ARENA, U: T.FERRIS, J: T.CAROUSEL, Q: T.COASTER, Y: T.PATH,
   b: T.BERRY, "!": T.SITE,
   m: T.MOUNTAIN, f: T.FRUIT, n: T.MOONBLOOM,   // v0.6.13：小写字符扩充（山/果树/月光花）
+  "1": T.BONFIRE, "2": T.LIGHTHOUSE, "3": T.WINDMILL, "4": T.OBSERVATORY, // v0.9.0 地标奇观
 };
-// 底锚建筑（16×24/28 向上探出）走 buildingSprite/houseSprite；其余走 tileSprite；水走 waterSprite 动画
+// 底锚建筑（16×24~28 向上探出）走 buildingSprite/houseSprite；其余走 tileSprite；水走 waterSprite 动画
 const STAGE_BUILDINGS = new Set([T.HOUSE, T.WELL, T.BREWERY, T.PRESS, T.ROASTERY,
-  T.PAVILION, T.THEATER, T.ARENA, T.PARK_GATE, T.FERRIS, T.CAROUSEL, T.COASTER]);
+  T.PAVILION, T.THEATER, T.ARENA, T.PARK_GATE, T.FERRIS, T.CAROUSEL, T.COASTER,
+  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY]);
 
 // ---- 绘制小工具 ----
 function dBar2(g, x, y, w, h, ratio, color, label) {
@@ -128,9 +130,13 @@ function dStage(g, W, H, st, t, actors, fxs) {
       if (!tile) continue;
       const x = ox + c * cell, y = oy + r * cell;
       if (tile === T.HOUSE) {
+        g.drawImage(tileSprite(T.GRASS, 2, 0), x, y, cell + 0.5, cell + 0.5);
         g.drawImage(houseSprite(1, false, false, false), x, y + cell - 28 * (cell / 16), cell + 0.5, 28 * (cell / 16));
       } else if (STAGE_BUILDINGS.has(tile)) {
-        g.drawImage(buildingSprite(tile, 0), x, y + cell - 24 * (cell / 16), cell + 0.5, 24 * (cell / 16));
+        g.drawImage(tileSprite(T.GRASS, 2, 0), x, y, cell + 0.5, cell + 0.5);
+        const bspr = buildingSprite(tile, 0);
+        const bh = (bspr && bspr.height > 16 ? bspr.height : 24) * (cell / 16);
+        g.drawImage(bspr, x, y + cell - bh, cell + 0.5, bh);
       } else if (tile === T.WATER || tile === T.DEEP) {
         g.drawImage(waterSprite(tile, 2, 0, Math.floor(t * 2) % 4), x, y, cell + 0.5, cell + 0.5);
       } else if (tile === T.BERRY || tile === T.FRUIT) {
@@ -156,8 +162,11 @@ function dStage(g, W, H, st, t, actors, fxs) {
       const s2 = cell * (0.4 + 0.6 * k);
       if (f.tile === T.HOUSE)   // buildingSprite 无 HOUSE 分支（兜底是烘焙坊）→ HOUSE 走 houseSprite 28 高底锚
         g.drawImage(houseSprite(1, false, false, false), ox + at[0] * cell, oy + at[1] * cell + cell - 28 * (s2 / 16), s2 + 0.5, 28 * (s2 / 16));
-      else
-        g.drawImage(buildingSprite(f.tile, 0), ox + at[0] * cell, oy + at[1] * cell + cell - 24 * (s2 / 16), s2 + 0.5, 24 * (s2 / 16));
+      else {
+        const bspr2 = buildingSprite(f.tile, 0);
+        const bh2 = (bspr2 && bspr2.height > 16 ? bspr2.height : 24) * (s2 / 16);
+        g.drawImage(bspr2, ox + at[0] * cell, oy + at[1] * cell + cell - bh2, s2 + 0.5, bh2);
+      }
     }
   }
   // 角色：动物先画（小人在上）；a.scale 缩放（新生儿小号小人），a.mount 骑乘合绘
@@ -172,8 +181,8 @@ function dStage(g, W, H, st, t, actors, fxs) {
       const px = ox + s.gx * cell + cell * (1 - sc) / 2, py = oy + s.gy * cell + cell * (1 - sc);
       const k = animKeys(s.anim, t);
       if (a.kind === "ship") {
-        const spr = shipSprite(a.boat ? "boat" : "ship");
-        const w = cell * (a.boat ? 1.5 : 1.9);
+        const spr = shipSprite(a.trade ? "merchant" : a.boat ? "boat" : "ship");
+        const w = cell * (a.trade ? 2.05 : a.boat ? 1.5 : 1.9);
         g.drawImage(spr, px + cell * 0.5 - w / 2, py + cell * 0.18, w, w * spr.height / spr.width);
       } else if (a.kind === "man") {
         dMan2(g, px, py, cell * sc, { look: a.look, sex: a.sex, body: k.body, legs: k.legs, face: s.face, phase: t, shirt: a.shirt, mount: a.mount });
@@ -950,6 +959,112 @@ const DEMO_TOPICS = [
       { type: "label", t0: 10, t1: 12.8, at: [16, 5.4], text: "尽兴而归！心情 +35", color: "#6fae4e" },
       { type: "label", t0: 13, t1: 15.8, at: [15, 10.2], text: "海上浮台园区：摩天轮浮在水色上", color: "#8a93a8" },
       { type: "bar", t0: 0, t1: 16, at: [19, 11.2], w: 120, ratio: t => t < 6 ? Math.max(0.1, 0.6 - t * 0.06) : t < 10 ? Math.min(1, 0.3 + (t - 6) * 0.18) : Math.max(0.55, 1 - (t - 10) * 0.05), color: "#e8c15a", label: "心情（余韵期衰减 ×0.35）" },
+    ],
+  },
+  {
+    id: "seasons", name: "四季与节令", desc: "春花夏萤秋枫冬霜 / 农渔节令与挚友", dur: 16,
+    steps: [
+      { t: 0, text: "一年十二月流转四季：春回大地，野花漫野，赏花愉悦 ×1.25、春耕生长 ×1.12。" },
+      { t: 4, text: "盛夏万物葱茏，近海鱼汛频密（起网提速 ×0.8），夜幕降临时群岛飞舞点点萤火。" },
+      { t: 8, text: "金秋层林尽染，稻浪翻金——秋收农田生长 ×1.18，是一年里最丰饶的季节。" },
+      { t: 12, text: "凛冬薄霜覆野（农田 ×0.85）：居民围坐篝火夜话回甘，并肩劳作与围炉还能结为终生挚友 ♥。" },
+    ],
+    stage: { rows: [
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGTGGGGHGGGGGGGGGGG3GGGGTG",
+      "GGGGGGGGGGGGGGGGGGFFFGGGGG",
+      "GGGGbbGGGGGGGGGGGGFFFGGGGG",
+      "GGGGGGGGGGGG1GGGGGGGGGGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGGGTGGGGGGGGGGGGGGGGfGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGGGGGGGGGGGGGGGWWWWWWWWWW",
+      "GGGGGGGGGGGGGGGGWWWWWWWWWW",
+      "GGGGGGGGGGGGGGGGWWWWWWWWWW",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+    ] },
+    actors: [
+      { kind: "man", look: 3, moves: [
+        { t0: 0, t1: 3.5, from: [7, 2], to: [5.2, 3.4] },
+        { t0: 3.5, t1: 8, from: [5.2, 3.4], to: [17.5, 2.8] },
+        { t0: 8, t1: 11.5, from: [17.5, 2.8], to: [17.5, 2.8], anim: "work" },
+        { t0: 11.5, t1: 14, from: [17.5, 2.8], to: [11.2, 4.4] },
+        { t0: 14, t1: 16, from: [11.2, 4.4], to: [11.2, 4.4], anim: "cheer" },
+      ] },
+      { kind: "man", look: 9, sex: "f", moves: [
+        { t0: 0, t1: 8, from: [9, 3], to: [18.8, 3.2] },
+        { t0: 8, t1: 11.5, from: [18.8, 3.2], to: [18.8, 3.2], anim: "work" },
+        { t0: 11.5, t1: 14, from: [18.8, 3.2], to: [12.8, 4.4] },
+        { t0: 14, t1: 16, from: [12.8, 4.4], to: [12.8, 4.4], anim: "cheer" },
+      ] },
+      { kind: "ship", boat: true, moves: [
+        { t0: 3.5, t1: 8.5, from: [17, 9], to: [23, 9] },
+        { t0: 8.5, t1: 16, from: [23, 9], to: [18, 9] },
+      ] },
+    ],
+    fx: [
+      { type: "label", t0: 0.4, t1: 3.8, at: [5, 2], text: "🌸 春：赏花 ×1.25 · 春耕 ×1.12", color: "#f29cb8" },
+      { type: "label", t0: 4.2, t1: 7.8, at: [20, 7.6], text: "✨ 夏：鱼汛提速 · 夏夜流萤", color: "#9ee87a" },
+      { type: "label", t0: 8.2, t1: 11.8, at: [18, 1.4], text: "🍁 秋：层林染金 · 秋收 ×1.18", color: "#f0a850" },
+      { type: "heart", t0: 13.8, t1: 15.8, at: [12, 4] },
+      { type: "label", t0: 12.2, t1: 15.8, at: [12, 2.8], text: "🔥 冬：篝火夜话 + 挚友同行回甘", color: "#ffae58" },
+    ],
+    hud(g, W, H, t) {
+      const idx = Math.min(3, Math.floor(t / 4));
+      const names = ["春季 · 繁花漫野", "夏季 · 鱼汛流萤", "秋季 · 金穗红叶", "冬季 · 围炉挚友"];
+      const cols = ["#9be07a", "#6fd8c8", "#f0a858", "#a8ccf8"];
+      g.fillStyle = "rgba(10,14,22,0.82)"; g.fillRect(14, 12, 132, 24);
+      g.strokeStyle = "#2a3448"; g.strokeRect(14.5, 12.5, 131, 23);
+      g.fillStyle = cols[idx]; g.font = "bold 12px sans-serif";
+      g.fillText("节令：" + names[idx], 22, 28);
+    },
+  },
+  {
+    id: "wonders", name: "商船与奇观", desc: "城际商帆调配 / 灯塔风车篝火星象台", dur: 17,
+    steps: [
+      { t: 0, text: "多城进入城邦时代后，富余港自动满载粮木石与麦酒咖啡，扬起红白条纹商帆驶往紧缺港。" },
+      { t: 4.5, text: "海岸灯塔领航 32 格海域（航速 ×1.18、远航省粮 ×0.85）；风车磨坊带动周边农田提速增产。" },
+      { t: 9.5, text: "商船抵港自动卸货入库，缓解匮乏并令全城居民欣喜（心情 +6）。" },
+      { t: 13.5, text: "文明时代落成全域奇观「星象台」：繁荣度 +8、探险视野 +3 格、流星夜观星愉悦翻倍！" },
+    ],
+    stage: { rows: [
+      "GGGGGGGGDDDDDDDDDDGGGGGGGG",
+      "GGHGG2GGDDDDDDDDDDGGGGHGGG",
+      "GGGGGGGKDDDDDDDDDDKGGGGGGG",
+      "GGG3GGGGDDDDDDDDDDGGGG4GGG",
+      "GGFFFGGGDDDDDDDDDDGGGGGGGG",
+      "GGGGGGGGDDDDDDDDDDGGG1GGGG",
+      "GGGGGGGGDDDDDDDDDDGGGGGGGG",
+      "GGGGGGGGWWWWWWWWWWGGGGGGGG",
+      "GGGGGGGGWWWWWWWWWWGGGGGGGG",
+      "GGGGGGGGWWWWWWWWWWGGGGGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+    ] },
+    actors: [
+      { kind: "ship", trade: true, moves: [
+        { t0: 0.8, t1: 10.5, from: [8.2, 2.2], to: [16.8, 2.2] },
+        { t0: 10.5, t1: 17, from: [16.8, 2.2], to: [16.8, 2.2], rest: "stand" },
+      ] },
+      { kind: "man", look: 6, moves: [
+        { t0: 0, t1: 9.5, from: [3.2, 4.2], to: [3.2, 4.2], anim: "work" },
+        { t0: 9.5, t1: 17, from: [3.2, 4.2], to: [3.2, 4.2], rest: "stand" },
+      ] },
+      { kind: "man", look: 12, sex: "f", moves: [
+        { t0: 9.5, t1: 12.5, from: [21, 2], to: [18.5, 2.2] },
+        { t0: 12.5, t1: 15, from: [18.5, 2.2], to: [21.5, 3.4] },
+        { t0: 15, t1: 17, from: [21.5, 3.4], to: [21.5, 3.4], anim: "cheer" },
+      ] },
+    ],
+    fx: [
+      { type: "label", t0: 0.8, t1: 4.4, at: [5.2, 0.8], text: "🗼 灯塔领航：航速 ×1.18", color: "#ffe89c" },
+      { type: "label", t0: 4.5, t1: 8.8, at: [3.2, 2.6], text: "🌾 风车磨坊：成熟 ×1.2 · 收成 +1", color: "#e8c15a" },
+      { type: "label", t0: 4.8, t1: 9.4, at: [12.5, 1.4], text: "⛵ 城际商船：运载麦酒与余粮 →", color: "#f0c24c" },
+      { type: "label", t0: 10.5, t1: 13.4, at: [19.5, 1.1], text: "✓ 抵港卸货！全城心情 +6", color: "#6fae4e" },
+      { type: "reveal", t0: 13.6, t1: 16.5, at: [22, 3], r: 3.2 },
+      { type: "label", t0: 13.6, t1: 16.9, at: [21.5, 2.1], text: "🔭 星象台奇观：视野 +3 · 观星 ×2", color: "#8cc8ff" },
     ],
   },
 ];

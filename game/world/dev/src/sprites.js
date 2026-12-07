@@ -1459,13 +1459,12 @@ function riverSprite(v, frame) {
     bakeWater(v, frame, RIVER_VARIANTS[v], shade(RIVER_VARIANTS[v], 1.25), "#dff2fc", 3));
 }
 
-// 工坊建筑：16×24 画布，底部 16 行锚定 tile、上 8 行向上探出；v=hash 变体（0-3）
+// 工坊/娱乐/奇观地标建筑：16×24~28 画布，底部 16 行锚定 tile、上部向上探出；v=hash 变体（0-3）
 function buildingSprite(tile, v) {
   return sprGet(`bd${tile}_${v}`, () => {
-    const bright = V_BRIGHT[v] || 1;
-    const H = 24;
+    const H = (tile === T.LIGHTHOUSE) ? 28 : (tile === T.WINDMILL || tile === T.OBSERVATORY) ? 26 : 24;
     const { cv, g } = sprCtx(SPR, H);
-    const y0 = 8;   // tile 顶对应画布 y=8
+    const y0 = H - 16;   // tile 顶对应画布 y=y0
     if (tile === T.WELL) {   // 石砌圆井 + 辘轳架 + 吊桶
       fillEllipseF(g, 8, y0 + 11, 6, 4, "#8f9aa3");
       fillEllipseF(g, 8, y0 + 11, 4, 2.5, "#5a636e");
@@ -1561,6 +1560,76 @@ function buildingSprite(tile, v) {
         pxF(g, x, ty, "#c07840"); pxF(g, x, ty + 1, "#8a5426");
       }
       rectF(g, 10, y0 + 4, 3, 2, "#c23b3b"); pxF(g, 10, y0 + 4, "#e06060");   // 小车
+    } else if (tile === T.BONFIRE) {   // 篝火广场（v0.9.0）：鹅卵石火塘 + 原木围坐长凳 + 柴火堆与炭火（跃动火舌由渲染层绘制）
+      fillEllipseF(g, 8, y0 + 9, 6.8, 5.2, "#8f8678");                // 广场石坪
+      fillEllipseF(g, 8, y0 + 9, 5.2, 3.8, "#6e665a");
+      rectF(g, 1, y0 + 7, 2, 5, "#7a5430"); rectF(g, 13, y0 + 7, 2, 5, "#7a5430");   // 左右木长凳
+      rectF(g, 4, y0 + 14, 8, 2, "#7a5430"); rectF(g, 4, y0 + 2, 8, 2, "#8a6236");   // 前后木长凳
+      fillEllipseF(g, 8, y0 + 9, 3.5, 2.4, "#45423e");                // 灰烬石圈
+      for (let a = 0; a < 8; a++) {
+        const sx = Math.round(8 + Math.cos(a * Math.PI / 4) * 3.6);
+        const sy = Math.round(y0 + 9 + Math.sin(a * Math.PI / 4) * 2.5);
+        pxF(g, sx, sy, "#aeb2ba");
+      }
+      rectF(g, 5, y0 + 8, 6, 2, "#6b4423");                           // 交叉柴堆
+      rectF(g, 6, y0 + 7, 4, 2, "#8a5a2e");
+      rectF(g, 6, y0 + 8, 4, 2, "#e05a28");                           // 底火红炭
+      rectF(g, 7, y0 + 7, 2, 2, "#ffae42");
+    } else if (tile === T.LIGHTHOUSE) {   // 海岸灯塔（v0.9.0）：16×28 礁石基座 + 红白条纹锥塔 + 玻璃灯室与铜顶
+      fillEllipseF(g, 8, y0 + 13, 6.5, 3, "#686e78");                 // 礁石台基
+      rectF(g, 3, y0 + 10, 10, 4, "#7c828d");
+      for (let row = 0; row < 15; row++) {                            // 塔身向上收分（y = y0-5 .. y0+9）
+        const yy = y0 + 9 - row;
+        const half = row < 4 ? 4 : row < 10 ? 3 : 2;
+        const redBand = ((row >> 2) & 1) === 1;
+        const col = redBand ? "#c94638" : "#efe8d8";
+        const dark = redBand ? "#9e3226" : "#cfc6b2";
+        rectF(g, 8 - half, yy, half * 2, 1, col);
+        rectF(g, 8 + half - 1, yy, 1, 1, dark);                       // 背光侧立体暗边
+      }
+      rectF(g, 7, y0 + 9, 2, 4, "#3e2a1c");                           // 塔门
+      pxF(g, 7, y0 + 2, "#3a4658"); pxF(g, 7, y0 - 2, "#3a4658");     // 瞭望窄窗
+      rectF(g, 4, y0 - 6, 8, 1, "#3d434d");                           // 铁栏挑台
+      rectF(g, 5, y0 - 9, 6, 3, "#9ad8f8");                           // 玻璃灯室
+      rectF(g, 6, y0 - 9, 4, 3, "#fff09c");                           // 灯芯暖光
+      rectF(g, 5, y0 - 10, 6, 1, "#486b64");                          // 铜绿穹顶
+      rectF(g, 6, y0 - 11, 4, 1, "#588078");
+      rectF(g, 7, y0 - 12, 2, 1, "#e8be58");                          // 避雷金针
+    } else if (tile === T.WINDMILL) {   // 风车磨坊（v0.9.0）：16×26 八角石基 + 木筋磨坊楼 + 茅草圆顶（四翼风帆由渲染层动态旋转）
+      fillEllipseF(g, 8, y0 + 13, 6.4, 2.8, "#80848c");               // 石砌基盘
+      rectF(g, 3, y0 + 8, 10, 6, "#989ca6");
+      rectF(g, 11, y0 + 8, 2, 6, "#7a7e88");                          // 右侧暗部
+      for (let row = 0; row < 8; row++) {                             // 木筋泥墙塔身（y = y0 .. y0+7）
+        const yy = y0 + 7 - row;
+        const half = row < 4 ? 4 : 3;
+        rectF(g, 8 - half, yy, half * 2, 1, "#dfd2b4");
+        rectF(g, 8 + half - 1, yy, 1, 1, "#c2b393");
+      }
+      rectF(g, 5, y0 + 3, 6, 1, "#7a5632");                           // 木筋横梁
+      rectF(g, 7, y0 + 10, 2, 4, "#4a2e18");                          // 磨坊木门
+      rectF(g, 2, y0 + 11, 2, 3, "#d9c27a");                          // 门前麦袋
+      for (let row = 0; row < 4; row++) {                             // 锥形木瓦顶（y = y0-4 .. y0-1）
+        const w = 8 - row * 2;
+        rectF(g, 8 - w / 2, y0 - 1 - row, w, 1, row < 2 ? "#8c6236" : "#a47644");
+      }
+      rectF(g, 7, y0 - 1, 2, 2, "#4a3520");                           // 风翼中心轴毂
+    } else if (tile === T.OBSERVATORY) {   // 星象台奇观（v0.9.0）：16×26 大理石高台 + 群青星宫 + 银蓝观测穹顶与黄铜望远镜
+      rectF(g, 1, y0 + 12, 14, 4, "#b8c0ce");                         // 大理石基座
+      rectF(g, 1, y0 + 15, 14, 1, "#8d96a6");
+      rectF(g, 6, y0 + 12, 4, 4, "#d8dfec");                          // 台阶
+      rectF(g, 2, y0 + 5, 12, 7, "#dce3f0");                          // 洁白圆厅
+      rectF(g, 12, y0 + 5, 2, 7, "#b4bed0");                          // 圆厅暗部
+      rectF(g, 2, y0 + 5, 12, 1, "#d9a84e");                          // 金色星盘腰线
+      rectF(g, 4, y0 + 7, 2, 4, "#466296"); rectF(g, 10, y0 + 7, 2, 4, "#466296"); // 拱窗
+      rectF(g, 7, y0 + 8, 2, 4, "#2c3a58");                           // 星宫大门
+      for (let row = 0; row < 6; row++) {                             // 银蓝半球穹顶（y = y0-1 .. y0+4）
+        const w = 12 - (row >= 4 ? (row - 3) * 4 : row >= 2 ? 2 : 0);
+        rectF(g, 8 - w / 2, y0 + 4 - row, w, 1, row < 3 ? "#6286c2" : "#82a6de");
+      }
+      rectF(g, 7, y0 - 1, 2, 5, "#1b2438");                           // 穹顶天窗狭缝
+      rectF(g, 8, y0 - 3, 2, 3, "#d9a84e");                           // 探出的黄铜望远镜筒
+      pxF(g, 9, y0 - 4, "#ffe28a"); pxF(g, 10, y0 - 4, "#9ad8f8");    // 镜口星芒反光
+      pxF(g, 5, y0 - 3, "#e8c468"); pxF(g, 4, y0 - 2, "#e8c468");     // 浑天仪金环侧影
     } else {   // ROASTERY 烘焙坊：矮房 + 烟囱 + 炉火 + 咖啡麻袋
       rectF(g, 2, y0 + 7, 12, 9, "#7a6248");
       rectF(g, 2, y0 + 15, 12, 1, shadeHex("#7a6248", 0.72));
@@ -1598,7 +1667,57 @@ function coffeeFarmSprite(eTier, v) {
 }
 
 // ============================================================
-// 船：远航帆船（白帆/救援红旗/无帆停泊）与渔船，画布透明底、船头朝右
+// 四季与海洋生态贴花（v0.9.0：春日繁花 / 秋林红叶冠 / 浅海珊瑚礁）
+// ============================================================
+function springFlowerSprite(v) {
+  return sprGet(`spfl${v}`, () => {
+    const { cv, g } = sprCtx(SPR, SPR);
+    const cols = ["#f28ca8", "#ffd666", "#8cc8f4", "#f4a4c0"];
+    for (let i = 0; i < 3 + (v % 2); i++) {
+      const fx = 3 + Math.round(hash2(v * 19 + i * 13, 307) * 9);
+      const fy = 3 + Math.round(hash2(311, v * 23 + i * 17) * 9);
+      const c = cols[(v + i) % cols.length];
+      pxF(g, fx, fy + 1, "#62a844");                               // 嫩绿花茎
+      pxF(g, fx, fy, c);
+      pxF(g, Math.min(15, fx + 1), fy, "#fff4d8");                 // 花蕊亮斑
+      if (i % 2 === 0) pxF(g, Math.max(0, fx - 1), fy, c);
+    }
+    return cv;
+  });
+}
+
+const AUTUMN_CAP_ROWS = [
+  ["....rrrrrr....", "..rrrooooorr..", ".rrooooooooor.", ".rooyyyyyyoor.", "..rooooooooor.", "...rrroooorr.."],
+  ["...oooooorr...", "..ooyyyyyoor..", ".rooyyyyyyyor.", ".roooooooooor.", "..rroooooorr..", "....rrrrrr...."],
+  ["....ooooo.....", "..oorrrrrooo..", ".oorrrrrrrroo.", ".ooyyyyyyyroo.", "..oorrrrrroo..", "...oooooooo..."],
+];
+function autumnCapSprite(v) {
+  return sprGet(`acap${v}`, () => {
+    const { cv, g } = sprCtx(SPR, SPR);
+    const pals = [
+      { r: "#c44528", o: "#dc762e", y: "#eba83c" },
+      { r: "#b83a24", o: "#d46828", y: "#e49b34" },
+      { r: "#cc542c", o: "#e28432", y: "#f0b646" },
+    ];
+    stampArt(g, AUTUMN_CAP_ROWS[v % 3], pals[v % 3], 1, 1, 2);
+    return cv;
+  });
+}
+
+function reefSprite(v) {
+  return sprGet(`reef${v}`, () => {
+    const { cv, g } = sprCtx(SPR, SPR);
+    const c1 = v % 2 === 0 ? "#cf6e64" : "#d48a4e";
+    const c2 = v % 2 === 0 ? "#58a89c" : "#8872b8";
+    fillEllipseF(g, 7 + (v % 3), 9, 3.2, 2.0, "#1d5284");          // 水下暗礁影
+    pxF(g, 6, 8, c1); pxF(g, 7, 7, c1); pxF(g, 8, 8, c1);
+    pxF(g, 9, 9, c2); pxF(g, 10, 8, c2); pxF(g, 5, 9, "#e6b86a");
+    return cv;
+  });
+}
+
+// ============================================================
+// 船：远航帆船 / 城际商船（红金条纹大帆+货箱）/ 渔船，画布透明底、船头朝右
 // ============================================================
 function shipSprite(kind) {
   return sprGet(`s${kind}`, () => {
@@ -1611,6 +1730,24 @@ function shipSprite(kind) {
       rectF(g, 9, 1, 1, 5, "#3a3f48");               // 桅杆
       rectF(g, 10, 1, 3, 2, "#8fa3b8");              // 小旗
       return outlineSprite(cv, "#20242c");
+    }
+    if (kind === "merchant" || kind === "merchantH") {
+      const { cv, g } = sprCtx(28, 19);
+      rectF(g, 3, 12, 22, 3, "#845a2e");             // 宽腹商船船体
+      rectF(g, 1, 12, 2, 2, "#9c6e3a"); rectF(g, 25, 11, 2, 3, "#9c6e3a");
+      rectF(g, 4, 15, 20, 1, "#5c3e1e");
+      rectF(g, 2, 11, 23, 1, "#d9a84e");             // 鎏金舷线
+      rectF(g, 6, 9, 4, 3, "#b88444"); rectF(g, 10, 10, 3, 2, "#c24b38"); // 甲板货箱与酒桶
+      rectF(g, 14, 2, 1, 10, "#4a3520");             // 主桅
+      if (kind === "merchant") {
+        for (let y = 3; y < 11; y++) {
+          const w = 2 + Math.round((y - 3) * 0.85);
+          const stripe = ((y - 3) >> 1) % 2 === 0 ? "#f4ecda" : "#cf4a38";
+          rectF(g, 15, y, w, 1, stripe);             // 红白条纹商帆
+        }
+        rectF(g, 11, 2, 3, 2, "#f0c24c");            // 金色商旗
+      }
+      return outlineSprite(cv, "#2a1c0e");
     }
     const { cv, g } = sprCtx(26, 18);
     const hull = "#7a5a30", hullD = "#5c4426";

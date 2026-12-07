@@ -1,40 +1,54 @@
 "use strict";
-// ============ 渲染：像素 sprite 贴图 / 昼夜 / 工程进度 ============
+// ============ 渲染：像素 sprite 贴图 / 昼夜光影 / 视口裁剪 / 工程进度 ============
 // 画风：全部 tile 与实体走 sprites.js 预烘焙点阵图集，本文件只做场景编排与动态叠加层。
 // zoom 语义：≥1 关闭平滑（锐利方块感）、0.4~1 开启平滑（缩小防闪烁）、<0.4 走像素缩略图。
 
 const TILE_PX = 16;
 const camera = { x: 0, y: 0, zoom: 1.6 };
 
-// 房屋信息缓存（granary/floors；houses 只增不减，用长度做缓存标记）
-let _hCache = null, _hCacheLen = -1;
+// 房屋信息缓存（granary/floors；houses 变化或换世界时按引用+长度重建）
+let _hCache = null, _hCacheRef = null, _hCacheLen = -1;
 function houseInfo(x, y) {
-  if (!_hCache || world.houses.length !== _hCacheLen) {
-    _hCache = new Map(world.houses.map(h => [h.x + "," + h.y, h]));
+  if (!_hCache || world.houses !== _hCacheRef || world.houses.length !== _hCacheLen) {
+    _hCache = new Map();
+    for (let i = 0; i < world.houses.length; i++) {
+      const h = world.houses[i];
+      _hCache.set(h.x + "," + h.y, h);
+    }
+    _hCacheRef = world.houses;
     _hCacheLen = world.houses.length;
   }
   return _hCache.get(x + "," + y);
 }
-// 农田信息缓存（crop 作物变体；farms 只增不减，仿 houseInfo 用长度做缓存标记）
-let _fCache = null, _fCacheLen = -1;
+// 农田信息缓存（crop 作物变体 / flash 成熟闪光）
+let _fCache = null, _fCacheRef = null, _fCacheLen = -1;
 function farmInfo(x, y) {
-  if (!_fCache || world.farms.length !== _fCacheLen) {
-    _fCache = new Map(world.farms.map(f => [f.x + "," + f.y, f]));
+  if (!_fCache || world.farms !== _fCacheRef || world.farms.length !== _fCacheLen) {
+    _fCache = new Map();
+    for (let i = 0; i < world.farms.length; i++) {
+      const f = world.farms[i];
+      _fCache.set(f.x + "," + f.y, f);
+    }
+    _fCacheRef = world.farms;
     _fCacheLen = world.farms.length;
   }
   return _fCache.get(x + "," + y);
 }
 // 该格属于哪个聚落（粮仓即聚落中心）
 function settlementAt(x, y) {
-  for (const s of world.settlements) if (s.x === x && s.y === y) return s;
+  const list = world.settlements;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (s.x === x && s.y === y) return s;
+  }
   return null;
 }
 
-// 功能分区底纹缓存（zones 变化不频繁，按 zonesVersion 重建）
-let _zCache = null, _zCacheVer = -1;
+// 功能分区底纹缓存（zones 变化不频繁，按 zonesVersion + chunks 引用重建）
+let _zCache = null, _zCacheVer = -1, _zCacheChunks = null;
 const ZONE_COLOR = { farm: "rgba(222,200,80,0.20)", housing: "rgba(230,150,90,0.18)", market: "rgba(120,180,220,0.18)" };
 function zoneAt(x, y) {
-  if (!_zCache || world.zonesVersion !== _zCacheVer) {
+  if (!_zCache || world.zonesVersion !== _zCacheVer || world.chunks !== _zCacheChunks) {
     _zCache = new Map();
     for (const s of world.settlements) {
       if (!s.zones) continue;
@@ -49,13 +63,13 @@ function zoneAt(x, y) {
       }
     }
     _zCacheVer = world.zonesVersion;
+    _zCacheChunks = world.chunks;
   }
   return _zCache.get(x + "," + y);
 }
 
 // 气候强度查询（v0.6.16）：优先 A1 的 climateIntensity（0~1 连续强度场；雪线/旱线随 x 噪声摆动
-// → x,y 二元依赖，行/列均不可缓存，逐候选格直调）。未落地时退化 climateAt：带内满强度 1、带外 0，
-// 表现为贴花带内满概率直线带（降级可玩）；两层都缺则 0（不画任何气候要素）
+// → x,y 二元依赖，逐候选格直调）。未落地时退化 climateAt：带内满强度 1、带外 0
 function climateItOf(x, y) {
   if (typeof climateIntensity === "function") return climateIntensity(x, y) || 0;
   if (typeof climateAt === "function") {
@@ -65,11 +79,13 @@ function climateItOf(x, y) {
   return 0;
 }
 
-// 远景 chunk 缩略图缓存：zoom<0.4 时整块 drawImage，避免逐格绘制百万 tile 卡死
-// thumbDirty 失效机制：tile 被点亮/施工改写后 chunk 标脏，渲染帧内限流重建——缩略图与实际地图保持一致
+// 远景 chunk 缩略图缓存：zoom<0.4 及小地图共用整块 drawImage，避免逐格绘制百万 tile 卡死
+// thumbDirty 失效机制：tile 被点亮/施工改写后 chunk 标脏，渲染帧内限流重建——换世界时自动清空旧缓存
 const _chunkThumbs = new Map();
+let _thumbMapRef = null;
 let _thumbBudget = 6;   // 每帧最多重建 6 块（防点亮风暴时的重建尖峰）
 function chunkThumb(cx, cy, c) {
+  if (world.chunks !== _thumbMapRef) { _chunkThumbs.clear(); _thumbMapRef = world.chunks; }
   const k = cx + "," + cy;
   let cv = _chunkThumbs.get(k);
   if (cv && !c.thumbDirty) return cv;
@@ -78,14 +94,16 @@ function chunkThumb(cx, cy, c) {
   cv = cv || document.createElement("canvas");
   cv.width = CHUNK; cv.height = CHUNK;
   const c2 = cv.getContext("2d");
+  const hasPonds = world.ponds && world.ponds.size > 0;
   for (let y = 0; y < CHUNK; y++) {
     for (let x = 0; x < CHUNK; x++) {
       const t = c.tiles[y * CHUNK + x];
+      const wx = cx * CHUNK + x, wy = cy * CHUNK + y;
       const eT = c.elev ? elevTierOf(c.elev[y * CHUNK + x]) : 2;
-      const isPond = t === T.WATER && world.ponds.has((cx * CHUNK + x) + "," + (cy * CHUNK + y));
+      const isPond = hasPonds && t === T.WATER && world.ponds.has(wx + "," + wy);
       c2.fillStyle = t === T.VOID ? "#05070c"
-        : isPond ? POND_VARIANTS[(hash2(cx * CHUNK + x, cy * CHUNK + y) * 4) | 0]
-        : TILE_ELEV_VARIANTS[t][eT][(hash2(cx * CHUNK + x, cy * CHUNK + y) * 4) | 0];
+        : isPond ? POND_VARIANTS[(hash2(wx, wy) * 4) | 0]
+        : TILE_ELEV_VARIANTS[t][eT][(hash2(wx, wy) * 4) | 0];
       c2.fillRect(x, y, 1, 1);
     }
   }
@@ -140,6 +158,10 @@ function agentPoseOf(a) {
   return { key: "stand", legs: "stand" };
 }
 
+// 复用夜间光源与灯塔光束收集列表（零每帧数组分配）
+const _nightGlows = [];
+const _lighthouseBeams = [];
+
 function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
   // 背景为虚空深渊色：未生成区域（VOID）露出此色，探索到后显现海与岛屿
   ctx.fillStyle = "#05070c";
@@ -153,79 +175,99 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
   const x1 = Math.ceil((cw - ox) / s);
   const y1 = Math.ceil((ch - oy) / s);
   const t = world.time;
+  const curSeason = typeof seasonOf === "function" ? seasonOf(t) : "spring";
 
-  // 昼夜强度（视觉时钟 visualTod：与模拟速度分离，封顶 10×）
+  // 昼夜与晨昏金辉强度（视觉时钟 visualTod：与模拟速度分离，封顶 10×）
   const tod = visualTod;
   let night = 0;
   if (tod < SIM.NIGHT_END) night = 1 - tod / SIM.NIGHT_END;
   else if (tod > SIM.NIGHT_START) night = (tod - SIM.NIGHT_START) / (1 - SIM.NIGHT_START);
+  // 晨曦（NIGHT_END 0.18 ± 0.055）与暮色（NIGHT_START 0.82 ± 0.055）暖金余晖
+  let twilight = 0;
+  const dDawn = Math.abs(tod - SIM.NIGHT_END), dDusk = Math.abs(tod - SIM.NIGHT_START);
+  if (dDawn < 0.055) twilight = 1 - dDawn / 0.055;
+  else if (dDusk < 0.055) twilight = 1 - dDusk / 0.055;
+
+  // 虚空深渊夜空繁星（v0.9.0）：未探索虚空在夜间浮现微弱闪烁星群，已探索地块随后自然覆盖其上
+  if (night > 0.12) {
+    const starK = Math.min(1, (night - 0.12) / 0.55);
+    for (let i = 0; i < 46; i++) {
+      const hX = hash2(i + 11, 811), hY = hash2(i + 11, 812), hP = hash2(i + 11, 813);
+      const sx2 = ((hX * cw - camera.x * 1.4) % cw + cw) % cw;
+      const sy2 = ((hY * ch - camera.y * 1.4) % ch + ch) % ch;
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(waveT * (1.2 + hP * 2.2) + hP * 12));
+      const al = starK * tw * (0.28 + hP * 0.45);
+      if (al < 0.04) continue;
+      const sz = hP > 0.82 ? 2 : 1.2;
+      ctx.fillStyle = i % 4 === 0 ? `rgba(255,240,204,${al.toFixed(3)})` : `rgba(206,226,255,${al.toFixed(3)})`;
+      ctx.fillRect(sx2, sy2, sz, sz);
+    }
+  }
 
   // ---- 天象叠加层（v0.6.14 流星 / v0.6.15 台风）：昼夜暗化之后绘制（夜空事件保持可见）----
-  // 定义为闭包供远景（zoom<0.4）与主路径两处尾声调用；契约 falsy 容错：world.storm / world.meteor
-  // 缺失或字段不全时整层退化不画。动画一律用 world.time / waveT（暂停冻结），hash 定位同 t0 稳定。
   const drawSkyEvents = () => {
-    // 台风：中心旋转螺旋云（3 层半透明灰白弧扇）+ 外围 r×zoom 淡暗圈 + 雨丝（风暴边缘以外不画）
     const st = world.storm;
     if (st) {
       const sx = ox + (st.x || 0) * s, sy = oy + (st.y || 0) * s;
-      const R = Math.max(s * 1.5, (st.r || 8) * s);   // 半径 tile 口径 × zoom
-      let m = 1;   // 生命首末淡入出（born/life 缺省时恒 1）
-      if (st.life > 0) {
-        const kk = (t - (st.born || 0)) / st.life;
-        if (kk >= 1) m = 0;
-        else if (kk > 0.85) m = (1 - kk) / 0.15;
-        else if (kk > 0 && kk < 0.12) m = kk / 0.12;
-      }
-      if (m > 0) {
-        const wdx = st.dx || 0.55, wdy = st.dy || 0.85;   // 风向（契约 dx,dy；缺省斜下）
-        const wn = Math.hypot(wdx, wdy) || 1, wux = wdx / wn, wuy = wdy / wn;
-        const g = ctx.createRadialGradient(sx, sy, R * 0.2, sx, sy, R);
-        g.addColorStop(0, `rgba(20,30,50,${(0.25 * m).toFixed(3)})`);
-        g.addColorStop(1, "rgba(20,30,50,0)");
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(sx, sy, R, 0, 7); ctx.fill();
-        for (let L = 0; L < 3; L++) {   // 三层弧扇：层速/相位差 + 中层反转 → 螺旋感
-          const rr = R * (0.22 + L * 0.16);
-          const a0 = t * (0.55 + L * 0.14) * (L === 1 ? -1 : 1) + L * 2.1;
-          ctx.strokeStyle = `rgba(226,233,244,${((0.30 - L * 0.06) * m).toFixed(3)})`;
-          ctx.lineWidth = Math.max(3, R * 0.09);
-          ctx.beginPath(); ctx.arc(sx, sy, rr, a0, a0 + 2.7); ctx.stroke();
+      const R = Math.max(s * 1.5, (st.r || 8) * s);
+      if (sx + R >= 0 && sx - R <= cw && sy + R >= 0 && sy - R <= ch) {
+        let m = 1;
+        if (st.life > 0) {
+          const kk = (t - (st.born || 0)) / st.life;
+          if (kk >= 1) m = 0;
+          else if (kk > 0.85) m = (1 - kk) / 0.15;
+          else if (kk > 0 && kk < 0.12) m = kk / 0.12;
         }
-        ctx.lineWidth = 1;
-        for (let i = 0; i < 26; i++) {   // 雨丝：hash 极坐标确定性散布，沿风向缓移、滑程两端淡入出（不闪）
-          const hA = hash2(i + 5, 941), hB = hash2(i + 5, 942), hC = hash2(i + 5, 943);
-          const cyc = (t * (0.22 + hC * 0.3) + hC * 7.3) % 1;
-          const al = 0.38 * m * Math.sin(cyc * Math.PI);
-          if (al < 0.03) continue;
-          const slide = (cyc - 0.5) * R * 1.6;
-          const rad = Math.sqrt(hB) * R * 0.85;
-          const rx = sx + Math.cos(hA * 6.2832) * rad + wux * slide;
-          const ry = sy + Math.sin(hA * 6.2832) * rad * 0.85 + wuy * slide;
-          const ddx = rx - sx, ddy = ry - sy;
-          if (ddx * ddx + ddy * ddy > R * R * 0.92) continue;
-          const ln = 5 + hA * 9;
-          ctx.strokeStyle = `rgba(210,225,240,${al.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(rx - wux * ln / 2, ry - wuy * ln / 2);
-          ctx.lineTo(rx + wux * ln / 2, ry + wuy * ln / 2);
-          ctx.stroke();
+        if (m > 0) {
+          const wdx = st.dx || 0.55, wdy = st.dy || 0.85;
+          const wn = Math.hypot(wdx, wdy) || 1, wux = wdx / wn, wuy = wdy / wn;
+          const g = ctx.createRadialGradient(sx, sy, R * 0.2, sx, sy, R);
+          g.addColorStop(0, `rgba(20,30,50,${(0.25 * m).toFixed(3)})`);
+          g.addColorStop(1, "rgba(20,30,50,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(sx, sy, R, 0, 7); ctx.fill();
+          for (let L = 0; L < 3; L++) {
+            const rr = R * (0.22 + L * 0.16);
+            const a0 = t * (0.55 + L * 0.14) * (L === 1 ? -1 : 1) + L * 2.1;
+            ctx.strokeStyle = `rgba(226,233,244,${((0.30 - L * 0.06) * m).toFixed(3)})`;
+            ctx.lineWidth = Math.max(3, R * 0.09);
+            ctx.beginPath(); ctx.arc(sx, sy, rr, a0, a0 + 2.7); ctx.stroke();
+          }
+          ctx.lineWidth = 1;
+          for (let i = 0; i < 26; i++) {
+            const hA = hash2(i + 5, 941), hB = hash2(i + 5, 942), hC = hash2(i + 5, 943);
+            const cyc = (t * (0.22 + hC * 0.3) + hC * 7.3) % 1;
+            const al = 0.38 * m * Math.sin(cyc * Math.PI);
+            if (al < 0.03) continue;
+            const slide = (cyc - 0.5) * R * 1.6;
+            const rad = Math.sqrt(hB) * R * 0.85;
+            const rx = sx + Math.cos(hA * 6.2832) * rad + wux * slide;
+            const ry = sy + Math.sin(hA * 6.2832) * rad * 0.85 + wuy * slide;
+            const ddx = rx - sx, ddy = ry - sy;
+            if (ddx * ddx + ddy * ddy > R * R * 0.92) continue;
+            const ln = 5 + hA * 9;
+            ctx.strokeStyle = `rgba(210,225,240,${al.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(rx - wux * ln / 2, ry - wuy * ln / 2);
+            ctx.lineTo(rx + wux * ln / 2, ry + wuy * ln / 2);
+            ctx.stroke();
+          }
         }
       }
     }
-    // 流星：夜空（night>0.15）斜下划过——hash2(t0,911) 定起角，同 t0 轨迹恒定（暂停重绘稳定）
     const me = world.meteor;
     if (me && night > 0.15) {
       const k = (t - (me.t0 || 0)) / (me.dur || 6);
       if (k > 0 && k < 1) {
         const hA = hash2(me.t0 || 0, 911), hB = hash2(me.t0 || 0, 912), hC = hash2(me.t0 || 0, 913);
-        const dir = Math.PI * (0.18 + hA * 0.24);          // 斜下角度
-        const dsign = hB < 0.5 ? -1 : 1;                    // 左右滑向偏移
+        const dir = Math.PI * (0.18 + hA * 0.24);
+        const dsign = hB < 0.5 ? -1 : 1;
         const dxm = Math.cos(dir) * dsign, dym = Math.sin(dir);
         const startX = dsign > 0 ? cw * (0.08 + hC * 0.3) : cw * (0.62 + hC * 0.3);
         const travel = Math.min(cw, ch) * (0.6 + hA * 0.3);
         const hx = startX + dxm * travel * k, hy = -20 + hC * 30 + dym * travel * k;
-        const fade = k > 0.8 ? Math.max(0, (1 - k) / 0.2) : 1;   // k>0.8 淡出
-        for (let i = 0; i < 4; i++) {   // 尾迹 4 段递减 alpha（头亮白 → 尾暖渐隐），全长 ~90px
+        const fade = k > 0.8 ? Math.max(0, (1 - k) / 0.2) : 1;
+        for (let i = 0; i < 4; i++) {
           const a0 = (0.9 - i * 0.24) * fade;
           if (a0 <= 0.01) continue;
           ctx.strokeStyle = i === 0 ? `rgba(255,255,252,${a0.toFixed(3)})` : `rgba(255,238,196,${a0.toFixed(3)})`;
@@ -235,9 +277,9 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           ctx.lineTo(hx - dxm * 90 * ((i + 1) / 4), hy - dym * 90 * ((i + 1) / 4));
           ctx.stroke();
         }
-        ctx.fillStyle = `rgba(255,255,255,${(0.95 * fade).toFixed(3)})`;   // 头部光点：亮白核心
+        ctx.fillStyle = `rgba(255,255,255,${(0.95 * fade).toFixed(3)})`;
         ctx.beginPath(); ctx.arc(hx, hy, 2.3, 0, 7); ctx.fill();
-        ctx.fillStyle = `rgba(255,236,180,${(0.32 * fade).toFixed(3)})`;   // + 暖色光晕
+        ctx.fillStyle = `rgba(255,236,180,${(0.32 * fade).toFixed(3)})`;
         ctx.beginPath(); ctx.arc(hx, hy, 5.6, 0, 7); ctx.fill();
       }
     }
@@ -246,24 +288,29 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
   // ---- 远景路径（zoom<0.4）：chunk 缩略图（1 格 = 1 像素，关平滑 = 硬边像素风）----
   if (camera.zoom < 0.4) {
     ctx.imageSmoothingEnabled = false;
-    _thumbBudget = 6;   // 每帧重建预算
-    const R = 40;   // 中心 ±40 格范围内保证生成，更远保持虚空等待探索
+    _thumbBudget = 6;
+    const R = 40;
     ensureChunksFor(Math.floor(camera.x - R), Math.floor(camera.y - R), Math.ceil(camera.x + R), Math.ceil(camera.y + R));
     const cs = CHUNK * s;
     const cx0 = Math.floor(-ox / cs), cy0 = Math.floor(-oy / cs);
     const cx1 = Math.ceil((cw - ox) / cs), cy1 = Math.ceil((ch - oy) / cs);
+    const fastChunk = typeof chunkAtFast === "function";
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
-        const c = world.chunks.get(chunkKey(cx, cy));
+        const c = fastChunk ? chunkAtFast(cx, cy) : world.chunks.get(chunkKey(cx, cy));
         if (!c || !c.gen) continue;
         ctx.drawImage(chunkThumb(cx, cy, c), ox + cx * cs, oy + cy * cs, cs + 0.5, cs + 0.5);
       }
     }
-    if (night > 0) {
-      ctx.fillStyle = `rgba(12,18,48,${night * 0.45})`;
+    if (twilight > 0) {
+      ctx.fillStyle = `rgba(235,140,72,${(twilight * 0.08).toFixed(3)})`;
       ctx.fillRect(0, 0, cw, ch);
     }
-    drawSkyEvents();   // 台风/流星在远景缩略图路径同样可见（昼夜暗化之后）
+    if (night > 0) {
+      ctx.fillStyle = `rgba(12,18,48,${(night * 0.45).toFixed(3)})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    drawSkyEvents();
     return;
   }
 
@@ -274,47 +321,71 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
   ensureChunksFor(x0 - 8, y0 - 8, x1 + 8, y1 + 8);
 
   const wFrameBase = waveT * 3;
+  const collectGlow = night > 0.25 && s >= 8;
+  _nightGlows.length = 0;
+  _lighthouseBeams.length = 0;
+  const hasPonds = world.ponds && world.ponds.size > 0;
+  const hasRivers = !!(world.rivers && world.rivers.size > 0 && typeof riverSprite === "function");
+  const fastChunk = typeof chunkAtFast === "function";
+
+  // 昼间太阳方位斜影参数（v0.9.0）：晨曦影朝西、正午影短居中、暮色影朝东，赋予群岛立体浮雕层次
+  const castSunShadow = night < 0.72 && s >= 8;
+  const sunShiftX = castSunShadow ? (tod - 0.5) * 0.42 * s : 0;
+  const sunShadowCol = castSunShadow ? `rgba(12,18,28,${((0.72 - night) * 0.24).toFixed(3)})` : "";
 
   for (let y = y0; y <= y1; y++) {
+    const cy = y >> 5, yLocal = (y & 31) * 32;
+    let curCx = 1e9, cHere = null;
     for (let x = x0; x <= x1; x++) {
-      const tile = tileAt(x, y);
-      if (tile === T.VOID) continue;   // 虚空：未被探索的深渊
+      const cx = x >> 5;
+      if (cx !== curCx) {
+        curCx = cx;
+        cHere = fastChunk ? chunkAtFast(cx, cy) : world.chunks.get(chunkKey(cx, cy));
+      }
+      if (!cHere || !cHere.gen) continue;
+      const cellIdx = yLocal + (x & 31);
+      const tile = cHere.tiles[cellIdx];
+      if (tile === T.VOID) continue;
       const h = hash2(x, y);
-      // 海拔档位：地势差通过坐标海拔直接体现在底色明暗（高地亮、洼地暗）
-      const cHere = world.chunks.get(chunkKey(x >> 5, y >> 5));
-      let eTier = 2;
-      if (cHere && cHere.elev) eTier = elevTierOf(cHere.elev[cIdx(x, y)]);
+      const eTier = cHere.elev ? elevTierOf(cHere.elev[cellIdx]) : 2;
       const v = (h * 4) | 0;
       const px = ox + x * s, py = oy + y * s;
 
       if (tile === T.HOUSE) {
-        // 房屋：参数化 sprite（楼层/石砌/粮仓/夜间亮窗），画布上探屋顶，锚定 tile 底
         const hInfo = houseInfo(x, y);
         const granary = !!(hInfo && hInfo.granary);
         const floors = hInfo ? (hInfo.floors || 1) : 1;
         let stone = false;
         if (!granary) {
-          for (const st of world.settlements) {
+          const stList = world.settlements;
+          for (let si = 0; si < stList.length; si++) {
+            const st = stList[si];
             if (st.level >= 2 && Math.abs(st.x - x) + Math.abs(st.y - y) <= SIM.SETTLEMENT_RADIUS) { stone = true; break; }
           }
         }
-        const hspr = houseSprite(floors, stone, granary, night > 0.3);
+        // 房屋底层草坪打底 + 太阳斜影（防透明檐角透黑并增加立体落影）
+        ctx.drawImage(tileSprite(T.GRASS, eTier, v), px, py, s + 0.5, s + 0.5);
+        if (castSunShadow) {
+          ctx.fillStyle = sunShadowCol;
+          ctx.fillRect(px + s * 0.14 + sunShiftX, py + s * 0.68, s * 0.74, s * 0.28);
+        }
+        const litWin = night > 0.3;
+        const hspr = houseSprite(floors, stone, granary, litWin);
         const scale = s / SPR;
         ctx.drawImage(hspr, px, py + s - hspr.height * scale, s + 0.5, hspr.height * scale);
-        // 房顶雪帽（v0.6.19）：雪带内按 强度×SNOW_P 掷骰（hash 盐 +53，与地面贴花 +41 区分；
-        // climateAt falsy 容错），roofSnowSprite 扁条压屋脊——
-        // houseSprite 画布 16×28 底锚（同分支 drawImage：sprite 顶 = py+s-28×scale），
-        // 屋顶上沿画布 y = max(0, wallTop-6) = 0/4/8（楼层 3/2/1），雪盖贴 ridge 行（roofTop-1）
+        if (collectGlow && litWin && _nightGlows.length < 220) {
+          _nightGlows.push(px + s * 0.5, py + s * 0.42, s * (granary ? 1.45 : 1.15), 0);
+        }
         const hCit = climateItOf(x, y);
         const hCl = typeof climateAt === "function" ? climateAt(x, y) : null;
         if (hCit > 0 && hCl === "snow" && hash2(x * 73 + 53, y * 151) < hCit * (SIM.CLIMATE.SNOW_P || 0.28)) {
-          const roofTop = floors >= 3 ? 0 : floors >= 2 ? 4 : 8;       // 屋顶上沿（画布 y，随楼层上移）
+          const roofTop = floors >= 3 ? 0 : floors >= 2 ? 4 : 8;
           ctx.drawImage(roofSnowSprite((hash2(x * 73 + 59, y * 151) * 2) | 0),
                         px + s * 0.05, py + s - 28 * scale + (roofTop - 1) * scale,
-                        s * 0.9, s * 0.25);                            // 与房子同宽 90%、高 1/4，贴屋顶上沿
+                        s * 0.9, s * 0.25);
         }
         const sett = granary ? settlementAt(x, y) : null;
-        if (sett && sett.level >= 2) { // 市政厅旗杆 + 三角旗
+        if (sett && sett.level >= 2) {
           ctx.fillStyle = "#3a2a18";
           ctx.fillRect(px + s * 0.5 - s * 0.03, py - s * 0.55, s * 0.06, s * 0.62);
           ctx.fillStyle = sett.level >= 3 ? "#c23b3b" : "#3b6ac2";
@@ -326,49 +397,201 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
       } else if (tile === T.WELL || tile === T.BREWERY || tile === T.PRESS || tile === T.ROASTERY ||
                  tile === T.PAVILION || tile === T.THEATER || tile === T.ARENA ||
-                 tile === T.PARK_GATE || tile === T.FERRIS || tile === T.CAROUSEL || tile === T.COASTER) {
-        // 工坊与娱乐建筑（井/酒坊/压榨坊/烘焙坊 + 凉亭/戏台/斗兽场/门楼/摩天轮/旋转木马/过山车）：
-        // buildingSprite 画布可 16×24 向上探出，参照 HOUSE 锚定 tile 底绘制；未落地时回退旧 tile 底图路径
-        // 底图地形感知（v0.6.11）：水上园区（world.parks 注册 water:true，9 格全为水面，设施格必落其边界内）
-        // 的设施以水色为底、波纹帧与下方水格分支同口径（wFrameBase/h 同作用域）；其余维持草底，逐位不变
+                 tile === T.PARK_GATE || tile === T.FERRIS || tile === T.CAROUSEL || tile === T.COASTER ||
+                 tile === T.BONFIRE || tile === T.LIGHTHOUSE || tile === T.WINDMILL || tile === T.OBSERVATORY) {
         let onWater = false;
-        for (const p of (world.parks || [])) {
-          if (p.water && x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) { onWater = true; break; }
+        const parks = world.parks;
+        if (parks && parks.length) {
+          for (let pi = 0; pi < parks.length; pi++) {
+            const p = parks[pi];
+            if (p.water && x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) { onWater = true; break; }
+          }
         }
         const groundSpr = onWater
-          ? waterSprite(tile, eTier, v, ((wFrameBase + h * 4) | 0) % 4)   // 浅水色底（本分支 tile 非 T.DEEP，waterSprite 走浅水烘焙）
+          ? waterSprite(tile, eTier, v, ((wFrameBase + h * 4) | 0) % 4)
           : tileSprite(tile, eTier, v);
+        ctx.drawImage(groundSpr, px, py, s + 0.5, s + 0.5);
+        if (castSunShadow && !onWater && tile !== T.BONFIRE) {
+          ctx.fillStyle = sunShadowCol;
+          ctx.fillRect(px + s * 0.16 + sunShiftX, py + s * 0.66, s * 0.68, s * 0.26);
+        }
         if (typeof buildingSprite === "function") {
-          ctx.drawImage(groundSpr, px, py, s + 0.5, s + 0.5);   // 地面打底（草底/水上水底），根治清屏色 #05070c 透黑
           const bspr = buildingSprite(tile, v);
           const scale = s / SPR;
           ctx.drawImage(bspr, px, py + s - bspr.height * scale, s + 0.5, bspr.height * scale);
-        } else {
-          ctx.drawImage(groundSpr, px, py, s + 0.5, s + 0.5);
+        }
+        // 风车磨坊动态四翼木帆旋转（v0.9.0：精确锚定中心轴毂 px+0.5s, py）
+        if (tile === T.WINDMILL && s >= 7) {
+          const hubX = px + s * 0.5, hubY = py;
+          const bladeL = s * 0.62, bladeW = Math.max(1.4, s * 0.13);
+          const wAng = waveT * 1.15 + h * 6.2832;
+          ctx.save();
+          ctx.translate(hubX, hubY);
+          ctx.rotate(wAng);
+          for (let bi = 0; bi < 4; bi++) {
+            ctx.fillStyle = "#5c3e20";
+            ctx.fillRect(-bladeW * 0.2, 0, Math.max(1, bladeW * 0.4), bladeL);
+            ctx.fillStyle = bi % 2 === 0 ? "#efe4ca" : "#e2d4b4";
+            ctx.fillRect(bladeW * 0.18, bladeL * 0.18, bladeW, bladeL * 0.78);
+            ctx.rotate(Math.PI * 0.5);
+          }
+          ctx.fillStyle = "#d9a84e";
+          ctx.fillRect(-bladeW * 0.35, -bladeW * 0.35, bladeW * 0.7, bladeW * 0.7);
+          ctx.restore();
+        }
+        // 篝火广场跃动火焰与上升火星（v0.9.0）
+        if (tile === T.BONFIRE && s >= 7) {
+          const flk = 0.8 + 0.28 * Math.sin(waveT * 8.5 + h * 15);
+          const fw = Math.max(2, s * 0.24), fh = Math.max(2.5, s * 0.34 * flk);
+          ctx.fillStyle = "#e24e1b";
+          ctx.fillRect(px + s * 0.5 - fw * 0.55, py + s * 0.54 - fh, fw * 1.1, fh);
+          ctx.fillStyle = "#ff9f38";
+          ctx.fillRect(px + s * 0.5 - fw * 0.36, py + s * 0.54 - fh * 0.78, fw * 0.72, fh * 0.75);
+          ctx.fillStyle = "#fff2a6";
+          ctx.fillRect(px + s * 0.5 - fw * 0.18, py + s * 0.52 - fh * 0.45, fw * 0.36, fh * 0.42);
+          if (s >= 10) {
+            for (let sp = 0; sp < 2; sp++) {
+              const cyc = (waveT * 1.35 + h * 4 + sp * 0.5) % 1;
+              const spAl = (1 - cyc) * 0.85;
+              ctx.fillStyle = `rgba(255,204,96,${spAl.toFixed(2)})`;
+              const spSz = Math.max(1.2, s * 0.08);
+              ctx.fillRect(px + s * 0.48 + Math.sin(waveT * 4 + sp * 2 + h * 9) * s * 0.14,
+                           py + s * 0.32 - cyc * s * 0.65, spSz, spSz);
+            }
+          }
+        }
+        // 海岸灯塔灯芯辉芒与夜间 360° 探照灯登记（v0.9.0）
+        if (tile === T.LIGHTHOUSE) {
+          const lx = px + s * 0.5, ly = py - s * 0.47;
+          const pulse = 0.75 + 0.25 * Math.sin(waveT * 3.2 + h * 8);
+          if (s >= 7) {
+            const bSz = Math.max(2, s * 0.18 * pulse);
+            ctx.fillStyle = "rgba(255,246,180,0.92)";
+            ctx.fillRect(lx - bSz * 0.5, ly - bSz * 0.5, bSz, bSz);
+          }
+          if (night > 0.18 && _lighthouseBeams.length < 48) {
+            _lighthouseBeams.push(lx, ly, s, h);
+          }
+        }
+        // 星象台环绕星轨微粒（v0.9.0）
+        if (tile === T.OBSERVATORY && s >= 10) {
+          const ocx = px + s * 0.5, ocy = py - s * 0.1;
+          for (let oi = 0; oi < 3; oi++) {
+            const oa = waveT * 1.3 + oi * 2.094 + h * 6;
+            const ox2 = ocx + Math.cos(oa) * s * 0.44;
+            const oy2 = ocy + Math.sin(oa) * s * 0.17;
+            const oSz = Math.max(1.3, s * 0.08);
+            ctx.fillStyle = oi === 0 ? "rgba(255,232,148,0.85)" : "rgba(170,214,255,0.78)";
+            ctx.fillRect(ox2 - oSz * 0.5, oy2 - oSz * 0.5, oSz, oSz);
+          }
+        }
+        // 酒坊/烘焙坊炊烟微粒（随 waveT 轻飘上浮，暂停冻结，零 rand；冬季烟雾更浓）
+        if ((tile === T.ROASTERY || tile === T.BREWERY) && s >= 12) {
+          const smokeMul = curSeason === "winter" ? 1.35 : 1;
+          for (let sp = 0; sp < 2; sp++) {
+            const cyc = (waveT * 0.9 + h * 3 + sp * 0.5) % 1;
+            const al = Math.min(0.5, 0.28 * smokeMul * Math.sin(cyc * Math.PI));
+            if (al > 0.02) {
+              const sz = Math.max(1.5, s * (0.09 + cyc * 0.08));
+              ctx.fillStyle = tile === T.ROASTERY ? `rgba(225,212,196,${al.toFixed(2)})` : `rgba(235,232,226,${al.toFixed(2)})`;
+              ctx.fillRect(px + s * 0.62 + Math.sin(waveT * 2 + sp + h * 6) * s * 0.08, py - s * (0.18 + cyc * 0.48), sz, sz);
+            }
+          }
+        }
+        if (collectGlow && tile !== T.WELL && _nightGlows.length < 220) {
+          if (tile === T.BONFIRE) _nightGlows.push(px + s * 0.5, py + s * 0.48, s * 2.45, 2);
+          else if (tile === T.OBSERVATORY) _nightGlows.push(px + s * 0.5, py - s * 0.05, s * 1.95, 1);
+          else if (tile === T.LIGHTHOUSE) _nightGlows.push(px + s * 0.5, py - s * 0.45, s * 2.1, 0);
+          else _nightGlows.push(px + s * 0.5, py + s * 0.4, s * 1.3, 0);
         }
       } else {
-        // 常规 tile：从图集取 sprite 整格贴图
         let spr;
+        let fi = null;
+        let isPlainSea = false;
         if (tile === T.WATER || tile === T.DEEP) {
           const wFrame = ((wFrameBase + h * 4) | 0) % 4;
-          // 水格三层判定：池塘 → 河流（world.rivers，契约 v0.3.0）→ 海
-          const wk = x + "," + y;
-          spr = (tile === T.WATER && world.ponds.has(wk))
-            ? pondSprite(v, wFrame)
-            : (tile === T.WATER && world.rivers && world.rivers.has(wk) && typeof riverSprite === "function")
-              ? riverSprite(v, wFrame)
-              : waterSprite(tile, eTier, v, wFrame);
+          const wk = (hasPonds || hasRivers) && tile === T.WATER ? (x + "," + y) : null;
+          const inPond = !!(wk && hasPonds && world.ponds.has(wk));
+          const inRiver = !!(wk && !inPond && hasRivers && world.rivers.has(wk));
+          isPlainSea = tile === T.WATER && !inPond && !inRiver;
+          spr = inPond ? pondSprite(v, wFrame)
+            : inRiver ? riverSprite(v, wFrame)
+            : waterSprite(tile, eTier, v, wFrame);
         } else if (tile === T.BERRY || tile === T.FRUIT) {
           spr = propSprite(tile === T.BERRY ? "berry" : "fruit", eTier, v, world.berryStock.get(x + "," + y) || 0);
         } else if (tile === T.FARM) {
-          // 咖啡田变体（farm.crop === "coffee"，S6 coffeeFarmSprite；未落地回退普通农田）
-          const fi = farmInfo(x, y);
+          fi = farmInfo(x, y);
           spr = (fi && fi.crop === "coffee" && typeof coffeeFarmSprite === "function")
             ? coffeeFarmSprite(eTier, v) : tileSprite(tile, eTier, v);
         } else {
           spr = tileSprite(tile, eTier, v);
         }
         ctx.drawImage(spr, px, py, s + 0.5, s + 0.5);
+
+        // 树木与山峰昼间斜影（v0.9.0：林海与山脊立体感）
+        if (castSunShadow && (tile === T.TREE || tile === T.FRUIT || tile === T.MOUNTAIN)) {
+          ctx.fillStyle = sunShadowCol;
+          const syOff = tile === T.MOUNTAIN ? 0.76 : 0.72;
+          ctx.fillRect(px + s * 0.2 + sunShiftX, py + s * syOff, s * 0.62, s * 0.2);
+        }
+        // 跨海木桥水下桥影与倒影（v0.9.0）
+        if (tile === T.BRIDGE && s >= 8) {
+          ctx.fillStyle = "rgba(10,26,46,0.28)";
+          ctx.fillRect(px, py + s * 0.44, s + 0.5, s * 0.14);
+          ctx.fillRect(px, py + s * 0.82, s + 0.5, s * 0.14);
+        }
+        // 浅海珊瑚礁与昼夜海面碎金/银月波光（v0.9.0）
+        if (isPlainSea && s >= 10 && typeof reefSprite === "function" && hash2(x * 37 + 11, y * 59 + 7) < 0.045) {
+          ctx.drawImage(reefSprite(v), px, py, s + 0.5, s + 0.5);
+        }
+        if ((tile === T.WATER || tile === T.DEEP) && s >= 8 && hash2(x * 19 + 5, y * 43 + 9) < 0.072) {
+          const gl = 0.5 + 0.5 * Math.sin(waveT * 2.8 + h * 18);
+          if (gl > 0.52) {
+            const gAl = (gl - 0.52) * (night > 0.35 ? 0.95 : 1.15);
+            const gSz = Math.max(1.3, s * 0.1);
+            ctx.fillStyle = night > 0.35
+              ? `rgba(206,228,255,${Math.min(0.65, gAl).toFixed(2)})`
+              : `rgba(255,244,192,${Math.min(0.7, gAl).toFixed(2)})`;
+            ctx.fillRect(px + s * (0.22 + (h * 5 % 0.55)), py + s * (0.25 + ((h * 11) % 0.5)), gSz, gSz * 0.75);
+          }
+        }
+
+        // 四季节令地表生态变化（v0.9.0：春花漫野 / 秋林染金 / 冬晨薄霜）
+        if (curSeason === "spring" && tile === T.GRASS && s >= 8 &&
+            typeof springFlowerSprite === "function" && hash2(x * 43 + 17, y * 89 + 3) < 0.16) {
+          ctx.drawImage(springFlowerSprite(v), px, py, s + 0.5, s + 0.5);
+        } else if (curSeason === "autumn") {
+          if ((tile === T.TREE || tile === T.FRUIT) && s >= 6 &&
+              typeof autumnCapSprite === "function" && hash2(x * 53 + 19, y * 97 + 5) < 0.68) {
+            ctx.drawImage(autumnCapSprite((v + ((x + y) & 1)) % 3), px, py, s + 0.5, s + 0.5);
+          } else if (tile === T.FARM && (!fi || fi.crop !== "coffee")) {
+            ctx.fillStyle = "rgba(236,178,62,0.18)";
+            ctx.fillRect(px + s * 0.06, py + s * 0.06, s * 0.88, s * 0.88);
+          }
+        } else if (curSeason === "winter" && (tile === T.GRASS || tile === T.TREE) &&
+                   s >= 8 && hash2(x * 61 + 23, y * 103 + 7) < 0.12) {
+          const fSz = Math.max(1.2, s * 0.1);
+          ctx.fillStyle = "rgba(232,244,255,0.42)";
+          ctx.fillRect(px + s * (0.25 + (h * 3 % 0.45)), py + s * (0.24 + (h * 7 % 0.45)), fSz, fSz);
+        }
+
+        // 农田丰收成熟闪光（接线 sim.js 既有的 farm.flash = 0.6 标记）
+        if (tile === T.FARM && fi && fi.flash > 0) {
+          const fk = Math.min(1, fi.flash / 0.6);
+          ctx.fillStyle = `rgba(255,232,128,${(0.32 * fk).toFixed(2)})`;
+          ctx.fillRect(px + s * 0.06, py + s * 0.06, s * 0.88, s * 0.88);
+          if (s >= 10) {
+            const lift = (1 - fk) * s * 0.35;
+            const pSz = Math.max(1.5, s * 0.11);
+            ctx.fillStyle = `rgba(255,248,190,${(0.85 * fk).toFixed(2)})`;
+            ctx.fillRect(px + s * 0.28, py + s * 0.38 - lift, pSz, pSz);
+            ctx.fillRect(px + s * 0.64, py + s * 0.52 - lift * 1.15, pSz, pSz);
+          }
+        }
+        // 月光花夜间幽蓝荧光登记
+        if (collectGlow && tile === T.MOONBLOOM && _nightGlows.length < 220) {
+          _nightGlows.push(px + s * 0.5, py + s * 0.5, s * 1.25, 1);
+        }
 
         // 海岸浪花：水格靠陆一侧描白沫
         if ((tile === T.WATER || tile === T.DEEP) && s >= 6) {
@@ -405,37 +628,33 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         ctx.fillRect(px, py, s + 0.5, s + 0.5);
       }
 
-      // 气候要素贴花（v0.6.16 定位；v0.6.19 痕迹化精修）：整格 tint 移除——气候只经要素贴花体现。
-      // 概率 = 基准P × clamp((强度-0.35)/0.65, 0, 1)：强度 <0.35 交界带完全不撒（干净），深处封顶基准P；
-      // hash2 确定性掷骰（无每帧随机）。画在 tile 之后、建筑/角色之前；s<6 远距不撒（过小成噪点）
+      // 气候要素贴花（v0.6.16 定位；v0.6.19 痕迹化精修）
       if (s >= 6 && (tile === T.WATER || tile === T.DEEP || tile === T.GRASS ||
                      tile === T.MOUNTAIN || tile === T.TREE || tile === T.SAND)) {
         const cit = climateItOf(x, y);
         if (cit > 0) {
           const cl = typeof climateAt === "function" ? climateAt(x, y) : null;
-          const gate = Math.min(1, Math.max(0, (cit - 0.35) / 0.65));   // 边疆 fringe：门槛 0.35、深处封顶
+          const gate = Math.min(1, Math.max(0, (cit - 0.35) / 0.65));
           const roll = hash2(x * 73 + 41, y * 151);
           if (cl === "snow") {
             const dv = (hash2(x * 73 + 47, y * 151) * 3) | 0;
             if ((tile === T.WATER || tile === T.DEEP) && roll < gate * (SIM.CLIMATE.ICE_P || 0.3))
-              ctx.drawImage(iceSprite(dv), px + s * 0.3, py + s * 0.3, s * 0.4, s * 0.4);           // 冰痕占格 40% 居中
+              ctx.drawImage(iceSprite(dv), px + s * 0.3, py + s * 0.3, s * 0.4, s * 0.4);
             else if (tile === T.GRASS && roll < gate * (SIM.CLIMATE.SNOW_P || 0.28))
-              ctx.drawImage(snowPatchSprite(dv), px + s * 0.28, py + s * 0.28, s * 0.44, s * 0.44); // 雪迹占格 44% 居中
+              ctx.drawImage(snowPatchSprite(dv), px + s * 0.28, py + s * 0.28, s * 0.44, s * 0.44);
             else if ((tile === T.MOUNTAIN || tile === T.TREE) && roll < gate * (SIM.CLIMATE.SNOW_P || 0.28))
-              ctx.drawImage(snowCapSprite(dv), px + s * 0.2, py + s * 0.04, s * 0.6, s * 0.42);     // 雪帽：顶 1/3 处小尺寸（不动）
+              ctx.drawImage(snowCapSprite(dv), px + s * 0.2, py + s * 0.04, s * 0.6, s * 0.42);
           } else if (cl === "drought" && (tile === T.GRASS || tile === T.SAND) &&
                      roll < gate * (SIM.CLIMATE.DRY_P || 0.3) * (tile === T.SAND ? 0.5 : 1)) {
             const dv = (hash2(x * 73 + 47, y * 151) * 3) | 0;
-            ctx.drawImage(dryPatchSprite(dv), px + s * 0.3, py + s * 0.3, s * 0.4, s * 0.4);        // 枯迹占格 40% 居中
+            ctx.drawImage(dryPatchSprite(dv), px + s * 0.3, py + s * 0.3, s * 0.4, s * 0.4);
           }
         }
       }
     }
   }
 
-  // 洋流流纹（v0.6.15）：zoom≥0.8 才画；每 6×6 海域格取样 1 个（跳格取样），
-  // hash 确定性定位 + waveT 相位漂移（暂停冻结），淡白 0.35 alpha 沿 currentAt 方向短线+箭翼；
-  // currentAt 未落地或该格无洋流时整层退化不画
+  // 洋流流纹（v0.6.15）
   if (camera.zoom >= 0.8 && typeof currentAt === "function") {
     const B = 6;
     for (let by = Math.floor(y0 / B); by <= Math.floor(y1 / B); by++) {
@@ -459,7 +678,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         ctx.beginPath();
         ctx.moveTo(tipX - ux * L, tipY - uy * L);
         ctx.lineTo(tipX, tipY);
-        ctx.moveTo(tipX, tipY);   // 箭翼 ±35°
+        ctx.moveTo(tipX, tipY);
         ctx.lineTo(tipX - (ux * 0.82 - uy * 0.57) * wing, tipY - (uy * 0.82 + ux * 0.57) * wing);
         ctx.moveTo(tipX, tipY);
         ctx.lineTo(tipX - (ux * 0.82 + uy * 0.57) * wing, tipY - (uy * 0.82 - ux * 0.57) * wing);
@@ -468,22 +687,24 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     }
   }
 
-  // 工程任务进度
-  for (const task of tasks.list) {
+  // 工程任务进度（视口裁剪）
+  for (let ti = 0; ti < tasks.list.length; ti++) {
+    const task = tasks.list[ti];
+    if (task.done) continue;
     const px = ox + task.x * s, py = oy + task.y * s;
+    if (px < -s * 2 || px > cw + s || py < -s * 2 || py > ch + s) continue;
     if (task.type === "BUILD" || task.type === "FARM") {
-      const p = Math.min(1, task.progress / task.need);
+      const p = Math.min(1, task.progress / (task.need || 1));
       ctx.fillStyle = "rgba(90,60,30,0.85)";
       ctx.fillRect(px + s * 0.1, py + s * 0.1, s * 0.8, s * 0.8);
       ctx.strokeStyle = "#e8d9a0"; ctx.lineWidth = 1;
       ctx.strokeRect(px + s * 0.1, py + s * 0.1, s * 0.8, s * 0.8);
       ctx.fillStyle = "#e8d9a0";
-      ctx.fillRect(px + s * 0.15, py + s * 0.85, s * 0.7 * p, s * 0.1); // 进度条
+      ctx.fillRect(px + s * 0.15, py + s * 0.85, s * 0.7 * p, s * 0.1);
     } else {
-      // 挖山/填海/架桥：按 tile hp 画施工进度
       const meta = TILE_META[tileAt(task.x, task.y)];
       const hpMax = task.type === "BRIDGE" ? SIM.BRIDGE_HP : (meta.hp || 1);
-      const ch2 = world.chunks.get(chunkKey(task.x >> 5, task.y >> 5));
+      const ch2 = fastChunk ? chunkAtFast(task.x >> 5, task.y >> 5) : world.chunks.get(chunkKey(task.x >> 5, task.y >> 5));
       const hp = ch2 && ch2.gen ? ch2.hp[cIdx(task.x, task.y)] : 0;
       if (hp > 0 && hp < hpMax) {
         ctx.fillStyle = `rgba(255,255,240,${0.12 + 0.2 * (1 - hp / hpMax)})`;
@@ -492,18 +713,53 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     }
   }
 
-  // 动物（远景 zoom<0.4 时跳过，走 chunk 缩略图）
+  // 选中居民纯视觉观察辅助层：行走路径足迹点、目的地准星与居所菱标（零世界干预）
+  if (selected && !selected.dead && s >= 8) {
+    if (selected.home) {
+      const hx = ox + (selected.home.x + 0.5) * s, hy = oy + (selected.home.y + 0.5) * s;
+      if (hx >= -s && hx <= cw + s && hy >= -s && hy <= ch + s) {
+        ctx.strokeStyle = "rgba(232,217,160,0.55)";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(hx - s * 0.46, hy - s * 0.46, s * 0.92, s * 0.92);
+      }
+    }
+    if (selected.state === "walk" && selected.path && selected.pi < selected.path.length) {
+      const rem = selected.path.length - selected.pi;
+      const stride = rem > 48 ? 2 : 1;
+      const dotSz = Math.max(2, Math.min(4, s * 0.14));
+      ctx.fillStyle = "rgba(232,217,160,0.62)";
+      for (let i = selected.pi; i < selected.path.length; i += stride) {
+        const wp = selected.path[i];
+        const wx = ox + (wp.x + 0.5) * s, wy = oy + (wp.y + 0.5) * s;
+        if (wx < -s || wx > cw + s || wy < -s || wy > ch + s) continue;
+        ctx.fillRect(wx - dotSz / 2, wy - dotSz / 2, dotSz, dotSz);
+      }
+      const dst = selected.path[selected.path.length - 1];
+      const dxp = ox + (dst.x + 0.5) * s, dyp = oy + (dst.y + 0.5) * s;
+      if (dxp >= -s && dxp <= cw + s && dyp >= -s && dyp <= ch + s) {
+        ctx.strokeStyle = "rgba(232,217,160,0.85)";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(dxp, dyp, Math.max(3, s * 0.24), 0, 7);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 动物（远景 zoom<0.4 时跳过；屏幕外裁剪）
   if (s >= 5.6) {
-    for (const c of creatures) {
-      if (c.dead) continue;
+    const padC = s * 3;
+    for (let ci = 0; ci < creatures.length; ci++) {
+      const c = creatures[ci];
+      if (c.dead || c.carriedBy || c.riddenBy) continue;   // 被抱起或正被骑乘时由人类侧绘制或隐藏原位残影
       const px = ox + c.x * s, py = oy + c.y * s;
+      if (px < -padC || px > cw + padC || py < -padC || py > ch + padC) continue;
       const meta = CREATURE_META[c.type];
 
-      // 朝向→视图映射（契约 v0.3.0）：down=front 正面 / up=back 背面 / left=side+水平翻转 / right=side
       const cface = c.face || "right";
       const cview = cface === "down" ? "front" : cface === "up" ? "back" : "side";
       const cflip = cface === "left";
-      const drawC = (spr, dx, dy, dw, dh) => {   // left 时以 px 为轴镜像内容
+      const drawC = (spr, dx, dy, dw, dh) => {
         if (cflip) {
           ctx.save(); ctx.translate(2 * px, 0); ctx.scale(-1, 1);
           ctx.drawImage(spr, 2 * px - dx - dw, dy, dw, dh);
@@ -512,7 +768,6 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       };
 
       if (c.type === "fish") {
-        // 鱼群：3 尾小鱼绕群心游动（朝向=切线方向）
         for (let i = 0; i < 3; i++) {
           const ang = t * 0.8 + i * 2.1;
           const fx = px + Math.cos(ang) * s * 0.32, fy = py + Math.sin(ang) * s * 0.19;
@@ -528,26 +783,27 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
             ctx.restore();
           } else ctx.drawImage(mspr, fx - fs / 2, fy - fs / 3, fs, fs * 0.6);
         }
-      } else if (CREATURE_META[c.type].flier) {
-        // 飞行生物（v0.5.0 泛化：鸟/凤凰/小仙龙）：空中两帧扑翼
-        const fw = Math.floor(t * 6 + c.phase) % 2;
+      } else if (meta.flier) {
+        const fw = Math.floor(t * 6 + (c.phase || 0)) % 2;
         const bw = Math.max(5, s * 0.34 * (meta.size / 0.3));
+        // 飞禽地面微影：营造空中悬浮高度感
+        ctx.fillStyle = "rgba(0,0,0,0.18)";
+        ctx.beginPath(); ctx.ellipse(px, py + s * 0.12, bw * 0.28, bw * 0.1, 0, 0, 7); ctx.fill();
         drawC(creatureSprite(c.type, fw, cview), px - bw / 2, py - s * 0.4 - bw * 0.25, bw, bw * 0.5);
       } else {
         const spr = creatureSprite(c.type, 0, cview);
         const w = Math.max(6, s * 0.66 * meta.size);
         const hh = w * spr.height / spr.width;
-        // 影子
         ctx.fillStyle = "rgba(0,0,0,0.3)";
         ctx.beginPath(); ctx.ellipse(px, py + hh * 0.3, w * 0.4, w * 0.12, 0, 0, 7); ctx.fill();
-        if ((c.strandT || 0) > 3) {   // 搁浅求救标记（被困动物头顶红色感叹号）
+        if ((c.strandT || 0) > 3) {
           ctx.fillStyle = "#e74c3c";
           ctx.font = `bold ${Math.max(8, s * 0.5)}px sans-serif`;
           ctx.textAlign = "center";
           ctx.fillText("!", px, py - hh * 0.9);
         }
         drawC(spr, px - w / 2, py - hh * 0.62, w, hh);
-        if (c.type === "whale") {   // 喷水柱（v0.2.0 像素化时遗失，恢复；相位用 world.time 与缩放解耦）
+        if (c.type === "whale") {
           const sp2 = (t * 0.5) % 2;
           if (sp2 < 1) {
             ctx.fillStyle = `rgba(240,248,255,${(0.6 - sp2 * 0.6).toFixed(2)})`;
@@ -555,24 +811,25 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           }
         }
       }
-      if (c.pasture) { // 圈养标记
+      if (c.pasture) {
         ctx.strokeStyle = "rgba(200,170,80,0.8)"; ctx.lineWidth = 0.8;
         ctx.beginPath(); ctx.arc(px, py, s * 0.3, 0, 7); ctx.stroke();
       }
-      if (c === selectedCreature) { // 选中光环
+      if (c === selectedCreature) {
         ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.ellipse(px, py + s * 0.1, s * 0.4, s * 0.24, 0, 0, 7); ctx.stroke();
       }
     }
   }
 
-  // 远景：显示各地区名字（缩小到看不清小人时，地图上标注地区名）
+  // 远景：显示各地区名字
   if (camera.zoom < 0.8) {
     ctx.textAlign = "center";
     ctx.font = "bold 13px 'PingFang SC', sans-serif";
     const SETTLE_L = ["定居点", "村庄", "城镇", "城市"];
     const label = (x, y, text) => {
       const px = ox + x * s, py = oy + y * s - s * 0.6;
+      if (px < -120 || px > cw + 120 || py < -40 || py > ch + 40) return;
       const w = ctx.measureText(text).width + 10;
       ctx.fillStyle = "rgba(8,10,16,0.72)";
       ctx.fillRect(px - w / 2, py - 14, w, 18);
@@ -581,7 +838,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     };
     for (const o of world.islands) {
       if (!o.name) continue;
-      if (world.settlements.some(st => Math.hypot(st.x - o.x, st.y - o.y) < o.r + 5)) continue;   // 有聚落的岛显示聚落名
+      if (world.settlements.some(st => Math.hypot(st.x - o.x, st.y - o.y) < o.r + 5)) continue;
       label(o.x, o.y, o.name);
     }
     for (const st of world.settlements) {
@@ -590,14 +847,57 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     ctx.textAlign = "left";
   }
 
-  // 船（远航帆船 / 渔船）：像素 sprite 旋转贴图
-  for (const sh of world.ships) {
+  // 船（远航帆船 / 城际商船 / 渔船）：航线虚点 + 像素 sprite 旋转贴图 + 航行尾迹白沫 + 视口裁剪
+  const padS = s * 4;
+  for (let si = 0; si < world.ships.length; si++) {
+    const sh = world.ships[si];
     const px = ox + sh.x * s, py = oy + sh.y * s;
+    // 在航城际商船离散航线引导点（v0.9.0：不依赖 setLineDash，兼容软件光栅化与任意缩放）
+    if (sh.trade && sh.state === "trading" && s >= 6 && sh.toX !== undefined) {
+      const rdx = sh.toX - sh.x, rdy = sh.toY - sh.y;
+      const rDist = Math.hypot(rdx, rdy);
+      if (rDist > 2) {
+        const stepG = 3.2;
+        const nDots = Math.min(18, Math.floor(rDist / stepG));
+        const ux = rdx / rDist, uy = rdy / rDist;
+        const drift = (waveT * 1.4) % 1;
+        const dSz = Math.max(1.8, Math.min(3.5, s * 0.13));
+        for (let di = 1; di <= nDots; di++) {
+          const dd = (di + drift) * stepG;
+          if (dd >= rDist - 1) break;
+          const dxp = ox + (sh.x + ux * dd) * s, dyp = oy + (sh.y + uy * dd) * s;
+          if (dxp < -s || dxp > cw + s || dyp < -s || dyp > ch + s) continue;
+          const fade = Math.max(0.14, 0.52 * (1 - di / (nDots + 2)));
+          ctx.fillStyle = `rgba(240,204,112,${fade.toFixed(2)})`;
+          ctx.fillRect(dxp - dSz * 0.5, dyp - dSz * 0.5, dSz, dSz);
+        }
+      }
+    }
+    if (px < -padS || px > cw + padS || py < -padS || py > ch + padS) continue;
     const sailing = sh.state === "sailing" || sh.state === "rescue";
-    const kind = sh.boat ? "boat" : (sailing ? (sh.state === "rescue" ? "rescue" : "ship") : "shipH");
+    const moving = sh.trade ? sh.state === "trading"
+      : (sailing || sh.state === "return" || sh.state === "fishingReturn" ||
+         (sh.state === "fishing" && sh.target && Math.hypot(sh.target.x - sh.x, sh.target.y - sh.y) > 1.25));
+    const kind = sh.trade ? (sh.state === "trading" ? "merchant" : "merchantH")
+      : sh.boat ? "boat" : (sailing ? (sh.state === "rescue" ? "rescue" : "ship") : "shipH");
     const spr = shipSprite(kind);
-    const L = Math.max(10, s * 1.15) * (sh.boat ? 0.7 : 1);
+    const L = Math.max(10, s * (sh.trade ? 1.26 : 1.15)) * (sh.boat ? 0.7 : 1);
     const W2 = L * spr.height / spr.width;
+    // 船尾航迹波纹（行驶中沿船尾张开两道渐隐浪沫）
+    if (moving && s >= 8) {
+      const ca = Math.cos(sh.ang), sa = Math.sin(sh.ang);
+      for (let wi = 1; wi <= 3; wi++) {
+        const phW = ((waveT * 2.4 + wi * 0.33) % 1);
+        const back = L * (0.45 + phW * 0.85);
+        const spread = W2 * (0.18 + phW * 0.42);
+        const al = (1 - phW) * 0.36;
+        const wx = px - ca * back, wy = py - sa * back;
+        const sz = Math.max(1.5, s * 0.1);
+        ctx.fillStyle = `rgba(232,245,255,${al.toFixed(2)})`;
+        ctx.fillRect(wx - sa * spread - sz / 2, wy + ca * spread - sz / 2, sz, sz);
+        ctx.fillRect(wx + sa * spread - sz / 2, wy - ca * spread - sz / 2, sz, sz);
+      }
+    }
     // 船影
     ctx.fillStyle = "rgba(0,0,0,0.25)";
     ctx.beginPath(); ctx.ellipse(px, py + W2 * 0.35, L * 0.42, W2 * 0.32, 0, 0, 7); ctx.fill();
@@ -605,8 +905,6 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     ctx.translate(px, py);
     ctx.rotate(sh.ang);
     ctx.drawImage(spr, -L / 2, -W2 / 2, L, W2);
-    // 船内划手：同锚叠三层（船体之上、随船旋转；保持 side 视图——船体旋转已带方向感）；
-    // 靠岸后水手已下船（state 非 voyage）不重复画
     if (sh.sailor && !sh.sailor.dead && sh.sailor.state === "voyage") {
       const k2 = (s / SPR) * 0.8;
       const look2 = agentLook(sh.sailor.id);
@@ -617,7 +915,6 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       ctx.drawImage(agentHeadSprite(look2.skin,
         (sh.sailor.sex === "f" ? HAIR_STYLES_F : HAIR_STYLES_M)[look2.hairStyle] || "short",
         look2.hairC, sh.sailor.sex, sh.sailor.native, "side"), ax2, ay2, 16 * k2, 16 * k2);
-      // 双桨：两帧摆动的两条线段，桨尖超出船舷
       const oarY = rf ? 5 : -5;
       ctx.strokeStyle = "#7a5a30";
       ctx.lineWidth = 1.5;
@@ -627,37 +924,46 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       ctx.stroke();
     }
     ctx.restore();
-    if (sh.state === "stranded") {   // 被困求救标记
+    // 商船夜间航灯与高倍货徽（v0.9.0）
+    if (sh.trade && sh.state === "trading") {
+      if (collectGlow && _nightGlows.length < 220) _nightGlows.push(px, py, s * 1.35, 0);
+      if (s >= 14 && sh.cargoItem) {
+        const bSz = Math.max(2.5, s * 0.14);
+        ctx.fillStyle = "#f0c24c";
+        ctx.fillRect(px - bSz * 0.5, py - W2 * 0.72, bSz, bSz);
+      }
+    }
+    if (sh.state === "stranded") {
       ctx.fillStyle = "#e74c3c";
       ctx.font = `bold ${Math.max(9, s * 1.4)}px sans-serif`;
       ctx.textAlign = "center";
       ctx.fillText("!", px, py - W2);
     }
-    if (sh.state === "fishing") {   // 捕捞涟漪
+    if (sh.state === "fishing") {
       ctx.strokeStyle = "rgba(240,240,220,0.6)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(px, py, L * (0.65 + Math.sin(sh.x * 7 + sh.y * 3) * 0.15), 0, 7);
+      ctx.arc(px, py, L * (0.65 + Math.sin(sh.x * 7 + sh.y * 3 + waveT * 3) * 0.15), 0, 7);
       ctx.stroke();
     }
   }
 
-  // 小人：分层像素小人（pants → 背包 → body → head 同锚叠加），衣色随状态
-  for (const a of agents) {
-    if (a.state === "voyage") continue;   // 航海中的人在船上
+  // 小人：分层像素小人（视口裁剪）
+  const padA = s * 2.5;
+  for (let ai = 0; ai < agents.length; ai++) {
+    const a = agents[ai];
+    if (a.state === "voyage") continue;
     const px = ox + a.x * s, py = oy + a.y * s;
+    if (px < -padA || px > cw + padA || py < -padA || py > ch + padA) continue;
     const r = Math.max(1.8, s * 0.15);
 
-    // 朝向映射（契约 v0.3.0）：face→view；undefined 容错按 "right"；left 需水平镜像
     const face = a.face || "right";
     const view = face === "down" ? "front" : face === "up" ? "back" : "side";
     const flip = face === "left";
 
-    // 影子（翻转外：贴地不随身体镜像/摆动）
     ctx.fillStyle = "rgba(0,0,0,0.35)";
     ctx.beginPath(); ctx.ellipse(px, py + s * 0.22, r * 1.05, r * 0.42, 0, 0, 7); ctx.fill();
 
-    // 选中光环
     if (a === selected && s >= 6) {
       ctx.strokeStyle = "rgba(255,255,255,0.9)";
       ctx.lineWidth = 1.4;
@@ -668,7 +974,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     const pose = agentPoseOf(a);
     const top = a.state === "work" ? "#ff9f43" : a.state === "sleep" ? "#8fa3e8" : look.shirt;
 
-    if (s < 6) { // 极小缩放：单点降级（衣色点）
+    if (s < 6) {
       ctx.fillStyle = top;
       ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, r), 0, 7); ctx.fill();
       continue;
@@ -677,17 +983,14 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     const k = s / SPR;
     const bob = (pose.key === "walk1" || pose.key === "walk2" || pose.key === "run1" || pose.key === "run2")
       ? Math.abs(Math.sin(a.phase * 9)) * r * 0.3 : 0;
-    const wob = pose.wobble || 0;   // 醉酒水平 wobble：仅叠加层偏移
-    const ax = px - 8 * k + wob, ay = py - 0.7 * s - bob;   // 统一锚点：脚底 row15 对齐地面
+    const wob = pose.wobble || 0;
+    const ax = px - 8 * k + wob, ay = py - 0.7 * s - bob;
 
-    // 骑乘渲染接线（契约 v0.6.10）：a.mount = 骑乘 creature 引用（S2 落地，此处只消费，falsy 容错回退下方小人分层路径）；
-    // riderSprite(frame∈{0,1}) 两帧马步 16×24 底部锚定侧视：left 水平镜像，up/down 复用 side 不镜像；
-    // 命中时替代小人分层绘制（回退路径一字未改，仅被本分支包裹），影子/选中光环/钓竿/状态粒子等叠加层在分支外照旧
     if (a.mount && typeof riderSprite === "function") {
       const rspr = riderSprite(Math.floor(t * 5) % 2);
       const rk = s / SPR;
-      const rx = px - (s + 0.5) / 2;                 // 水平居中，同小人锚点口径（ax = px − 8k）
-      const ry = py + 0.3 * s - rspr.height * rk;    // 底部锚定小人地面线（ay + s = py + 0.3s；agent py 为格中心，见回报④）
+      const rx = px - (s + 0.5) / 2;
+      const ry = py + 0.3 * s - rspr.height * rk;
       if (face === "left") {
         ctx.save(); ctx.translate(px, 0); ctx.scale(-1, 1);
         ctx.drawImage(rspr, rx - px, ry, s + 0.5, rspr.height * rk);
@@ -696,35 +999,28 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         ctx.drawImage(rspr, rx, ry, s + 0.5, rspr.height * rk);
       }
     } else {
+      const putLayer = (spr, lx, ly, lw, lh) =>
+        ctx.drawImage(spr, flip ? lx - px : lx, ly, lw, lh);
+      if (flip) { ctx.save(); ctx.translate(px, 0); ctx.scale(-1, 1); }
 
-    // 翻转辅助：flip 时以竖轴 x=px 镜像——ctx 已做 translate(px,0)+scale(-1,1)，
-    // 本地坐标 = 原屏幕坐标 − px（screenX = 2px − X，位置与内容同时镜像：
-    // 身体原地翻面、背包从身后左侧转到右侧）；影子/光环/状态粒子均在翻转外
-    const putLayer = (spr, lx, ly, lw, lh) =>
-      ctx.drawImage(spr, flip ? lx - px : lx, ly, lw, lh);
-    if (flip) { ctx.save(); ctx.translate(px, 0); ctx.scale(-1, 1); }
-
-    if (pose.legs)   // 腿层（sleep 无腿层；正面/背面共用 "vert"，旧签名多传实参无害）
-      putLayer(agentPantsSprite(look.pants, pose.legs, a.sex, look.skin, view === "side" ? "side" : "vert"),
-        ax, ay, s + 0.5, s + 0.5);
-    // 资源背包叠加（v0.4.1 槽位背包）：身后有搬运货（haul 槽）就画通用背包——取第一个 haul 槽的资源选样式
-    if (a.pack) {
-      for (const sl of a.pack) {
-        if (sl && sl.haul) { putLayer(agentPackSprite(sl.item), ax, ay + 3 * k, 8 * k, 8 * k); break; }
+      if (pose.legs)
+        putLayer(agentPantsSprite(look.pants, pose.legs, a.sex, look.skin, view === "side" ? "side" : "vert"),
+          ax, ay, s + 0.5, s + 0.5);
+      if (a.pack) {
+        for (const sl of a.pack) {
+          if (sl && sl.haul) { putLayer(agentPackSprite(sl.item), ax, ay + 3 * k, 8 * k, 8 * k); break; }
+        }
       }
-    }
-    putLayer(agentBodySprite(top, pose.key, a.sex, view), ax, ay, s + 0.5, s + 0.5);
-    const headSpr = pose.key === "sleep"
-      ? agentHeadLieSprite(look.skin, look.hairC)
-      : agentHeadSprite(look.skin,
-          (a.sex === "f" ? HAIR_STYLES_F : HAIR_STYLES_M)[look.hairStyle] || "short",
-          look.hairC, a.sex, a.native, view);
-    putLayer(headSpr, ax, ay, s + 0.5, s + 0.5);
-    if (flip) ctx.restore();
+      putLayer(agentBodySprite(top, pose.key, a.sex, view), ax, ay, s + 0.5, s + 0.5);
+      const headSpr = pose.key === "sleep"
+        ? agentHeadLieSprite(look.skin, look.hairC)
+        : agentHeadSprite(look.skin,
+            (a.sex === "f" ? HAIR_STYLES_F : HAIR_STYLES_M)[look.hairStyle] || "short",
+            look.hairC, a.sex, a.native, view);
+      putLayer(headSpr, ax, ay, s + 0.5, s + 0.5);
+      if (flip) ctx.restore();
     }
 
-    // 钓竿叠加：竿线从手到鱼点，浮标在鱼点上方随波浮动
-    // 线起点按视图（契约 v0.3.0）：正/背面从身体中心；侧面从伸竿手一侧（翻转时镜像）
     if (pose.fishing && s >= 8 && a.task && a.task.fishX !== undefined) {
       const hx = view === "side" ? px + wob + (flip ? -4 : 4) * k : px + wob;
       const wx = ox + (a.task.fishX + 0.5) * s, wy = oy + (a.task.fishY + 0.5) * s;
@@ -732,35 +1028,79 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       ctx.strokeStyle = "#5c4426";
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(hx, py - 0.3 * s); ctx.lineTo(wx, by); ctx.stroke();
-      ctx.fillStyle = "#d9483b"; ctx.fillRect(wx - 1, by - 2, 2, 2);   // 浮标红
-      ctx.fillStyle = "#f0ead8"; ctx.fillRect(wx - 1, by, 2, 1);       // 浮标白
+      ctx.fillStyle = "#d9483b"; ctx.fillRect(wx - 1, by - 2, 2, 2);
+      ctx.fillStyle = "#f0ead8"; ctx.fillRect(wx - 1, by, 2, 1);
     }
 
-    // 状态标记
-    if (a.state === "work") {          // 敲击火花
-      const k = (a.phase * 2.2) % 1;
-      ctx.fillStyle = `rgba(255,255,255,${(0.9 - k * 0.9).toFixed(2)})`;
-      ctx.fillRect(px - r * 0.4, py - s * 0.5 - k * r * 1.2, r * 0.8, r * 0.5);
-    } else if (a.state === "eat") {    // 吃饭的小食物点
+    if (a.state === "work") {
+      const k2 = (a.phase * 2.2) % 1;
+      ctx.fillStyle = `rgba(255,255,255,${(0.9 - k2 * 0.9).toFixed(2)})`;
+      ctx.fillRect(px - r * 0.4, py - s * 0.5 - k2 * r * 1.2, r * 0.8, r * 0.5);
+    } else if (a.state === "eat") {
       ctx.fillStyle = "#fff3b0";
       ctx.beginPath(); ctx.arc(px + r * 1.5, py - s * 0.25, r * 0.42, 0, 7); ctx.fill();
-    } else if (a.state === "sleep" && s >= 10) { // 睡觉冒 z
+    } else if (a.state === "sleep" && s >= 10) {
       ctx.fillStyle = "rgba(255,255,255,0.85)";
       ctx.font = `${Math.max(7, s * 0.45)}px sans-serif`;
       ctx.fillText("z", px + r * 0.8, py - 0.7 * s);
     }
-    if (a.depressed && s >= 8) {   // 抑郁阴云（v0.5.0）：头顶灰色雨云，与睡觉 z 同款文字 glyph
+    if (a.depressed && s >= 8) {
       ctx.fillStyle = "rgba(118,128,148,0.9)";
       ctx.font = `${Math.max(7, s * 0.42)}px sans-serif`;
       ctx.fillText("☁", px + r * 1.1, py - 0.85 * s);
+    } else if (s >= 14 && a.state !== "sleep") {
+      // 居民生活微表情气泡（v0.9.0：挚友同行心形 / 游乐余韵金星 / 篝火夜话暖光，克制像素点阵）
+      const mBob = Math.sin(waveT * 3 + (a.id || 0)) * s * 0.04;
+      const mx = px + r * 1.05, my = py - 0.78 * s + mBob;
+      const u = Math.max(1.2, s * 0.065);
+      if (a.friendNear) {
+        ctx.fillStyle = "rgba(255,124,146,0.88)";
+        ctx.fillRect(mx - u, my, u, u);
+        ctx.fillRect(mx + u * 0.4, my, u, u);
+        ctx.fillRect(mx - u * 0.5, my + u * 0.9, u * 1.4, u);
+      } else if ((a.cheerT || 0) > 0) {
+        ctx.fillStyle = "rgba(255,220,108,0.86)";
+        ctx.fillRect(mx, my, u * 1.2, u * 1.2);
+        ctx.fillRect(mx + u * 1.1, my - u * 0.9, u, u);
+      } else if (a.bonfireNear && night > 0.25) {
+        ctx.fillStyle = "rgba(255,176,84,0.85)";
+        ctx.fillRect(mx, my, u * 1.2, u * 1.2);
+      }
     }
   }
 
-  // 气候粒子（v0.6.15 带内飘雪/浮尘；v0.6.16 带范围跟随噪声边界）：屏幕空间 hash 网格确定性
-  // 定位 + waveT 漂移（暂停冻结），画在昼夜暗化之前（"世界内"层）。v0.6.16 起带范围不再按
-  // climateAt 直线行扫描，改为逐 4 行采样 climateIntensity(x0,yy)>0（强度场 0=温带/未入带），
-  // 雪线/旱线随 x 噪声摆动 → 粒子幕视觉上贴住曲线边界；intensity 未落地退化旧直线行扫描。
-  // 密度/动画口径不变；气候层未落地不画。
+  // 四季环境氛围微粒（v0.9.0：春花瓣 / 夏夜萤火虫 / 秋枫叶 / 冬微霜，waveT 驱动零 rand）
+  if (s >= 8) {
+    if (curSeason === "spring") {
+      for (let i = 0; i < 16; i++) {
+        const hA = hash2(i + 101, 841), hB = hash2(i + 101, 842), hC = hash2(i + 101, 843);
+        const ppx = ((hA * (cw + 40) + waveT * (9 + hB * 10)) % (cw + 40)) - 20;
+        const ppy = ((hC * (ch + 40) + waveT * (11 + hA * 9) + Math.sin(waveT * 1.4 + i) * 14) % (ch + 40)) - 20;
+        const al = 0.28 + 0.22 * Math.sin(waveT * 1.8 + i * 1.7);
+        ctx.fillStyle = i % 2 === 0 ? `rgba(255,192,212,${al.toFixed(2)})` : `rgba(255,240,246,${al.toFixed(2)})`;
+        ctx.fillRect(ppx, ppy, 2.2, 1.8);
+      }
+    } else if (curSeason === "autumn") {
+      for (let i = 0; i < 16; i++) {
+        const hA = hash2(i + 151, 851), hB = hash2(i + 151, 852), hC = hash2(i + 151, 853);
+        const ppx = ((hA * (cw + 40) + waveT * (12 + hB * 14)) % (cw + 40)) - 20;
+        const ppy = ((hC * (ch + 40) + waveT * (14 + hA * 12) + Math.sin(waveT * 1.6 + i * 2) * 16) % (ch + 40)) - 20;
+        const al = 0.32 + 0.24 * Math.sin(waveT * 1.5 + i * 1.3);
+        ctx.fillStyle = i % 2 === 0 ? `rgba(232,126,48,${al.toFixed(2)})` : `rgba(204,76,44,${al.toFixed(2)})`;
+        ctx.fillRect(ppx, ppy, 2.4, 2.0);
+      }
+    } else if (curSeason === "winter") {
+      for (let i = 0; i < 14; i++) {
+        const hA = hash2(i + 191, 861), hB = hash2(i + 191, 862), hC = hash2(i + 191, 863);
+        const ppx = ((hA * (cw + 40) + Math.sin(waveT * 0.8 + i * 1.9) * 16) % (cw + 40) + (cw + 40)) % (cw + 40) - 20;
+        const ppy = ((hC * (ch + 40) + waveT * (10 + hB * 12)) % (ch + 40)) - 20;
+        ctx.fillStyle = `rgba(234,244,255,${(0.24 + hA * 0.22).toFixed(2)})`;
+        ctx.fillRect(ppx, ppy, 1.6, 1.6);
+      }
+    }
+  }
+
+  // 气候粒子（v0.6.15 带内飘雪/浮尘；v0.6.16 带范围跟随噪声边界）
   if (typeof climateAt === "function") {
     const hasIt = typeof climateIntensity === "function";
     let sn0 = Infinity, sn1 = -Infinity, dr0 = Infinity, dr1 = -Infinity;
@@ -777,7 +1117,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       return span > 6 ? [sy0, span] : null;
     };
     const snowBand = bandOf(sn0, sn1), dustBand = bandOf(dr0, dr1);
-    if (snowBand) {   // 飘雪 ~30 点：缓慢下落 + 横向正弦摆动
+    if (snowBand) {
       for (let i = 0; i < 30; i++) {
         const hA = hash2(i + 31, 921), hB = hash2(i + 31, 922), hC = hash2(i + 31, 923);
         const span = snowBand[1];
@@ -788,7 +1128,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         ctx.fillRect(ppx, ppy, sz, sz);
       }
     }
-    if (dustBand) {   // 浮尘 ~15 点：暖色小点缓慢横漂 + 呼吸明灭
+    if (dustBand) {
       for (let i = 0; i < 15; i++) {
         const hA = hash2(i + 67, 931), hB = hash2(i + 67, 932), hC = hash2(i + 67, 933);
         const ppx = ((hA * (cw + 40) + waveT * (5 + hB * 9)) % (cw + 40)) - 20;
@@ -801,10 +1141,69 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     }
   }
 
-  // 昼夜遮罩（night 已在函数开头计算）
-  if (night > 0) {
-    ctx.fillStyle = `rgba(12,18,48,${night * 0.45})`;
+  // 晨昏暖金余晖 + 夜间遮罩 + 窗灯/月光花/篝火柔光晕 + 海岸灯塔旋转探照光锥 + 夏夜萤火虫
+  if (twilight > 0) {
+    ctx.fillStyle = `rgba(235,140,72,${(twilight * 0.085).toFixed(3)})`;
     ctx.fillRect(0, 0, cw, ch);
+  }
+  if (night > 0) {
+    ctx.fillStyle = `rgba(12,18,48,${(night * 0.45).toFixed(3)})`;
+    ctx.fillRect(0, 0, cw, ch);
+    if (_nightGlows.length > 0) {
+      const kGlow = Math.min(1, Math.max(0, (night - 0.25) / 0.5));
+      for (let gi = 0; gi < _nightGlows.length; gi += 4) {
+        const gx = _nightGlows[gi], gy = _nightGlows[gi + 1], gr = _nightGlows[gi + 2], gKind = _nightGlows[gi + 3];
+        const g = ctx.createRadialGradient(gx, gy, gr * 0.08, gx, gy, gr);
+        if (gKind === 1) {
+          g.addColorStop(0, `rgba(165,205,255,${(0.26 * kGlow).toFixed(3)})`);
+          g.addColorStop(1, "rgba(165,205,255,0)");
+        } else if (gKind === 2) {
+          const fl = 0.9 + 0.12 * Math.sin(waveT * 7.5 + gx * 0.1);
+          g.addColorStop(0, `rgba(255,168,76,${(0.34 * kGlow * fl).toFixed(3)})`);
+          g.addColorStop(0.5, `rgba(240,120,48,${(0.14 * kGlow * fl).toFixed(3)})`);
+          g.addColorStop(1, "rgba(240,110,40,0)");
+        } else {
+          g.addColorStop(0, `rgba(255,206,120,${(0.22 * kGlow).toFixed(3)})`);
+          g.addColorStop(1, "rgba(255,180,80,0)");
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(gx, gy, gr, 0, 7); ctx.fill();
+      }
+    }
+    // 海岸灯塔夜间 360° 旋转探照光束（v0.9.0：穿透夜海的双层柔光扇锥）
+    if (_lighthouseBeams.length > 0) {
+      const bK = Math.min(1, (night - 0.18) / 0.5);
+      for (let li = 0; li < _lighthouseBeams.length; li += 4) {
+        const lx = _lighthouseBeams[li], ly = _lighthouseBeams[li + 1];
+        const ls = _lighthouseBeams[li + 2], lh = _lighthouseBeams[li + 3];
+        const bAng = waveT * 0.82 + lh * 6.2832;
+        const bLen = ls * 7.5;
+        const lg = ctx.createRadialGradient(lx, ly, ls * 0.15, lx, ly, bLen);
+        lg.addColorStop(0, `rgba(255,244,186,${(0.34 * bK).toFixed(3)})`);
+        lg.addColorStop(0.45, `rgba(255,232,150,${(0.14 * bK).toFixed(3)})`);
+        lg.addColorStop(1, "rgba(255,224,130,0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.arc(lx, ly, bLen, bAng - 0.21, bAng + 0.21);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // 夏夜萤火虫（v0.9.0：夜间遮罩之上闪烁的黄绿微光）
+    if (curSeason === "summer" && night > 0.22 && s >= 8) {
+      const fK = Math.min(1, (night - 0.22) / 0.45);
+      for (let i = 0; i < 18; i++) {
+        const hA = hash2(i + 221, 871), hB = hash2(i + 221, 872), hC = hash2(i + 221, 873);
+        const ppx = ((hA * cw + Math.sin(waveT * (0.7 + hB * 0.6) + i * 2.1) * 28) % cw + cw) % cw;
+        const ppy = ((hC * ch + Math.cos(waveT * (0.6 + hA * 0.5) + i * 1.7) * 22) % ch + ch) % ch;
+        const glow = 0.5 + 0.5 * Math.sin(waveT * (2.6 + hB * 2.2) + hC * 12);
+        const al = fK * glow * 0.78;
+        if (al < 0.08) continue;
+        ctx.fillStyle = `rgba(206,255,118,${al.toFixed(2)})`;
+        ctx.fillRect(ppx, ppy, 2.0, 2.0);
+      }
+    }
   }
 
   // 天象叠加层（v0.6.14/15）：台风 + 流星——昼夜暗化之后的尾声层

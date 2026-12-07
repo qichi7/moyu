@@ -71,6 +71,7 @@ class Creature {
     this.pasture = null;      // {x,y} 圈养位置（null = 野生）
     this.face = "down";       // 朝向：up/down/left/right（stepToward 实际位移后更新）
     this.faceHoldT = 1;       // 朝向持锁计时：1 = 不持锁（首次设向不受锁），切换后归 0 重新计锁（与 agent 同口径）
+    this.phase = hash2(x, y) * 10;   // 飞禽振翅相位（hash2 确定性，零 rand 消耗；修复 undefined 导致 NaN 锁死第 0 帧）
     this.moveCd = randRange(0, 2);
     this.breedCd = 120;
     this.outputCd = SIM.PASTURE_INTERVAL;
@@ -173,8 +174,13 @@ class Creature {
   // 狼：捕食野生羊（自然生态——靠近羊群停留数秒后羊消失），不主动攻击人
   updateWolf(dt) {
     this.moveCd -= dt;
-    const prey = creatures.find(c => !c.dead && c.type === "goat" && c.isWild() &&
-      Math.hypot(c.x - this.x, c.y - this.y) < 4);
+    let prey = null;
+    for (let i = 0; i < creatures.length; i++) {
+      const c = creatures[i];
+      if (c.dead || c.type !== "goat" || !c.isWild()) continue;
+      const dx = c.x - this.x, dy = c.y - this.y;
+      if (dx > -4 && dx < 4 && dy > -4 && dy < 4 && dx * dx + dy * dy < 16) { prey = c; break; }
+    }
     if (prey) {
       this.preyT = (this.preyT || 0) + dt;
       if (this.preyT > 4) {
@@ -307,10 +313,13 @@ class Creature {
       }
       if (this.target) this.stepToward(this.target, this.speed * dt);
       // 驯化：有小人靠近（1.5 格内）累计驯化度，喜爱牲畜的人在旁进度翻倍
-      let tamer = null, tamerD = 1.5;
-      for (const a of agents) {
-        const d = Math.hypot(a.x - this.x, a.y - this.y);
-        if (d < tamerD) { tamerD = d; tamer = a; }
+      let tamer = null, tamerD2 = 2.25;
+      for (let i = 0; i < agents.length; i++) {
+        const a = agents[i];
+        const dx = a.x - this.x, dy = a.y - this.y;
+        if (dx <= -1.5 || dx >= 1.5 || dy <= -1.5 || dy >= 1.5) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < tamerD2) { tamerD2 = d2; tamer = a; }
       }
       if (tamer) {
         this.tameness += dt * (tamer.hobby === "animal" ? 2 : 1);
@@ -330,11 +339,15 @@ class Creature {
 
   // 海豚（v0.5.0）：追随航行的船嬉戏（追随 26 格内最近的海上船只；无船则普通游荡）
   updateDolphin(dt) {
-    let best = null, bd = 26;
-    for (const s of world.ships) {
+    let best = null, bd2 = 676;
+    const ships = world.ships;
+    for (let i = 0; i < ships.length; i++) {
+      const s = ships[i];
       if (s.state !== "sailing" && s.state !== "fishing" && s.state !== "return") continue;
-      const d = Math.hypot(s.x - this.x, s.y - this.y);
-      if (d < bd) { bd = d; best = s; }
+      const dx = s.x - this.x, dy = s.y - this.y;
+      if (dx <= -26 || dx >= 26 || dy <= -26 || dy >= 26) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bd2) { bd2 = d2; best = s; }
     }
     if (best) { this.stepToward(best, this.speed * dt); return; }
     this.updateWild(dt);
@@ -477,7 +490,7 @@ function populateIslandCreatures(bx, by, r) {
     if (!underCap(type)) continue;
     const cnt = type === "cow" ? 3 + randInt(0, 3) : 4 + randInt(0, 4);
     const cx = bx + randInt(-r + 3, r - 3), cy = by + randInt(-r + 3, r - 3);
-    for (let i = 0; i < cnt; i++) {
+    for (let i = 0; i < cnt && underCap(type); i++) {
       const s = findSpot(cx, cy, 0, 4, T.GRASS);
       if (s) { spawnCreature(s.x, s.y, type); n++; }
     }

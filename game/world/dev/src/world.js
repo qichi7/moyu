@@ -36,12 +36,13 @@ const world = {
   caves: [],            // [{x,y}] 洞穴（采石场选址）
   quarries: [],         // [{x,y}] 采石场（定期产石材）
   sandpits: [],         // [{x,y}] 沙场（定期产沙土）
-  ponds: new Set(),     // 人工池塘（genWorld 重置）
-  mushrooms: new Set(), // 蘑菇格（genWorld 重置）
-  parks: [],            // 游乐园（genWorld 重置）
-  interBridges: new Set(), // 岛际大桥对（genWorld 重置）
-  lastBridgeHead: null,
-  lastBridgeDir: null,
+  bonfires: [],         // [{x,y}] 篝火广场（v0.9.0）
+  lighthouses: [],      // [{x,y}] 海岸灯塔（v0.9.0）
+  windmills: [],        // [{x,y}] 风车磨坊（v0.9.0）
+  observatories: [],    // [{x,y}] 星象台奇观（v0.9.0）
+  tradeCount: 0,        // 累计完成城际海贸航次（v0.9.0）
+  history: [],          // [{m,pop,food,mood,settles}] 月度文明历史统计采样（v0.9.0）
+  rivers: new Set(),    // 河流水格登记表
   meteor: null,         // 流星（v0.6.14）：{ t0, dur }（sim 秒），null = 无
   meteorNext: 0,        // 下一颗流星的最早时刻（sim 秒）
   storm: null,          // 台风（v0.6.15）：{ x, y, dx, dy, born, life, r }，null = 无
@@ -56,14 +57,61 @@ function logMsg(text) {
 
 // ---- chunk 与 tile 访问 ----
 const chunkKey = (cx, cy) => cx + "," + cy;
+const _packChunk = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768);
+let _numChunks = new Map(), _numMapRef = null, _numMapSize = -1;
+let _lastCx0 = 1e9, _lastCy0 = 1e9, _lastC0 = null;
+let _lastCx1 = 1e9, _lastCy1 = 1e9, _lastC1 = null;
+let _tileEditVer = 0;   // 地形改动版本号（供邻域 null 搜索缓存即时失效）
+
+function _syncNumChunks(chunks) {
+  _numChunks.clear();
+  for (const [k, ch] of chunks) {
+    const p = k.indexOf(",");
+    if (p > 0) _numChunks.set(_packChunk(+k.slice(0, p), +k.slice(p + 1)), ch);
+  }
+  _numMapRef = chunks;
+  _numMapSize = chunks.size;
+  _lastCx0 = 1e9; _lastCy0 = 1e9; _lastC0 = null;
+  _lastCx1 = 1e9; _lastCy1 = 1e9; _lastC1 = null;
+}
+
+function chunkAtFast(cx, cy) {
+  const chunks = world.chunks;
+  if (chunks !== _numMapRef || chunks.size !== _numMapSize) _syncNumChunks(chunks);
+  if (cx === _lastCx0 && cy === _lastCy0) return _lastC0;
+  if (cx === _lastCx1 && cy === _lastCy1) {
+    const c = _lastC1;
+    _lastCx1 = _lastCx0; _lastCy1 = _lastCy0; _lastC1 = _lastC0;
+    _lastCx0 = cx; _lastCy0 = cy; _lastC0 = c;
+    return c;
+  }
+  const pk = _packChunk(cx, cy);
+  let c = _numChunks.get(pk);
+  if (c === undefined) {
+    c = chunks.get(cx + "," + cy) || null;
+    _numChunks.set(pk, c);
+  }
+  _lastCx1 = _lastCx0; _lastCy1 = _lastCy0; _lastC1 = _lastC0;
+  _lastCx0 = cx; _lastCy0 = cy; _lastC0 = c;
+  return c;
+}
 
 function ensureChunk(cx, cy) {
-  const k = chunkKey(cx, cy);
-  let c = world.chunks.get(k);
+  const chunks = world.chunks;
+  if (chunks !== _numMapRef || chunks.size !== _numMapSize) _syncNumChunks(chunks);
+  const pk = _packChunk(cx, cy);
+  let c = _numChunks.get(pk);
   if (!c) {
-    c = { tiles: new Uint8Array(CHUNK * CHUNK), hp: new Float32Array(CHUNK * CHUNK), gen: false };
-    world.chunks.set(k, c);
-    _lastChunkKey = null; _lastChunk = null;   // 单槽记忆失效（新 chunk 可能让旧缓存里 undefined 过期）
+    const k = chunkKey(cx, cy);
+    c = chunks.get(k);
+    if (!c) {
+      c = { tiles: new Uint8Array(CHUNK * CHUNK), hp: new Float32Array(CHUNK * CHUNK), gen: false };
+      chunks.set(k, c);
+    }
+    _numChunks.set(pk, c);
+    _numMapSize = chunks.size;
+    if (_lastCx1 === cx && _lastCy1 === cy) _lastC1 = c;
+    _lastCx0 = cx; _lastCy0 = cy; _lastC0 = c;
   }
   return c;
 }
@@ -71,19 +119,30 @@ function ensureChunk(cx, cy) {
 const cIdx = (x, y) => (y & (CHUNK - 1)) * CHUNK + (x & (CHUNK - 1));
 
 // 未生成的 chunk = 虚空（不可走、渲染为深渊色），探索到后由 generateRegion 显现内容。
-// v0.5.0 性能：单槽 chunk 记忆——tile 读取有强空间局部性（BFS/扫描连续命中同 chunk），
-// 省掉热路径上每次的 chunkKey 字符串拼接 + Map.get；Map 身份校验兼容 genWorld 重置
-let _memoMap = null, _lastChunkKey = null, _lastChunk = null;
+// v0.8.0 性能：零字符串拼接的双槽 MRU + 整数键二级索引（含未探索负缓存），兼容外部直接替换/写入 world.chunks
 function tileAt(x, y) {
   const chunks = world.chunks;
-  const k = (x >> 5) + "," + (y >> 5);
+  const cx = x >> 5, cy = y >> 5;
   let c;
-  if (chunks === _memoMap && k === _lastChunkKey) c = _lastChunk;
-  else { c = chunks.get(k); _memoMap = chunks; _lastChunkKey = k; _lastChunk = c; }
+  if (chunks === _numMapRef && chunks.size === _numMapSize) {
+    if (cx === _lastCx0 && cy === _lastCy0) c = _lastC0;
+    else if (cx === _lastCx1 && cy === _lastCy1) {
+      c = _lastC1;
+      _lastCx1 = _lastCx0; _lastCy1 = _lastCy0; _lastC1 = _lastC0;
+      _lastCx0 = cx; _lastCy0 = cy; _lastC0 = c;
+    } else c = chunkAtFast(cx, cy);
+  } else {
+    c = chunkAtFast(cx, cy);
+  }
   if (!c || !c.gen) return T.VOID;
-  return c.tiles[cIdx(x, y)];
+  return c.tiles[(y & 31) * 32 + (x & 31)];
 }
-const walkable = (x, y) => TILE_META[tileAt(x, y)].walk === true;
+const _WALK_LUT = (() => {
+  const lut = new Uint8Array(64);
+  for (const k of Object.keys(TILE_META)) if (TILE_META[k] && TILE_META[k].walk === true) lut[+k] = 1;
+  return lut;
+})();
+const walkable = (x, y) => _WALK_LUT[tileAt(x, y)] === 1;
 
 function setTile(x, y, t) {
   const c = ensureChunk(x >> 5, y >> 5);
@@ -92,8 +151,8 @@ function setTile(x, y, t) {
   c.tiles[i] = t;
   c.hp[i] = 0;
   c.thumbDirty = true;                              // 缩略图缓存失效
-  const k = x + "," + y;
-  if (t !== T.WATER) world.ponds.delete(k);          // 水格被改作他用：池塘标记移除
+  _tileEditVer++;
+  if (t !== T.WATER && world.ponds.size > 0) world.ponds.delete(x + "," + y); // 水格被改作他用：池塘标记移除
 }
 
 // 兼容旧调用点：无限地图无边界
@@ -115,14 +174,23 @@ function _climBase() {
   return c;
 }
 // 边界扰动：fbm 采样（x/48 尺度平滑，3 倍频）中心对称折算 → ±WOBBLE 漂移；
-// 雪线/旱线不同盐 = 坐标位移折算（参照 currentAt 的 hash2 位移法：两维各加常量错开相位）
-function _climWobble(x, sx, sy) {
+// 整数列 x 结果随当前 world.noise 缓存（渲染/农田按列高频复用，浮点船坐标仍精确直算）
+let _wobNoise = null;
+const _wobSnow = new Map(), _wobDrought = new Map();
+function _climWobble(x, sx, sy, cache) {
   const N = world.noise;
-  return N ? (N.fbm(x / 48 + sx, sy, 3) - 0.5) * 2 * SIM.CLIMATE.WOBBLE : 0;
+  if (!N) return 0;
+  if (N !== _wobNoise) { _wobNoise = N; _wobSnow.clear(); _wobDrought.clear(); }
+  if (cache && x === (x | 0)) {
+    let v = cache.get(x);
+    if (v === undefined) { v = (N.fbm(x / 48 + sx, sy, 3) - 0.5) * 2; cache.set(x, v); }
+    return v * SIM.CLIMATE.WOBBLE;
+  }
+  return (N.fbm(x / 48 + sx, sy, 3) - 0.5) * 2 * SIM.CLIMATE.WOBBLE;
 }
 // 雪线/旱线 y 值（纯函数，按 x）
-const snowEdgeY = x => _climBase().minY + SIM.CLIMATE.EDGE_INSET + _climWobble(x, 137.5, 711.3);
-const droughtEdgeY = x => _climBase().maxY - SIM.CLIMATE.EDGE_INSET + _climWobble(x, 919.1, 313.7);
+const snowEdgeY = x => _climBase().minY + SIM.CLIMATE.EDGE_INSET + _climWobble(x, 137.5, 711.3, _wobSnow);
+const droughtEdgeY = x => _climBase().maxY - SIM.CLIMATE.EDGE_INSET + _climWobble(x, 919.1, 313.7, _wobDrought);
 function climateAt(x, y) {
   if (!world.houses.length) return "temperate";
   if (y < snowEdgeY(x)) return "snow";
@@ -160,6 +228,40 @@ function shipEnvMul(s, hx, hy) {
   const t = tileAt(Math.floor(s.x), Math.floor(s.y));
   if ((t === T.WATER || t === T.DEEP) && climateIntensity(s.x, s.y) >= 0.5) m *= SIM.CLIMATE.ICE_SHIP || 0.85;
   return m;
+}
+
+// 四季节令与奇观光环辅助（v0.9.0：纯函数/空间邻近查询，零 rand 消耗）
+const SEASON_KEYS = ["spring", "summer", "autumn", "winter"];
+const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
+const TRADE_ITEM_CN = { food: "粮食", wood: "木材", stone: "石材", beer: "麦酒", juice: "果汁", coffee: "咖啡" };
+function seasonOf(t) {
+  const tt = t === undefined ? world.time : t;
+  const m = Math.max(0, Math.floor(tt / SIM.DAY_LEN)) % SIM.YEAR_DAYS;
+  return SEASON_KEYS[(m / 3) | 0] || "spring";
+}
+function lighthouseNear(x, y) {
+  const list = world.lighthouses;
+  if (!list || !list.length) return false;
+  const r = SIM.LIGHTHOUSE_R || 32, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function windmillNear(x, y) {
+  const list = world.windmills;
+  if (!list || !list.length) return false;
+  const r = SIM.WINDMILL_R || 7, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x - x, dy = list[i].y - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+// 船只综合航速乘数（v0.9.0）：环境乘数之上叠加海岸灯塔领航加成（保留 shipEnvMul 纯环境契约）
+function shipNavMul(s, hx, hy) {
+  return shipEnvMul(s, hx, hy) * (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_SHIP_FAST || 1.18) : 1);
 }
 
 // ---- 探索发现：虚空被探索到时，随机显现小岛（确定性 hash，同一网格结果恒定） ----
@@ -223,6 +325,26 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
   const need = w * h;
   if (_grElev.length < need) { _grElev = new Float32Array(need); _grFirst = new Uint8Array(need); }
   const elev = _grElev, firstPass = _grFirst;
+  firstPass.fill(0, 0, need);
+  let liveCnt = null;
+  const trySeaSpawn = (x, y, type, cap) => {
+    if (!liveCnt) {
+      liveCnt = {};
+      for (let k = 0; k < creatures.length; k++) {
+        const cr = creatures[k];
+        if (!cr.dead) liveCnt[cr.type] = (liveCnt[cr.type] || 0) + 1;
+      }
+    }
+    if ((liveCnt[type] || 0) >= cap) return;
+    const cx2 = x + 0.5, cy2 = y + 0.5;
+    for (let k = 0; k < creatures.length; k++) {
+      const cr = creatures[k];
+      const dx = cr.x - cx2, dy = cr.y - cy2;
+      if (dx > -1.5 && dx < 1.5 && dy > -1.5 && dy < 1.5 && dx * dx + dy * dy < 2.25) return;
+    }
+    spawnCreature(x, y, type);
+    liveCnt[type] = (liveCnt[type] || 0) + 1;
+  };
   for (let y = ey0; y <= ey1; y++) {
     for (let x = ex0; x <= ex1; x++) {
       const c = ensureChunk(x >> 5, y >> 5);
@@ -233,9 +355,12 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       const li = (y - ey0) * w + (x - ex0);
       if (!relevant.length) { settleFarTile(c, i, x, y, reveal, litTest, wasGen); elev[li] = -1; continue; }
       let bump = 0, inInfluence = false;
-      for (const o of relevant) {
-        const d = Math.hypot(x - o.x, y - o.y);
-        if (d < o.r + 9) {
+      for (let k = 0; k < relevant.length; k++) {
+        const o = relevant[k], rMax = o.r + 9;
+        const dx = x - o.x, dy = y - o.y;
+        if (dx <= -rMax || dx >= rMax || dy <= -rMax || dy >= rMax) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < rMax) {
           inInfluence = true;
           const b = d < o.r ? 0.45 * (1 - d / o.r) + 0.1 : 0.1 * (1 - (d - o.r) / 9);
           if (b > bump) bump = b;
@@ -260,41 +385,19 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       let t;
       if (e < 0.28) {
         t = T.DEEP;
-        // 深海鲸：概率极低，同格防重（区域重算不重复生成）；v0.6.17 接缝修复：补 WHALE_CAP 守卫
-        //（普查实测 12000s 鲸 12 > cap 5——探索点亮新深海的 hash spawn 绕过繁衍上限表，cap 语义被架空；
-        //  与下方 shark/moonfish 及 creature.js 探索偶现分支的守卫口径对齐）
-        if (hash2(x + 441, y + 819) < 0.008 &&
-            creatures.filter(c => c.type === "whale" && !c.dead).length < SIM.WHALE_CAP &&
-            !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "whale");
-        // 深海新物种（v0.5.0）：鲨（氛围捕食者）/月光鱼（珍稀渔获）——hash 确定性 + 全局上限防泛滥
-        else if (hash2(x + 371, y + 533) < 0.004 &&
-                 creatures.filter(c => c.type === "shark" && !c.dead).length < (SIM.SPECIES_CAP.shark || 8) &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "shark");
-        else if (hash2(x + 719, y + 421) < 0.002 &&
-                 creatures.filter(c => c.type === "moonfish" && !c.dead).length < (SIM.SPECIES_CAP.moonfish || 10) &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "moonfish");
+        if (hash2(x + 441, y + 819) < 0.008) trySeaSpawn(x, y, "whale", SIM.WHALE_CAP);
+        else if (hash2(x + 371, y + 533) < 0.004) trySeaSpawn(x, y, "shark", SIM.SPECIES_CAP.shark || 8);
+        else if (hash2(x + 719, y + 421) < 0.002) trySeaSpawn(x, y, "moonfish", SIM.SPECIES_CAP.moonfish || 10);
       }
       else if (e < 0.38) {
         t = T.WATER;
-        // 鱼点登记与鱼群实体解耦（v0.5.0）：fishStock 是渔场经济的资源位（渔船/垂钓目标），
-        // 恒定登记；鱼群实体（视觉+生态）另受 SPECIES_CAP.fish 上限约束
         if (hash2(x + 555, y + 777) < 0.02) {
           world.fishStock.set(x + "," + y, 3);
-          if (creatures.filter(c => c.type === "fish" && !c.dead).length < (SIM.SPECIES_CAP.fish || 60) &&
-              !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "fish");
+          trySeaSpawn(x, y, "fish", SIM.SPECIES_CAP.fish || 60);
         }
-        // 海龟 spawn 同受 TURTLE_CAP 约束（v0.6.17 接缝修复：普查实测 33 > cap 12，口径与鲸一致——
-        // 海龟寿命 30 游戏年几乎不老死，点亮新浅海的持续 spawn 会把 cap 无限顶破）
-        else if (hash2(x + 613, y + 209) < 0.005 &&
-                 creatures.filter(c => c.type === "turtle" && !c.dead).length < SIM.TURTLE_CAP &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "turtle");
-        // 浅海新物种（v0.5.0）：锦鲤（珍稀渔获）/人鱼（氛围幻影）——hash 确定性 + 全局上限
-        else if (hash2(x + 827, y + 619) < 0.0025 &&
-                 creatures.filter(c => c.type === "koi" && !c.dead).length < (SIM.SPECIES_CAP.koi || 12) &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "koi");
-        else if (hash2(x + 941, y + 701) < 0.0012 &&
-                 creatures.filter(c => c.type === "mermaid" && !c.dead).length < (SIM.SPECIES_CAP.mermaid || 6) &&
-                 !creatures.some(c => Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5)) spawnCreature(x, y, "mermaid");
+        else if (hash2(x + 613, y + 209) < 0.005) trySeaSpawn(x, y, "turtle", SIM.TURTLE_CAP);
+        else if (hash2(x + 827, y + 619) < 0.0025) trySeaSpawn(x, y, "koi", SIM.SPECIES_CAP.koi || 12);
+        else if (hash2(x + 941, y + 701) < 0.0012) trySeaSpawn(x, y, "mermaid", SIM.SPECIES_CAP.mermaid || 6);
       }
       else if (e < 0.42) t = T.SAND;
       else if (e > 0.68) {
@@ -306,7 +409,6 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
         if (m > 0.58 && hash2(x, y) < 0.55) t = T.TREE;
         else if (hash2(x + 777, y + 331) < 0.012) { t = T.BERRY; world.berryStock.set(x + "," + y, SIM.BERRY_STOCK); }
         else if (hash2(x + 919, y + 553) < 0.005) { t = T.FRUIT; world.berryStock.set(x + "," + y, SIM.BERRY_STOCK); }
-        // 新植物（v0.5.0）：竹林（快木材）/蘑菇（一次性行走粮点，采完消失）/月光花（夜光环，兼作奇景点缀）
         else if (hash2(x + 257, y + 839) < 0.008) t = T.BAMBOO;
         else if (hash2(x + 457, y + 139) < 0.006) { t = T.MUSHROOM; world.mushrooms.add(x + "," + y); }
         else if (hash2(x + 613, y + 971) < 0.0012) t = T.MOONBLOOM;
@@ -324,10 +426,8 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       const er = x < ex1 && firstPass[li + 1] ? elev[li + 1] : e;
       const ed = y < ey1 && firstPass[li + w] ? elev[li + w] : e;
       if (e > 0.5 && Math.max(e - er, e - ed) > 0.11) {
-        const c = world.chunks.get(chunkKey(x >> 5, y >> 5));
-        // v0.6.18 守卫：悬崖只落在本遍新生成的虚空格——探针实测已点亮的桥格被复写为悬崖
-        //（firstPass 标记在重叠点亮区存在复用漏洞），已生成地形/造物绝不改写
-        if (c.tiles[cIdx(x, y)] === T.VOID) c.tiles[cIdx(x, y)] = T.CLIFF;
+        const c = chunkAtFast(x >> 5, y >> 5);
+        if (c && c.tiles[cIdx(x, y)] === T.VOID) c.tiles[cIdx(x, y)] = T.CLIFF;
       }
     }
   }
@@ -336,11 +436,12 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
     for (let x = ex0; x <= ex1; x++) {
       const li = (y - ey0) * w + (x - ex0);
       if (elev[li] < 0) continue;
-      const c = world.chunks.get(chunkKey(x >> 5, y >> 5));
+      const c = chunkAtFast(x >> 5, y >> 5);
       if (!c.elev) { c.elev = new Float32Array(CHUNK * CHUNK).fill(-1); }
       c.elev[cIdx(x, y)] = elev[li];
     }
   }
+  _tileEditVer++;
   // 地形写入完成后才广播发现事件（监听器需要可通行的岛面来安置原住民）
   for (const d of discovered) emit("discovery", d);
   return discovered;
@@ -353,6 +454,7 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
 function shipTick(dt) {
   const ships = world.ships;
   tickFishingBoats(dt);   // 渔船独立状态机（fishing/fishingReturn），与远航船共用实体表
+  tickTradeShips(dt);     // 城际海上商船队（v0.9.0：富余港 → 紧缺港物资调配）
   // 被困呼救：为每艘被困船派一艘救援船（粮池足够才出发，不足则等待并提示）
   for (const s of ships) {
     if (s.state !== "stranded" || s.rescueQueued) continue;
@@ -374,8 +476,9 @@ function shipTick(dt) {
   for (const s of ships) {
     if (s.state !== "sailing") continue;
     s.ang += (rand() - 0.5) * 0.25;   // 轻微偏航，航线自然弯曲
-    // 补给消耗与预留：余量不足以返航即调头（无特殊情况时永远预留足够回程物资）
-    s.prov -= SIM.SHIP_PROVISION_RATE * dt;
+    // 补给消耗与预留：余量不足以返航即调头（灯塔海域领航降低 15% 补给损耗）
+    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     const dHome = Math.hypot(world.store.x - s.x, world.store.y - s.y);
     if (s.prov <= 0) {
       s.state = "stranded";
@@ -387,7 +490,7 @@ function shipTick(dt) {
       if (s.sailor) logMsg(`航海家 ${s.sailor.name} 的船补给仅够回程，调头返航。`);
       continue;
     }
-    const spd = SIM.SHIP_SPEED * shipEnvMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风（v0.6.15）
+    const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风 + 灯塔领航（v0.9.0）
     const nx = s.x + Math.cos(s.ang) * spd * dt;
     const ny = s.y + Math.sin(s.ang) * spd * dt;
     // 航行沿途大面积点亮虚空（航海开拓的核心价值）
@@ -424,13 +527,14 @@ function shipTick(dt) {
     if (s.state !== "return") continue;
     const dx = world.store.x - s.x, dy = world.store.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
-    s.prov -= SIM.SHIP_PROVISION_RATE * dt;
+    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     if (s.prov <= 0) {
       s.state = "stranded";
       if (s.sailor) logMsg(`航海家 ${s.sailor.name} 的船在归途中补给耗尽，被困海上，发出求救信号！`);
       continue;
     }
-    const spd = SIM.SHIP_SPEED * shipEnvMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风（v0.6.15）
+    const spd = SIM.SHIP_SPEED * shipNavMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风 + 灯塔领航
     const nx = s.x + (dx / d) * spd * dt, ny = s.y + (dy / d) * spd * dt;
     s.revealCd -= dt;
     if (s.revealCd <= 0) { s.revealCd = 2; revealArea(Math.round(nx), Math.round(ny), 15); }
@@ -449,7 +553,8 @@ function shipTick(dt) {
     // 目标已自行脱困或消失 → 转入返航
     if (!t || t.state !== "stranded") { s.state = "return"; continue; }
     // 救援船补给可耗尽：营救使命优先，不设返航预留（路线偏离的余量已计入装载）
-    s.prov -= SIM.SHIP_PROVISION_RATE * dt;
+    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     const dx = t.x - s.x, dy = t.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
     if (d < 2.5) {
@@ -469,13 +574,62 @@ function shipTick(dt) {
       let diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.ang), Math.cos(Math.atan2(dy, dx) - s.ang));
       s.ang += diff * Math.min(1, dt * 2);
     }
-    const spd = SIM.SHIP_SPEED * shipEnvMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风（v0.6.15）
+    const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));
     s.x += Math.cos(s.ang) * spd * dt;
     s.y += Math.sin(s.ang) * spd * dt;
   }
-  // 长期停靠的船清理（远航需另造新船）
+  // 长期停靠的船清理（商船卸货后 30s 回收防塞港；远航船 600s 留作海岸风景）
   for (let i = ships.length - 1; i >= 0; i--) {
-    if (ships[i].state === "docked" && world.time - ships[i].dockedAt > 600) ships.splice(i, 1);
+    const lim = ships[i].trade ? 30 : 600;
+    if (ships[i].state === "docked" && world.time - ships[i].dockedAt > lim) ships.splice(i, 1);
+  }
+}
+
+// 城际海上商船队（v0.9.0）：富余聚落 → 紧缺聚落自动调配粮/木/石/饮品，零 rand 确定性航行
+function tickTradeShips(dt) {
+  const ships = world.ships;
+  for (const s of ships) {
+    if (!s.trade || s.state !== "trading") continue;
+    const tx = s.toX + 0.5, ty = s.toY + 0.5;
+    const dx = tx - s.x, dy = ty - s.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const age = world.time - (s.born || 0);
+    const aheadX = Math.round(s.x + (dx / d) * 1.6), aheadY = Math.round(s.y + (dy / d) * 1.6);
+    const aheadT = tileAt(aheadX, aheadY);
+    const hitDestShore = d < 7 && aheadT !== T.VOID && aheadT !== T.DEEP && aheadT !== T.WATER && aheadT !== T.BRIDGE;
+    if (d < 2.2 || hitDestShore || age > 220) {
+      const dst = world.settlements.find(k => k.name === s.toName) || ownerSettle(s.toX, s.toY);
+      if (dst && s.cargoItem && s.cargoAmt > 0) {
+        ensureStock(dst)[s.cargoItem] = (ensureStock(dst)[s.cargoItem] || 0) + s.cargoAmt;
+        jointStockDirty();
+        world.tradeCount = (world.tradeCount || 0) + 1;
+        const boost = SIM.TRADE_ARRIVE_MOOD || 6;
+        if (typeof agents !== "undefined") {
+          for (let i = 0; i < agents.length; i++) {
+            const a = agents[i];
+            if (!a.dead && !a.sick && a.thinkCd < 1000 && ownerSettle(a.x, a.y) === dst) a.mood = Math.min(100, a.mood + boost);
+          }
+        }
+        logMsg(`商船队自「${s.fromName || "远港"}」抵达「${dst.name}」，卸下 ${s.cargoAmt} 份${TRADE_ITEM_CN[s.cargoItem] || s.cargoItem}，港口一片欢腾。`);
+        emit("trade-arrive", s);
+      }
+      s.cargoAmt = 0;
+      s.state = "docked";
+      s.dockedAt = world.time;
+      continue;
+    }
+    const probeX = Math.round(s.x + Math.cos(s.ang) * 2.5), probeY = Math.round(s.y + Math.sin(s.ang) * 2.5);
+    const probeT = tileAt(probeX, probeY);
+    if (probeT !== T.VOID && probeT !== T.DEEP && probeT !== T.WATER && probeT !== T.BRIDGE) {
+      s.ang += (hash2(probeX + 17, probeY + 53) < 0.5 ? 1 : -1) * 2.2 * dt;
+    } else {
+      const want = Math.atan2(dy, dx);
+      s.ang += Math.atan2(Math.sin(want - s.ang), Math.cos(want - s.ang)) * Math.min(1, dt * 2.6);
+    }
+    const spd = SIM.SHIP_SPEED * 1.05 * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));
+    s.x += Math.cos(s.ang) * spd * dt;
+    s.y += Math.sin(s.ang) * spd * dt;
+    s.dist = (s.dist || 0) + spd * dt;
   }
 }
 
@@ -521,14 +675,14 @@ function tickFishingBoats(dt) {
         const want = Math.atan2(dy, dx);
         s.ang += Math.atan2(Math.sin(want - s.ang), Math.cos(want - s.ang)) * Math.min(1, dt * 2);
       }
-      const spd = SIM.SHIP_SPEED * shipEnvMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风（v0.6.15）
+      const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风 + 灯塔领航
       s.x += Math.cos(s.ang) * spd * dt;
       s.y += Math.sin(s.ang) * spd * dt;
     } else if (!(world.storm && Math.hypot(world.storm.x - s.x, world.storm.y - s.y) < world.storm.r)) {
-      // 到点起网：扣鱼群资源，渔获入舱（台风圈内暂停捕捞推进，渔船原地顶风抛锚）
+      // 到点起网：扣鱼群资源，渔获入舱（夏季鱼汛起网加速 ×SEASON_FISH_FAST；台风圈内暂停捕捞）
       s.fishCd -= dt;
       if (s.fishCd <= 0) {
-        s.fishCd = SIM.FISHING_INTERVAL;
+        s.fishCd = SIM.FISHING_INTERVAL * (seasonOf() === "summer" ? (SIM.SEASON_FISH_FAST || 0.8) : 1);
         catchFish(Math.round(s.target.x - 0.5), Math.round(s.target.y - 0.5));
         s.hold += SIM.BOAT_FISH_YIELD;
       }
@@ -539,7 +693,7 @@ function tickFishingBoats(dt) {
     if (s.state !== "fishingReturn") continue;
     const dx = world.store.x - s.x, dy = world.store.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
-    const spd = SIM.SHIP_SPEED * shipEnvMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风（v0.6.15，渔船归航）
+    const spd = SIM.SHIP_SPEED * shipNavMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风 + 灯塔领航（渔船归航）
     const nx = s.x + (dx / d) * spd * dt, ny = s.y + (dy / d) * spd * dt;
     const aheadT = tileAt(Math.round(nx), Math.round(ny));
     if (walkable(Math.round(nx), Math.round(ny)) && aheadT !== T.WATER && aheadT !== T.DEEP && aheadT !== T.BRIDGE) {
@@ -707,12 +861,27 @@ function genWorld(seed) {
   world.seed = seed || 1;   // v0.7.0 存档：记录生成种子（saveExport 序列化，读档经 genWorld(data.seed) 重建骨架）
   world.noise = makeNoise(seed || 1);
   _jsCache.t = -1;   // 新世界：联合库存缓存失效
+  world.time = 0;
+  world.timeOfDay = 0.3;
+  world.era = 0;
+  world.expansions = 0;
+  world.birthSeq = 0;
+  world.zonesVersion = 0;
+  world.jobIdle = {};
   world.chunks = new Map();
   world.islands = [];
   world.settlements = [];
   world.houses = [];
   world.farms = [];
   world.foundGrid = new Set();
+  world.litCells = new Set();
+  world.ponds = new Set();
+  world.mushrooms = new Set();
+  world.parks = [];
+  world.interBridges = new Set();
+  world.rivers = new Set();
+  world.lastBridgeHead = null;
+  world.lastBridgeDir = null;
   world.berryStock = new Map();
   world.fishStock = new Map();
   world.pastures = [];
@@ -721,9 +890,20 @@ function genWorld(seed) {
   world.caves = [];
   world.quarries = [];
   world.sandpits = [];
+  world.bonfires = [];
+  world.lighthouses = [];
+  world.windmills = [];
+  world.observatories = [];
+  world.tradeCount = 0;
+  world.history = [];
+  world.logs = [];
+  world.logSeq = 0;
   world.meteor = null; world.meteorNext = 0; world.storm = null;   // 天象/天气随世界重置
-  // 种群随世界重置（v0.6.18 接缝修复）：creatures/agents 是模块级数组，genWorld 原本不清——
-  // 同进程多次 simInit（测试场景/未来重开世界）会残留旧世界实体，污染生态计数与 WILD_BREED_CAP 护栏
+  _exploreQueue.length = 0; _queued.clear();
+  if (typeof tasks !== "undefined" && tasks.list) tasks.list.length = 0;
+  if (typeof simResetTimers === "function") simResetTimers(0);
+  if (typeof agentResetCaches === "function") agentResetCaches();
+  // 种群随世界重置（v0.6.18 接缝修复）：creatures/agents 是模块级数组，同进程多次 simInit 清空防残留
   creatures.length = 0;
   agents.length = 0;
 
@@ -808,6 +988,23 @@ function expandSpot(ref, rMin, maxR, want, exclude) {
 }
 
 function nearAny(x, y, types, r) {
+  const n = types.length;
+  if (n === 1) {
+    const t0 = types[0];
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (tileAt(x + dx, y + dy) === t0) return true;
+    return false;
+  }
+  if (n === 2) {
+    const t0 = types[0], t1 = types[1];
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const t = tileAt(x + dx, y + dy);
+        if (t === t0 || t === t1) return true;
+      }
+    return false;
+  }
   for (let dy = -r; dy <= r; dy++)
     for (let dx = -r; dx <= r; dx++)
       if (types.includes(tileAt(x + dx, y + dy))) return true;
@@ -1066,7 +1263,7 @@ function jointConsume(res, n) {
 // ---- tile 改造：按任务类型决定成果 ----
 function workTile(task, amount) {
   const x = task.x, y = task.y;
-  const c = world.chunks.get(chunkKey(x >> 5, y >> 5));
+  const c = chunkAtFast(x >> 5, y >> 5);
   if (!c || !c.gen) return false;
   const t = c.tiles[cIdx(x, y)];
   const meta = TILE_META[t];

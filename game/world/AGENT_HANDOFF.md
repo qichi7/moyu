@@ -16,13 +16,13 @@
 ```bash
 node dev/build.js        # 构建产物 → 根目录 index.html（改任何 src 后必须重新构建）
 node dev/test/smoke.js   # 逻辑冒烟：headless 12000 sim 秒（120000 步 × 0.1s），11 项断言
-node dev/test/entry.js   # 入口冒烟：stub DOM 跑构建产物启动链 + demo 契约/打断切换/沙盘绘制扫描 + 更新日志/顶栏结构存在性 + 存读档契约，28 项断言
-node dev/test/save.js    # 存读档专项：快照→破坏世界→读档还原（agents 逐字段/引用图/任务 workers/tiles/rand 逐位续演/logSeq/续演 2000 步/删字段旧档兼容）+ PNG tEXt 载体往返，19 项断言（依赖 build 产物 .tmp_logic.js，先 node dev/build.js）
-node dev/test/voyage.js  # 航海专项：满载返航 / 低补给被困救援闭环 / 船穿桥 / 岛际大桥立项与贯通，25 项断言
+node dev/test/entry.js   # 入口冒烟：stub DOM 跑构建产物启动链 + demo 17 主题契约/打断切换/沙盘绘制扫描 + 更新日志/顶栏/存读档/微缩图/名册搜索与稳定 ID/纪事五分类/季节徽记/世界图鉴/沉浸模式契约，38 项断言
+node dev/test/save.js    # 存读档专项：快照→破坏世界→读档还原（agents 逐字段/引用图/任务 workers/tiles/rand 逐位续演/logSeq/续演 2000 步/删字段旧档兼容/时间回退节流复位/四大奇观与海贸历史曲线及挚友双向引用往返）+ PNG tEXt 载体往返，21 项断言（依赖 build 产物 .tmp_logic.js）
+node dev/test/voyage.js  # 航海专项：满载返航 / 低补给被困救援闭环 / 船穿桥 / 岛际大桥立项与贯通 / 海岸灯塔领航提速 / 城际商船队调配，29 项断言
 node dev/test/creature.js # 动物专项：老死 / 搁浅死亡与救援 / 繁衍 / 渔场 / 渔船 / 挖塘 / 运鱼 / 灌溉 / 岛数随机 / 牧场门与水生圈养排除 / 散养回栏与门通行 / 动物育龄 / deathReason 标注 / 回栏受阻退避 / 马驯化与 riddenBy 冻结 / 动物迁徙/生态均衡与保护线，107 项断言
 node dev/test/explorer.js # 探索者专项：保底转职 / 前沿点亮 / 腿数解除，6 项断言
 node dev/test/family.js  # 亲子专项：固定姓/去重/sex 确定性/随亲姓/出生点/育龄边界 19-20-60-61，40 项断言
-node dev/test/pixel.js   # 渲染专项：软件光栅化跑 drawScene 与全套 sprite 烘焙（含 riderSprite 两帧与天象气候贴花层），86 项断言
+node dev/test/pixel.js   # 渲染专项：软件光栅化跑 drawScene 与全套 sprite 烘焙（含 riderSprite/天象气候贴花/四大奇观/远洋商船/春夏秋冬四帧/灯塔夜间旋转光锥），98 项断言
 node dev/test/drink.js   # 饮品专项：口渴/状态差分/饮用结算/醉酒减速/咖啡田不产粮/face 朝向契约（含持锁迟滞），28 项断言（依赖 build 产物 .tmp_logic.js，先 node dev/build.js）
 node dev/test/pack.js    # 背包专项：槽位合并/容量/haul 搬运链/deposit/工具与加成，41 项断言
 node dev/test/mood.js    # 心情专项：衰减/乐事画像/邻近快乐/啤酒档差分/抑郁闭环/找乐子/宴席/余韵/迁居/意外死亡三分支/骑乘端到端/流星/气候带/洋流/台风/均衡出生公式，71 项断言（依赖 .tmp_logic.js）
@@ -33,7 +33,7 @@ open index.html          # 人工验收（agent 每次修改完成后必须自�
 
 - `index.html` 是**构建产物**，永远不要直接编辑
 - 根目录只放三个东西：`index.html`（产物）、`README.md`（用户文档）、`AGENT_HANDOFF.md`（本文档）
-- 一切工程文件在 `dev/` 下：`src/`（12 个模块）、`test/`、`template.html`、`build.js`、`package.json`
+- 一切工程文件在 `dev/` 下：`src/`（15 个模块）、`test/`（13 套回归 + milestones 探针）、`template.html`、`build.js`、`package.json`
 
 ## 2. 架构铁律（违反 = 测试爆炸或运行时崩溃）
 
@@ -160,12 +160,12 @@ open index.html          # 人工验收（agent 每次修改完成后必须自�
 主 agent 拆分任务 → 按规模选模式（6.0）下发
 → 全部子 agent 完成 → 主 agent：node dev/build.js    （产物刷到根目录 index.html）
 → node dev/test/smoke.js   （逻辑回归，11 项）
-→ node dev/test/entry.js   （入口回归，28 项：启动链 + demo 契约/绘制扫描 + changelog/顶栏结构/存读档契约）
-→ node dev/test/save.js    （存读档回归，19 项：快照→破坏→读档还原 / rand 逐位续演 / 引用图回填 / 旧档兼容 / PNG 载体，依赖 .tmp_logic.js）
-→ node dev/test/voyage.js  （航海回归，25 项）
+→ node dev/test/entry.js   （入口回归，38 项：启动链 + demo 17 主题契约/绘制扫描 + changelog/顶栏/存读档/微缩图/名册搜索与稳定 ID/纪事分类/季节徽记/世界图鉴/沉浸模式契约）
+→ node dev/test/save.js    （存读档回归，21 项：快照→破坏→读档还原 / rand 逐位续演 / 引用图回填 / 旧档兼容 / 读档时间回退复位 / 四大奇观与海贸历史曲线及挚友往返 / PNG 载体，依赖 .tmp_logic.js）
+→ node dev/test/voyage.js  （航海回归，29 项）
 → node dev/test/creature.js（动物回归，107 项）
 → node dev/test/explorer.js（探索者回归，6 项）
-→ node dev/test/pixel.js   （渲染回归，86 项）
+→ node dev/test/pixel.js   （渲染回归，98 项）
 → node dev/test/family.js  （亲子回归，40 项）
 → node dev/test/pack.js    （背包回归，41 项）
 → node dev/test/drink.js   （饮品回归，28 项）
@@ -177,7 +177,7 @@ open index.html          # 人工验收（agent 每次修改完成后必须自�
 
 > `dev/test/milestones.js`：**大事件时间节点探针工具**（默认 seed 42/104729/99991 × 12000 sim 秒，`--end=N` 可拉长窗口；任务完工结算/状态标志置位/纪事文案首现三类口径 + 村庄/城镇/城市升级事件）——实测估算用途，**不进上述回归必跑清单**；跑数与数据收口归主 agent，结果落 README「大事件时间节点（实测估算）」章节。已知结论：era2（城镇线 60 分）在 36000s/33 游戏年内三 seed 均未自然达成——聚落分散是岛际大桥/酒坊/游乐园节点的支配性瓶颈。
 
-**看护矩阵（功能 → 套件，v0.6.0 审计后）**：生存需求=smoke+mood / 心情抑郁=mood / 饮品=drink+mood / 背包=pack / 任务与规划=smoke+park / 航海与船桥=voyage / 岛际大桥贯通=voyage 场景D / 动物生态=creature / 物种扩充=species / 娱乐链=park / 迁居与意外死亡=mood / 亲子=family / 探索者=explorer / 渲染=sprite=pixel / 启动链与演示=entry / 教程与弹窗=entry（stub 级）/ **圈养散养与动物育龄=creature（v0.6.2）** / **人类育龄=family（v0.6.4）** / **更新日志=entry（stub 级，v0.6.5）** / **死亡广播=人工验收（stub 级，v0.6.3）** / **心情乐事与骑乘=mood（v0.6.7/v0.6.10）** / **回栏退避与马驯化=creature（v0.6.8/v0.6.10）** / **骑手 sprite=pixel（v0.6.10）** / **顶栏双行=entry（stub 级）+人工（v0.6.9）** / **水上设施水色底=人工验收（v0.6.11）** / **顶栏美化重排=entry（stub 级）+人工（v0.6.12）** / **迁徙与流星=mood+creature（v0.6.14）** / **气候带与洋流=mood 单元（v0.6.15）** / **台风=人工注入验收（v0.6.15）** / **机制演示 15 主题大沙盘=entry（stub 级）+人工（v0.6.13）** / **气候要素贴花=pixel（渲染冒烟）+人工（v0.6.16）** / **生态均衡=creature+人工探针（v0.6.17）** / **时代节奏=人工探针 milestones（v0.6.18）** / **存读档=save+entry（stub 级，v0.7.0；读档按钮接线与确认弹窗 DOM 交互为人工验收）**。DOM 交互细节（轮播/信息栏布局/讣告展示）为 stub 级覆盖，需人工验收。
+**看护矩阵（功能 → 套件，v0.9.0 更新）**：生存需求=smoke+mood / 心情抑郁=mood / 饮品=drink+mood / 背包=pack / 任务与规划=smoke+park / 航海与船桥=voyage / 岛际大桥贯通=voyage 场景D / 动物生态=creature / 物种扩充=species / 娱乐链=park / 迁居与意外死亡=mood / 亲子=family / 探索者=explorer / 渲染=sprite=pixel / 启动链与演示=entry / 教程与弹窗=entry（stub 级）/ **圈养散养与动物育龄=creature（v0.6.2）** / **人类育龄=family（v0.6.4）** / **更新日志=entry（stub 级，v0.6.5）** / **死亡广播=人工验收（stub 级，v0.6.3）** / **心情乐事与骑乘=mood（v0.6.7/v0.6.10）** / **回栏退避与马驯化=creature（v0.6.8/v0.6.10）** / **骑手 sprite=pixel（v0.6.10）** / **顶栏双行=entry（stub 级）+人工（v0.6.9）** / **水上设施水色底=pixel+人工验收（v0.6.11）** / **顶栏美化重排=entry（stub 级）+人工（v0.6.12）** / **迁徙与流星=mood+creature+pixel（v0.6.14）** / **气候带与洋流=mood 单元（v0.6.15）** / **台风=pixel+人工注入验收（v0.6.15）** / **机制演示 17 主题大沙盘=entry（stub 级）+人工（v0.6.13/v0.9.0）** / **气候要素贴花与房顶积雪=pixel（渲染冒烟，v0.6.16/19）** / **生态均衡=creature+mood（v0.6.17）** / **时代节奏=entry+人工探针 milestones（v0.6.18）** / **存读档与时间回退复位=save+entry（v0.7.0/v0.8.0/v0.9.0）** / **世界微缩图·名册实时搜索与稳定 ID·纪事分类·飞禽相位·收获闪光·路线光影=entry+pixel（v0.8.0）** / **四季节令·四大奇观·海岸灯塔领航·城际商船队·挚友羁绊·世界图鉴与沉浸模式=entry+save+voyage+pixel（v0.9.0）**。DOM 交互细节（轮播/信息栏布局/讣告展示/微缩图拖拽）为 stub 级覆盖，需人工验收。
 
 **强制约定：所有子 agent 执行完毕且收口回归（build + 测试全过）后，必须自动执行 `open index.html` 打开浏览器运行游戏供用户验收**——不要等用户要求，也不要只在汇报里说"可以人工验收"；子 agent 未全部完成前不要提前打开。测试失败则由对应子 agent 先修复，全部通过后照常打开。
 
@@ -185,7 +185,11 @@ open index.html          # 人工验收（agent 每次修改完成后必须自�
 
 测试失败的处理顺序：先看是不是**新代码**破坏了既有语义（对照第 4 节死锁表），再考虑断言本身是否需要随设计更新（改断言要说明理由，禁止静默放松）。
 
-## 7. 当前状态快照（2026-09-23 交接 · v0.6.13~v0.7.0 增量）
+## 7. 当前状态快照（2026-12-07 交接 · v0.9.0 增量）
+
+- **v0.9.0 四季商帆 · 奇观与百态**（严守「零干预观察者模拟」主旨与 `rand()` 流稳定性）：①**四季节令轮转**——`seasonOf()` 按 12 游戏月分春夏秋冬（各 3 月），春季赏花 ×1.25、夏季渔船起网周期 ×0.8、秋季农田成熟 ×1.18、冬季 ×0.85，换季纪事播报与专属和弦音效；②**四大动态奇观地标**——新增 tile `BONFIRE/LIGHTHOUSE/WINDMILL/OBSERVATORY`（编号 37~40）与对应建造任务：篝火广场（era≥1·pop≥20，夜间 4 格暖身精力衰减 ×0.78、心情 +0.45/s）、海岸灯塔（era≥2·pop≥18 沿海立项，`shipNavMul` 32 格海域船速 ×1.18 且远航补给消耗 ×0.85，不污染 `shipEnvMul` 纯环境单元契约）、风车磨坊（era≥2·pop≥16，7 格农田成熟 ×1.2 且收成 +1 粮）、星象台奇观（era≥3·pop≥28 全域唯一，探险点亮半径 +3、流星夜心情回复 ×2）；③**城际海上商船队与居民挚友羁绊**——`tradeDispatchTick`/`tickTradeShips` 在沿海聚落间自动调配富余粮/木/石/饮品至紧缺聚落（`trade:true, state:"trading"`，抵港卸货本城居民 +6 心情，`world.tradeCount` 计数），居民在协同施工/篝火夜话中通过 `hash2` 零 `rand()` 确定性结为双向挚友（`friend/friendId`，同行 4 格心情 +0.25/s，信息框支持双向点击跳转，`save.js` 完整序列化与双向回填）；④**画面与观察者 UI 升级**——`sprites.js` 新增四季草木色板、浅海珊瑚礁、四大奇观建筑（含四帧旋转风车与燃火篝火）及双桅远洋商船 `tradeShipSprite`，`render.js` 新增星空深渊虚空、随 `visualTod` 偏转的树木与房屋斜向投影、木桥水影、四季飘飞粒子（樱瓣/萤火/枫叶/雪尘）、灯塔夜间 360° 旋转探照光锥与居民头顶微表情气泡；顶栏新增季节徽记、「📊 图鉴」世界图鉴与四维历史趋势折线图（`world.history` 月度采样）、「👁 沉浸」纯享观赏模式（`V` 键），`demo.js` 扩充至 17 主题（新增四季奇观与海上商路）。
+
+- **v0.8.0 全景观察与引擎提速**（严守「零干预观察者模拟」主旨与 `rand()` 序列逐位确定性）：①**核心缺陷修复**——`path.js`/`agent.js` 剩余 `|0` 负坐标截断统一改为 `Math.floor`（铁律 14）；`Creature` 构造器补 `this.phase = hash2(x, y) * 10`（修复 `bird/phoenix/fairy` 因 `undefined` 算得 `NaN` 永锁第 0 帧振翅失效，零 `rand()` 额外消耗，`save.js` `_CREATURE_DEFAULTS` 同步补 `phase: 0`）；`main.js` 名册 `data-id` 改为稳定 `a.id`（修复死亡 `splice` 后下标错位指错人，铁律 9），咖啡田信息面板改按 `SIM.COFFEE_MATURITY (90s)` 计算成熟度并标注「咖啡田」；`genWorld`/`saveImport` 补齐 `simResetTimers` 与 `agentResetCaches`（清空 `_logLast` 节流表，防读低时间戳存档后日志静默丢失）；清理 `world.js` 重复字面量键与 `dev/test/save.js` 悬空 120s 定时器。②**模拟与渲染引擎零行为回归提速**——`world.js` 双槽整数键 MRU + `_numChunks` 二级索引（含未探索负缓存，自动感知 `world.chunks` 替换与扩容）+ `_WALK_LUT` 查表 + `_climWobble` 整数列噪声缓存；`path.js` 零对象分配 + 7×7 局部 chunk 指针网格直读（后期 `findPath` 耗时降 **2.25×**）并透出 `compBig: qt > 41` 短路 `goTo` 重复连通块检测；`agent.js` 合并 7×7 单遍邻域扫描（原型方法被测试 monkey-patch 时自动回退单方法）、修复 `nearestWaterSpot`/`nearestFunSpot` 的 `null` 结果未缓存漏洞（绑定 `_tileEditVer` 失效）、静态类型数组重写 `walkComponentHas`/`findEscapeSpot`（耗时降 **6.34×**）；`tasks.js` 新增 `_taskVer`/`bumpTaskVer()` 与每步活跃未冻结任务预筛 `_eligTasks`；`render.js` 全实体（工地/动物/船/小人/地名）视口剔除与世界切换缓存失效（全量 13 套回归总耗时 **382.16s → 184.88s，提速 2.07×**）。③**视觉与音频打磨**——`render.js` 接线 `farm.flash` 收获金色闪光、新增 `ROASTERY/BREWERY` 烟囱炊烟、航船 V 字波纹尾迹、晨昏金辉暮色、深夜亮窗与 `MOONBLOOM` 柔光光晕、选中行进居民足迹路线与居所描边（全程不调 `setLineDash` 以兼容软件光栅化 stub）、隐藏被抱起/被骑乘生物的重复地面绘制；`audio.js` 主总线加 `DynamicsCompressorNode` 防多音叠加破音，点击音效升级为圆润木鱼轻叩。④**纯观察者 UI 升级**——右下新增可折叠**交互式世界微缩图** `#minimap-panel`（复用 `chunkThumb`，支持点击/拖拽移镜，`M` 键折叠）；名册新增跨聚落实时搜索 `#roster-search`、聚落人口计数与完整畜牧明细；纪事新增五分类筛选 `#log-filters`、`X年Y月` 历法与 `(x,y)`/`「地名」` 点击飞达；点击拾取新增**海上船只检视与跟随**（`selectedShip`）及粮仓繁荣度/九资源明细；键盘新增输入态防误触与 `Esc` 逐层退出、`H/0` 回原点、`M` 微缩图折叠。
 
 - **v0.7.0 存档与读档**（全链路单 agent 模式首发，见 §6.0）：**save.js 新文件进 logicFiles**（拼在 sim 之后，逻辑层零 DOM node 可测）——`saveExport()` 全量状态序列化（种子/rand 状态/标量/chunks（tiles RLE+hp/elev base64，未生成 chunk 不入档）/集合映射/实体表/引用图换 id（task→tid、mount→cid、owner/riddenBy/carriedBy/rescuer→aid、sailor→said、rescue 船 target→tship）/logs 末 100 条+logSeq/名字池/`saveVersion`+`BUILD_ID`；返回前 JSON 深拷贝冻结现场——导出与 PNG 组装（toBlob 异步窗口）之间模拟仍在跑，共享引用会被并发改动）+ `saveImport(data)`（genWorld(seed) 建骨架→标量覆写→chunks/集合/实体重建——agents/creatures 走 `Object.create(prototype)+Object.assign`、ships/tasks plain assign，**重建一律走官方注册表（agents/creatures/tasks.list/world.*，死锁 #14 平行数组禁令在 load 路径同样生效）**→引用图二次回填（id→实体 Map）→`_agentIdSeq`/`_taskId`/名字池/rng 写回（rng 写回必须晚于 genWorld——它消耗 rand 与名字池）→失效清扫（jointStockDirty/逐 chunk thumbDirty/`_exploreQueue`/`_rescueScan`/`_lastPond`））；**载体 = PNG + tEXt**（keyword `XJSJ_SAVE`，"Z"+base64(deflate-raw(JSON)) / "P" 未压缩退化自描述互认；`pngInjectTExt/pngExtractTExt` 纯字节 chunk 流+手写 CRC32 表驱动，零图片解码）；**地图图 = 已点亮全图 2px/tile**（main.js `renderMapImage`：TILE_META 底色、池塘 POND_VARIANTS/河流 RIVER_VARIANTS 区分、VOID 透明）；读档前 **#confirm-modal 确认弹窗**（复用 modal 结构+data-close）；文件名「小世界存档YYYY-MM-DD_HHMM.png」（真实时间）；**兼容**：hydrate 兜底缺失字段按构造默认补（`_AGENT_DEFAULTS/_CREATURE_DEFAULTS` 只含构造器必赋字段——完整档零覆盖、删字段档走默认；joyProfile 缺失 hash2 确定性重建零 rand 消耗）、未来版本明确拒绝（历史只加不减）。**配套小改**：noise.js 全局流状态外置 `_rngState`（`rngSnapshot/rngRestore`，与 mulberry32 逐位等价——rand 序列续演实测 8 值逐位相等）；agent.js `agentIdSeqGet/Set`+`agentNamePoolDump/Restore`；tasks.js `taskIdSeqGet/Set`（防读档后新任务撞号）；world.js `genWorld` 记录 `world.seed`；build.js logicFiles 加 "save.js"。test/save.js 19 项；entry.js +4（存读档契约）
 

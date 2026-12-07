@@ -169,6 +169,47 @@ assert(world.logSeq === snap.logSeq && JSON.stringify(world.logs) === JSON.strin
   assert(stable, "⑧ 附：兼容档续演 300 步无异常");
 }
 
+// ⑨ 读档时间回退：logThrottled 节流表与全局定时器同步复位（v0.8.0）
+{
+  const probeMsg = "测试节流探针：时间回退验证";
+  world.time = snap.time + 5000;
+  logThrottled(probeMsg, 600);
+  saveImport(JSON.parse(JSON.stringify(snap)));
+  const seqBefore = world.logSeq;
+  logThrottled(probeMsg, 600);
+  assert(world.logSeq === seqBefore + 1 && world.logs[0].text === probeMsg,
+    "⑨ 读档时间回退：logThrottled 节流缓存随 saveImport 清空，低时间戳存档日志不被静默吞没（v0.8.0）");
+}
+
+// ⑩ v0.9.0 奇观注册表、海贸计数、历史趋势曲线与挚友双向引用往返还原
+{
+  world.bonfires = [{ x: 3, y: -2 }];
+  world.lighthouses = [{ x: 14, y: 5 }];
+  world.windmills = [{ x: -4, y: 6 }];
+  world.observatories = [{ x: 1, y: 9 }];
+  world.tradeCount = 11;
+  world.history = [
+    { m: 0, pop: 12, food: 130, mood: 90, settles: 1 },
+    { m: 1, pop: 15, food: 168, mood: 88.4, settles: 2 },
+  ];
+  if (agents.length >= 2) {
+    agents[0].friend = agents[1]; agents[0].friendId = agents[1].id;
+    agents[1].friend = agents[0]; agents[1].friendId = agents[0].id;
+  }
+  const snap9 = saveExport();
+  world.bonfires = []; world.lighthouses = []; world.windmills = []; world.observatories = [];
+  world.tradeCount = 0; world.history = [];
+  if (agents.length >= 2) { agents[0].friend = null; agents[1].friend = null; }
+  const ok9 = saveImport(JSON.parse(JSON.stringify(snap9)));
+  const friendOk = agents.length < 2 || (agents[0].friend === agents[1] && agents[1].friend === agents[0]);
+  assert(ok9 && world.bonfires.length === 1 && world.lighthouses.length === 1 &&
+    world.windmills.length === 1 && world.observatories.length === 1 &&
+    world.tradeCount === 11 && world.history.length === 2 && friendOk,
+    "⑩ v0.9.0 存档扩展：四大奇观列表/海贸次数/月度历史曲线/居民挚友双向引用完整往返还原");
+  // 还原原快照保持下方异步 PNG 段基准干净
+  saveImport(JSON.parse(JSON.stringify(snap)));
+}
+
 // ---- PNG 载体：tEXt 注入/提取与整体往返（异步段）----
 (async () => {
   const fakePng = buildFakePng();
@@ -227,6 +268,11 @@ try {
   console.error("FAIL 测试抛异常:", e);
   process.exitCode = 1;
 }
-Promise.race([doneP, new Promise(r => setTimeout(r, 120000))]).then(() => {
+let timeoutId;
+Promise.race([
+  doneP,
+  new Promise(r => { timeoutId = setTimeout(r, 120000); }),
+]).then(() => {
+  clearTimeout(timeoutId);
   if (ctx.__failed) process.exitCode = 1;
 });

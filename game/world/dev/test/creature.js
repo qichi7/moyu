@@ -786,6 +786,7 @@ simInit(42);
       if (!p) break;
       spawnCreature(p.x, p.y, "goat").age = 0.2;
     }
+    for (const c of creatures) if (c.type === "goat" && !c.dead) c.age = 0.2;
     const w0n2 = creatures.filter(c => c.type === "goat" && !c.dead).length;
     world.time = 480;   // 新的 120s 窗口（与上一 tick 分离）
     wildBreedTick();

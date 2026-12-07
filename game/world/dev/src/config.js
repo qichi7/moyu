@@ -1,6 +1,6 @@
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.7.0";
+const BUILD_ID = "v0.9.0";
 
 // tile 类型
 const T = {
@@ -13,6 +13,7 @@ const T = {
   PAVILION: 28, THEATER: 29, ARENA: 30,      // v0.5.0 娱乐链：凉亭（era1）/戏台（era2）/斗兽场（era2）
   PARK_GATE: 31, FERRIS: 32, CAROUSEL: 33, COASTER: 34, PIER: 35,   // 游乐园：门楼/摩天轮/旋转木马/过山车/水上浮台
   GATE: 36,                                // 牧场门（v0.5.3：围栏留门，牲畜可外出自由活动）
+  BONFIRE: 37, LIGHTHOUSE: 38, WINDMILL: 39, OBSERVATORY: 40,       // v0.9.0 地标与奇观：篝火广场/海岸灯塔/风车磨坊/星象台
 };
 
 const TILE_META = {
@@ -53,6 +54,10 @@ const TILE_META = {
   [T.COASTER]:  { name: "过山车", color: "#c07840", walk: false, h: 0 },
   [T.PIER]:     { name: "水上浮台", color: "#9a8468", walk: true, h: 0 },
   [T.GATE]:     { name: "牧场门", color: "#7a5a2e", walk: true, h: 0 },
+  [T.BONFIRE]:  { name: "篝火广场", color: "#d86c28", walk: false, h: 0 },
+  [T.LIGHTHOUSE]:{ name: "海岸灯塔", color: "#e6dec8", walk: false, h: 0 },
+  [T.WINDMILL]: { name: "风车磨坊", color: "#c89c5a", walk: false, h: 0 },
+  [T.OBSERVATORY]:{ name: "星象台", color: "#7090d0", walk: false, h: 0 },
 };
 
 const WORLD_W = 240, WORLD_H = 180;   // 仅作语义参考：无限地图时代初始生成以主岛原点为中心（genWorld），无固定区域
@@ -87,7 +92,7 @@ const SIM = {
   PASTURE_YIELD: 2,     // 每次产粮
   PASTURE_CAP: 6,       // 单牧场圈养上限
   BREED_CHANCE: 0.1,    // 繁殖概率（每 120 秒判定）
-  WILD_BREED_CAP: 120,  // 陆生系野生总量护栏（v0.6.17 降级为全局性能护栏：繁衍均衡化后每物种各有硬上限，此值只防陆生系实体总量失控，超护栏当 tick 跳过陆生繁衍）
+  WILD_BREED_CAP: 120,  // 陆生系野生总量护栏（v0.6.17 性能护栏：控制无专键陆生牛群与全局陆生上限）
   WILD_BREED_SAFETY: 1.25,  // 均衡出生安全系数：期望出生 = 种群×tick÷寿命秒×此值（替换率 1.0 留 25% 爬坡余量，种群向物种上限缓慢恢复）
   TURTLE_CAP: 12,       // 海龟总量上限
   WHALE_CAP: 5,         // 鲸总量上限
@@ -202,6 +207,35 @@ const SIM = {
   TYPHOON_CHANCE: 1 / 20000,  // 每秒窗口生成概率
   TYPHOON_LIFE_MIN: 60,       // 台风寿命下限（秒）
   TYPHOON_LIFE_MAX: 120,      // 台风寿命上限（秒）
+  // ---- 四季节令（v0.9.0：1 年 12 个月 = 春/夏/秋/冬各 3 个月）----
+  SEASON_FARM: { spring: 1.12, summer: 1.05, autumn: 1.18, winter: 0.85 },   // 四季农田生长倍率（年均 1.05）
+  SEASON_FLOWER_JOY: 1.25,    // 春季赏花愉悦倍率
+  SEASON_FISH_FAST: 0.8,      // 夏季渔船起网周期倍率（鱼汛更频）
+  // ---- 地标与奇观（v0.9.0）----
+  BONFIRE_POP_MIN: 20,        // 篝火广场人口门槛（era≥1，每城一座）
+  BONFIRE_R: 4,               // 篝火暖意光环半径（格）
+  BONFIRE_MOOD: 0.45,         // 篝火夜话心情回复/秒
+  BONFIRE_ENERGY_FACTOR: 0.78,// 篝火旁夜间精力消耗倍率
+  LIGHTHOUSE_POP_MIN: 18,     // 海岸灯塔人口门槛（era≥2，沿海聚落）
+  LIGHTHOUSE_R: 32,           // 灯塔领航海域半径（格）
+  LIGHTHOUSE_SHIP_FAST: 1.18, // 灯塔海域航速倍率（shipNavMul 叠加，不污染 shipEnvMul 单元契约）
+  LIGHTHOUSE_PROV_FACTOR: 0.85,// 灯塔海域远航补给消耗倍率
+  WINDMILL_POP_MIN: 16,       // 风车磨坊人口门槛（era≥2，每城最多 1 座）
+  WINDMILL_R: 7,              // 风车磨坊惠农半径（格）
+  WINDMILL_FARM_FAST: 1.2,    // 磨坊周边农田成熟提速倍率
+  WINDMILL_YIELD_BONUS: 1,    // 磨坊周边粮田每次收成额外产粮
+  OBSERVATORY_POP_MIN: 28,    // 星象台奇观人口门槛（era≥3，全域唯一）
+  OBSERVATORY_REVEAL_BONUS: 3,// 星象台建成后探险点亮视野额外半径（格）
+  OBSERVATORY_METEOR_MUL: 2.0,// 星象台建成后流星夜心情回复翻倍
+  // ---- 城际海上商船队（v0.9.0：多城物资调配，富余港 → 紧缺港）----
+  TRADE_SHIP_CAP: 3,          // 同时在航商船上限
+  TRADE_CD: 45,               // 商船调度间隔（sim 秒）
+  TRADE_BATCH: { food: 16, wood: 12, stone: 8, beer: 3, juice: 3, coffee: 2 },   // 单航次调配货量
+  TRADE_SURPLUS: { food: 75, wood: 36, stone: 18, beer: 4, juice: 4, coffee: 3 },// 出口港富余门槛
+  TRADE_DEFICIT: { food: 35, wood: 14, stone: 6, beer: 1, juice: 1, coffee: 0 }, // 进口港紧缺门槛
+  TRADE_ARRIVE_MOOD: 6,       // 商船抵港卸货时本城居民欣喜心情+
+  // ---- 居民挚友羁绊（v0.9.0：协同劳作/篝火夜话结缘，零 rand 确定性判定）----
+  FRIEND_MOOD: 0.25,          // 挚友同行（4 格内）心情回复/秒
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）

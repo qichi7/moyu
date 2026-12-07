@@ -12,11 +12,12 @@ const script = m[1];
 
 // ---- stub 元素 ----
 function makeElement(id) {
+  const listeners = {};
   const e = {
     id, textContent: "", innerHTML: "", value: "1.6",
-    style: {}, dataset: {},
+    style: {}, dataset: {}, _listeners: listeners,
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    addEventListener() {},
+    addEventListener(type, fn) { listeners[type] = fn; },
     getContext: () => ctxStub,   // 通用画布语义（demo-cv 等弹窗内 canvas；主 cv 单独覆盖尺寸）
   };
   if (id === "cv") {
@@ -194,6 +195,67 @@ assert(html.includes("v0.7.0"), "changelog 含 v0.7.0 存档与读档条目");
   assert(demoRes.ok && demoRes.nTopics >= 15, "demo 契约：" + demoRes.nTopics + " 个主题数据/画布行宽/时间轴完整（v0.6.13 起 15 主题）");
   assert(demoRes.drew, "demo 打断切换：点击另一机制立即重置播放（mood→drinks）");
   assert(demoRes.allOk, "demo 播放：全部主题全时段沙盘绘制扫描无异常" + (demoRes.err ? "（" + demoRes.err + "）" : ""));
+}
+
+// ---- v0.8.0 观察者交互与名册稳定 ID 契约 ----
+assert(html.includes('id="minimap-panel"') && html.includes('id="minimap-cv"') &&
+  html.includes('id="minimap-coords"'),
+  "构建产物含可折叠世界微缩图面板 #minimap-panel 与画布 #minimap-cv（v0.8.0）");
+assert(html.includes('id="roster-search"') && html.includes('id="roster-search-clear"'),
+  "构建产物含居民名册实时搜索框 #roster-search（v0.8.0）");
+assert(html.includes('id="log-filters"') && html.includes('data-cat="city"') &&
+  html.includes('data-cat="explore"') && html.includes('data-cat="eco"') && html.includes('data-cat="life"'),
+  "构建产物含世界纪事五分类筛选栏 #log-filters（v0.8.0）");
+assert(html.includes("v0.8.0"), "changelog 含 v0.8.0 整体优化条目");
+{
+  // 移除首名小人使 agents[0].id > 1（非数组下标 0），通过实时搜索触发名册条目渲染，核验搜索筛选与稳定实体 ID
+  const target = vm.runInContext("agents.shift(); ({ id: agents[0].id, name: agents[0].name })", entryCtx);
+  const searchEl = docStub.getElementById("roster-search");
+  searchEl.value = target.name;
+  if (searchEl._listeners.input) searchEl._listeners.input();
+  const rosterHtml = docStub.getElementById("roster-body").innerHTML;
+  assert(target.id > 0 && rosterHtml.includes("搜索结果") && rosterHtml.includes('data-id="' + target.id + '"') && !rosterHtml.includes('data-id="0"'),
+    "名册实时搜索与稳定 data-id=agent.id 生效（检索 " + target.name + " → id=" + target.id + "，v0.8.0 Iron Law #9）");
+}
+
+// ---- v0.9.0 四季徽记、世界图鉴与统计弹窗、沉浸观赏模式与 17 主题演示契约 ----
+assert(html.includes('id="stat-season"') && html.includes('id="atlas-btn"') &&
+  html.includes('id="atlas-modal"') && html.includes('id="atlas-cv"'),
+  "构建产物含顶栏季节徽记 #stat-season 与世界图鉴弹窗 #atlas-modal/#atlas-cv（v0.9.0）");
+assert(html.includes('id="zen-btn"') && html.includes('id="zen-exit"') && html.includes("zen-mode"),
+  "构建产物含沉浸观赏模式按钮 #zen-btn 与退出浮标 #zen-exit（v0.9.0）");
+assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百态条目");
+{
+  const v9Info = vm.runInContext(`({
+    build: BUILD_ID,
+    nTopics: DEMO_TOPICS.length,
+    hasSeasons: DEMO_TOPICS.some(t => t.id === "seasons"),
+    hasWonders: DEMO_TOPICS.some(t => t.id === "wonders"),
+  })`, entryCtx);
+  assert(v9Info.build === "v0.9.0" && v9Info.nTopics === 17 && v9Info.hasSeasons && v9Info.hasWonders,
+    "BUILD_ID=v0.9.0 且机制演示扩充至 17 主题（含 seasons/wonders）（v0.9.0）");
+
+  let uiOk = true, uiErr = "";
+  try {
+    const atlasModalEl = docStub.getElementById("atlas-modal");
+    const cls = new Set(["hidden"]);
+    atlasModalEl.classList = {
+      add: c => cls.add(c),
+      remove: c => cls.delete(c),
+      toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+      contains: c => cls.has(c),
+    };
+    const atlasBtn = docStub.getElementById("atlas-btn");
+    if (atlasBtn._listeners.click) atlasBtn._listeners.click();
+    const zenBtn = docStub.getElementById("zen-btn");
+    const zenExit = docStub.getElementById("zen-exit");
+    if (zenBtn._listeners.click) zenBtn._listeners.click();
+    if (zenExit._listeners.click) zenExit._listeners.click();
+  } catch (e) { uiOk = false; uiErr = e.message; }
+  const kpiHtml = docStub.getElementById("atlas-kpis").innerHTML;
+  const listHtml = docStub.getElementById("atlas-list").innerHTML;
+  assert(uiOk && kpiHtml.includes("总人口") && kpiHtml.includes("海上商贸") && listHtml.includes("星象台奇观"),
+    "世界图鉴弹窗打开渲染 KPI/趋势图/奇观名录与沉浸模式开关无异常（v0.9.0）" + (uiErr ? "（" + uiErr + "）" : ""));
 }
 
 process.exitCode = failed ? 1 : 0;

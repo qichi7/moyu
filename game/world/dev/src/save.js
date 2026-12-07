@@ -229,6 +229,12 @@ function saveExport() {
     caves: w.caves.map(dumpPlain),
     quarries: w.quarries.map(dumpPlain),
     sandpits: w.sandpits.map(dumpPlain),
+    bonfires: (w.bonfires || []).map(dumpPlain),
+    lighthouses: (w.lighthouses || []).map(dumpPlain),
+    windmills: (w.windmills || []).map(dumpPlain),
+    observatories: (w.observatories || []).map(dumpPlain),
+    tradeCount: w.tradeCount || 0,
+    history: (w.history || []).slice(-180).map(dumpPlain),
     ships: w.ships.map(s => {
       const d = dumpPlain(s);
       delete d.sailor; delete d.target;
@@ -245,10 +251,12 @@ function saveExport() {
     }),
     agents: agents.map(a => {
       const d = dumpPlain(a);
-      delete d.task; delete d.mount; delete d.rescuing;
+      delete d.task; delete d.mount; delete d.rescuing; delete d.friend;
       if (a.task) d.tid = a.task.id;
       if (a.mount) d.mcid = cidx.get(a.mount);
       if (a.rescuing) d.rcid = cidx.get(a.rescuing);
+      if (a.friend) d.frid = a.friend.id;
+      else if (a.friendId) d.frid = a.friendId;
       return d;
     }),
     creatures: creatures.map(c => {
@@ -286,9 +294,10 @@ const _AGENT_DEFAULTS = {
   face: "down", faceHoldT: 1, task: null, path: null, pi: 0, state: "idle",
   thinkCd: 0, phase: 0,   starving: false, speed: 1.7, adventure: 0.5, diligence: 0.5,
   age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null, mount: null,
+  friend: null, friendId: null, bonfireNear: false, friendNear: false,
 };
 const _CREATURE_DEFAULTS = {
-  dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0,
+  dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0, phase: 0,
   breedCd: 120, outputCd: 0, tameness: 0, riddenBy: null, migration: null, migNext: 0,
 };
 function hydrateAgent(a) {
@@ -375,6 +384,27 @@ function saveImport(data) {
   w.caves = (data.caves || []).map(o => Object.assign({}, o));
   w.quarries = (data.quarries || []).map(o => Object.assign({}, o));
   w.sandpits = (data.sandpits || []).map(o => Object.assign({}, o));
+  w.bonfires = (data.bonfires || []).map(o => Object.assign({}, o));
+  w.lighthouses = (data.lighthouses || []).map(o => Object.assign({}, o));
+  w.windmills = (data.windmills || []).map(o => Object.assign({}, o));
+  w.observatories = (data.observatories || []).map(o => Object.assign({}, o));
+  // 旧档兼容兜底：若存档无奇观列表但地图已有对应地标 tile，则从已生成 chunk 扫描补齐
+  if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories) {
+    for (const [k, c] of w.chunks) {
+      if (!c.gen) continue;
+      const p = k.split(",");
+      const bx = (+p[0]) * CHUNK, by = (+p[1]) * CHUNK;
+      for (let i = 0; i < CHUNK * CHUNK; i++) {
+        const tt = c.tiles[i];
+        if (tt === T.BONFIRE) w.bonfires.push({ x: bx + (i & 31), y: by + (i >> 5) });
+        else if (tt === T.LIGHTHOUSE) w.lighthouses.push({ x: bx + (i & 31), y: by + (i >> 5) });
+        else if (tt === T.WINDMILL) w.windmills.push({ x: bx + (i & 31), y: by + (i >> 5) });
+        else if (tt === T.OBSERVATORY) w.observatories.push({ x: bx + (i & 31), y: by + (i >> 5) });
+      }
+    }
+  }
+  w.tradeCount = data.tradeCount || 0;
+  w.history = (data.history || []).map(o => Object.assign({}, o));
   w.ships = (data.ships || []).map(o => Object.assign({}, o));
 
   tasks.list.length = 0;
@@ -402,7 +432,7 @@ function saveImport(data) {
     const a = Object.create(Agent.prototype);
     Object.assign(a, ad);
     hydrateAgent(a);
-    delete a.tid; delete a.mcid; delete a.rcid;
+    delete a.tid; delete a.mcid; delete a.rcid; delete a.frid;
     agents.push(a);
   }
 
@@ -416,6 +446,10 @@ function saveImport(data) {
     if ("tid" in d) a.task = tMap.get(d.tid) || null;
     if ("mcid" in d) a.mount = cMap.get(d.mcid) || null;
     if ("rcid" in d) a.rescuing = cMap.get(d.rcid) || null;
+    if ("frid" in d) {
+      a.friend = aMap.get(d.frid) || null;
+      a.friendId = a.friend ? a.friend.id : null;
+    }
   }
   for (let i = 0; i < cDump.length; i++) {
     const d = cDump[i], c = creatures[i];
@@ -448,11 +482,12 @@ function saveImport(data) {
   taskIdSeqSet(maxT + 1);
   if (data.rng !== undefined) rngRestore(data.rng);
 
-  // 失效清扫：联合库存缓存 / 缩略图 / 视口探索队列 / 受困动物扫描缓存（跨世界引用一律作废）
+  // 失效清扫：联合库存缓存 / 缩略图 / 视口探索队列 / 受困动物扫描缓存 / 规划器与日志节流时钟（防读旧档时光倒流导致节流锁死）
   jointStockDirty();
   for (const [, c] of w.chunks) c.thumbDirty = true;
   _exploreQueue.length = 0; _queued.clear();
-  _rescueScan.t = -9; _rescueScan.victim = null;
+  if (typeof simResetTimers === "function") simResetTimers(w.time);
+  if (typeof agentResetCaches === "function") agentResetCaches();
   _lastPond = null;
   return true;
 }

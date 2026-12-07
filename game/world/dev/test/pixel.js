@@ -704,5 +704,151 @@ if (gateField.skip) {
     gateField.deep + " 次，@x=" + gateField.pick.xC + ",y=" + gateField.pick.yB + "）");
 }
 
+// ---- 6. v0.8.0 飞禽相位零 rand 初始化、农田收获闪光、工坊炊烟与选中路线光影分支 ----
+const v080Res = vm.runInContext(`
+  (() => {
+    // 6a. Creature 构造初始化 phase 为有限数且不额外消耗 rand()（严格保持原 3 次 rand：age/moveCd/migNext）
+    const rng0 = rngSnapshot();
+    const bird = new Creature(world.store.x + 0.5, world.store.y + 0.5, "bird");
+    const rng1 = rngSnapshot();
+    const phaseOk = Number.isFinite(bird.phase) && (((rng1 - rng0) | 0) === ((0x6D2B79F5 * 3) | 0));
+    // 两个相差 π/6 秒的波浪时刻必覆盖 sin 正负两翼帧
+    const tA = (0.5 - bird.phase) / 6, tB = (0.5 + Math.PI - bird.phase) / 6;
+    creatures.push(bird);
+    camera.zoom = 6; camera.x = bird.x; camera.y = bird.y;
+    let c = __freshCtx(); drawScene(c, 1280, 800, null, bird, 0.5, tA);
+    const wingKeyA = __keyLast();
+    c = __freshCtx(); drawScene(c, 1280, 800, null, bird, 0.5, tB);
+    const wingKeyB = __keyLast();
+    creatures.pop();
+
+    // 6b. farm.flash 收获金色闪光生效且改变帧像素
+    const fx = world.store.x + 2, fy = world.store.y;
+    const oldTile = tileAt(fx, fy);
+    setTile(fx, fy, T.FARM);
+    const fm = { x: fx, y: fy, maturity: 1, flash: 0 };
+    world.farms.push(fm);
+    camera.zoom = 6; camera.x = fx + 0.5; camera.y = fy + 0.5;
+    c = __freshCtx(); drawScene(c, 1280, 800, null, null, 0.5, 1.0);
+    const noFlashKey = __keyLast();
+    fm.flash = 0.9;
+    c = __freshCtx(); drawScene(c, 1280, 800, null, null, 0.5, 1.0);
+    const flashKey = __keyLast();
+    world.farms.pop();
+    setTile(fx, fy, oldTile);
+
+    // 6c. 选中行进小人路径引导 + 暮色/夜景暖光 + 烘焙坊炊烟 + 航船尾迹无异常（不依赖 setLineDash）
+    let guideOk = true, guideErr = "";
+    try {
+      const a0 = agents.find(a => !a.dead);
+      const savedState = a0.state, savedPath = a0.path, savedPi = a0.pathIdx, savedTarget = a0.target, savedHome = a0.home;
+      a0.state = "walk";
+      a0.path = [{ x: Math.floor(a0.x) + 1, y: Math.floor(a0.y) }, { x: Math.floor(a0.x) + 2, y: Math.floor(a0.y) + 1 }];
+      a0.pathIdx = 0;
+      a0.target = { x: Math.floor(a0.x) + 2, y: Math.floor(a0.y) + 1 };
+      a0.home = world.houses[1] || world.houses[0];
+      setTile(fx, fy, T.ROASTERY);
+      const nx = world.store.x - 2, ny = world.store.y, oldTile2 = tileAt(nx, ny);
+      setTile(nx, ny, T.MOONBLOOM);
+      world.ships.push({ x: a0.x + 1, y: a0.y + 1, kind: "boat", vx: 0.8, vy: 0.4 });
+      camera.zoom = 3; camera.x = a0.x; camera.y = a0.y;
+      c = __freshCtx(); drawScene(c, 1280, 800, a0, null, 0.24, 2.5);   // 晨曦 twilight
+      c = __freshCtx(); drawScene(c, 1280, 800, a0, null, 0.92, 2.5);   // 深夜暖窗 + 夜光花晕
+      world.ships.pop();
+      setTile(fx, fy, oldTile);
+      setTile(nx, ny, oldTile2);
+      a0.state = savedState; a0.path = savedPath; a0.pathIdx = savedPi; a0.target = savedTarget; a0.home = savedHome;
+    } catch (e) { guideOk = false; guideErr = e.message; }
+
+    return { phaseOk, wingDiff: wingKeyA !== wingKeyB, flashDiff: noFlashKey !== flashKey, guideOk, guideErr };
+  })()
+`, ctx);
+assert(v080Res.phaseOk && v080Res.wingDiff,
+  "飞禽相位（v0.8.0）：Creature.phase 零 rand 初始化且正负相位两翼帧正常切换");
+assert(v080Res.flashDiff,
+  "农田收获闪光（v0.8.0）：farm.flash > 0 驱动金色高光叠加生效");
+assert(v080Res.guideOk,
+  "路线引导/晨昏暮色/夜窗光晕/炊烟尾迹渲染无异常（v0.8.0）" + (v080Res.guideErr ? "（" + v080Res.guideErr + "）" : ""));
+
+// ---- 7. v0.9.0 四大奇观点阵、条纹商船、四季生态贴花与昼夜动态光影渲染 ----
+assert(vm.runInContext(`
+  [T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY].every(tl => {
+    const r = sprStats(buildingSprite(tl, 0));
+    return r.opaque >= 60 && r.colors >= 3;
+  })
+`, ctx), "四大奇观地标 buildingSprite（篝火广场/海岸灯塔/风车磨坊/星象台）全部非空（≥60px，v0.9.0）");
+assert(vm.runInContext(`
+  ["merchant", "merchantH"].every(k => {
+    const r = sprStats(shipSprite(k));
+    return r.opaque >= 40 && r.colors >= 3;
+  }) && __bufKey(shipSprite("merchant")) !== __bufKey(shipSprite("ship"))
+`, ctx), "城际远洋商船 shipSprite（merchant/merchantH）烘焙非空且区别于探索帆船（v0.9.0）");
+assert(vm.runInContext(`
+  [springFlowerSprite, autumnCapSprite, reefSprite].every(fn =>
+    [0, 1, 2].every(v => sprStats(fn(v)).opaque > 0) &&
+    new Set([0, 1, 2].map(v => __bufKey(fn(v)))).size === 3)
+`, ctx), "四季与浅海贴花（springFlowerSprite/autumnCapSprite/reefSprite）各 3 变体非空且互异（v0.9.0）");
+
+const v090Render = vm.runInContext(`
+  (() => {
+    const sx = world.store.x, sy = world.store.y;
+    const spots = [
+      { x: sx + 2, y: sy + 1, t: T.BONFIRE, arr: world.bonfires },
+      { x: sx - 2, y: sy + 1, t: T.LIGHTHOUSE, arr: world.lighthouses },
+      { x: sx + 2, y: sy - 1, t: T.WINDMILL, arr: world.windmills },
+      { x: sx - 2, y: sy - 1, t: T.OBSERVATORY, arr: world.observatories },
+    ];
+    const savedTiles = spots.map(p => tileAt(p.x, p.y));
+    for (const p of spots) { setTile(p.x, p.y, p.t); p.arr.push({ x: p.x, y: p.y }); }
+    const savedTime = world.time;
+    const a0 = agents.find(a => !a.dead);
+    const savedFn = a0.friendNear, savedBn = a0.bonfireNear, savedCh = a0.cheerT;
+    a0.friendNear = true; a0.bonfireNear = true; a0.cheerT = 12;
+    world.ships.push({
+      x: sx + 1.5, y: sy + 2.5, ang: 0.4, trade: true, state: "trading",
+      toX: sx + 8, toY: sy + 5, cargoItem: "food", cargoAmt: 16,
+    });
+    const seasonKeys = [];
+    let ok = true, err = "", nightArcDelta = 0;
+    try {
+      camera.zoom = 3; camera.x = sx; camera.y = sy;
+      // 四个季节正午帧（月份 1/4/7/10 → spring/summer/autumn/winter）：太阳斜影/风车旋转/商船航线虚点/四季粒子
+      for (const m of [1, 4, 7, 10]) {
+        world.time = m * SIM.DAY_LEN + 20;
+        const c = __freshCtx();
+        drawScene(c, 1280, 800, a0, null, 0.42, 3.2);
+        seasonKeys.push(__keyLast());
+      }
+      // 夏夜帧（星空虚空 + 萤火虫 + 篝火暖晕 + 灯塔 360° 探照光锥 + 星象台星轨）
+      world.time = 4 * SIM.DAY_LEN + 75;
+      const countNightArcs = (withLh) => {
+        setTile(spots[1].x, spots[1].y, withLh ? T.LIGHTHOUSE : T.GRASS);
+        const c = __freshCtx();
+        let arcs = 0;
+        const wrapped = new Proxy(c, {
+          get(t, k) {
+            if (k === "arc") return (...a) => { arcs++; return t.arc(...a); };
+            const v = t[k];
+            return typeof v === "function" ? v.bind(t) : v;
+          },
+        });
+        drawScene(wrapped, 1280, 800, a0, null, 0.92, 4.1);
+        return arcs;
+      };
+      nightArcDelta = countNightArcs(true) - countNightArcs(false);
+    } catch (e) { ok = false; err = e.message; }
+    world.ships.pop();
+    a0.friendNear = savedFn; a0.bonfireNear = savedBn; a0.cheerT = savedCh;
+    world.time = savedTime;
+    spots.forEach((p, i) => { setTile(p.x, p.y, savedTiles[i]); p.arr.pop(); });
+    return { ok, err, distinctSeasons: new Set(seasonKeys).size, nightArcDelta };
+  })()
+`, ctx);
+assert(v090Render.ok && v090Render.distinctSeasons >= 3,
+  "四季与奇观场景帧（v0.9.0）：春夏秋冬昼夜光影/太阳斜影/风车桨叶/商船航线/微表情气泡渲染无异常（季节互异帧=" +
+  v090Render.distinctSeasons + "/4）" + (v090Render.err ? "（" + v090Render.err + "）" : ""));
+assert(v090Render.nightArcDelta >= 2,
+  "海岸灯塔夜间探照光锥（v0.9.0）：night>0.2 时驱动旋转扇形光束与灯室高光（arc +" + v090Render.nightArcDelta + "）");
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

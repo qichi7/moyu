@@ -1,8 +1,8 @@
 "use strict";
-// ============ 主入口：主循环 / 相机输入 / UI ============
+// ============ 主入口：主循环 / 相机输入 / 纯观察者 UI / 微缩图导航 ============
 
 (function main() {
-  const el = id => document.getElementById(id);   // DOM 快捷查找，全文件唯一定义（必须先于所有使用）
+  const el = id => document.getElementById(id);   // DOM 快捷查找，全文件唯一定义（必须先于所有使用，防 TDZ）
   const canvas = el("cv");
   const ctx = canvas.getContext("2d");
   let CW = 0, CH = 0;
@@ -21,15 +21,18 @@
   window.addEventListener("resize", resize);
   resize();
 
+  // ---- HTML 转义（防特殊字符破坏面板结构） ----
+  const escHtml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
   // ---- 相机输入（Pointer Events：统一鼠标与触摸；单指拖拽/点按拾取，双指捏合缩放） ----
   let dragging = false, lastMX = 0, lastMY = 0;
   let downX = 0, downY = 0, downT = 0;   // 用于区分拖拽与点按
-  let camTween = null;        // 回原点的平滑飞行
+  let camTween = null;        // 平滑飞行插值状态
   const pointers = new Map(); // 活动指针表（多指捏合）
   let pinchDist = 0;
 
   canvas.addEventListener("pointerdown", e => {
-    canvas.setPointerCapture(e.pointerId);
+    if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     camTween = null;
     followMode = false; syncFollowBtn();   // 用户拖动视角即退出跟随
@@ -98,17 +101,17 @@
 
   // 滑动轴与滚轮双向同步
   function syncZoomUI() {
-    const sl = document.getElementById("zoom-slider");
+    const sl = el("zoom-slider");
     if (sl && +sl.value !== camera.zoom) sl.value = camera.zoom.toFixed(2);
-    const zl = document.getElementById("zoom-label");
+    const zl = el("zoom-label");
     if (zl) zl.textContent = camera.zoom.toFixed(1) + "×";
   }
-  const zoomSlider = document.getElementById("zoom-slider");
+  const zoomSlider = el("zoom-slider");
   if (zoomSlider) {
     zoomSlider.addEventListener("input", () => applyZoom(+zoomSlider.value, CW / 2, CH / 2));
   }
 
-  // 无限地图：相机不做边界限制（迷路可用「回原点」）
+  // 无限地图：相机不做边界限制（迷路可用「回原点」或微缩图点击归位）
   function clampCam() {}
 
   // ---- 速度控制 ----
@@ -119,18 +122,10 @@
     for (const k in speedBtns) speedBtns[k].classList.toggle("active", +k === v);
   }
   ["pause", "s1", "s2", "s10", "s100", "s1000"].forEach(id => {
-    const b = document.getElementById(id);
+    const b = el(id);
     if (!b) return;
     speedBtns[b.dataset.v] = b;
     b.addEventListener("click", () => { sfx.play("click"); setSpeed(+b.dataset.v); });
-  });
-  window.addEventListener("keydown", e => {
-    if (e.code === "Space") { e.preventDefault(); setSpeed(speed === 0 ? 1 : 0); }
-    if (e.key === "1") setSpeed(1);
-    if (e.key === "2") setSpeed(2);
-    if (e.key === "3") setSpeed(10);
-    if (e.key === "4") setSpeed(100);
-    if (e.key === "5") setSpeed(1000);
   });
 
   // ---- 音效：首次手势解锁 AudioContext（浏览器自动播放策略） ----
@@ -139,20 +134,22 @@
   window.addEventListener("keydown", ensureAudio);
 
   // ---- 回原点：平滑飞行（easeInOutCubic，zoom 同步缓动） ----
-  const goHomeBtn = el("go-home");
-  if (goHomeBtn) {
-    goHomeBtn.addEventListener("click", () => {
-      const dist = Math.hypot(camera.x, camera.y);
-      camTween = {
-        x0: camera.x, y0: camera.y, x1: 0, y1: 0,
-        z0: camera.zoom, z1: Math.max(camera.zoom, 1.2), t: 0,
-        dur: Math.min(2.6, 0.5 + dist / 300),
-      };
-      sfx.play("click");
-    });
+  function flyHome() {
+    followMode = false; syncFollowBtn();
+    const tx = world.store ? world.store.x : 0;
+    const ty = world.store ? world.store.y : 0;
+    const dist = Math.hypot(camera.x - tx, camera.y - ty);
+    camTween = {
+      x0: camera.x, y0: camera.y, x1: tx, y1: ty,
+      z0: camera.zoom, z1: Math.max(camera.zoom, 1.2), t: 0,
+      dur: Math.min(2.6, 0.5 + dist / 300),
+    };
+    sfx.play("click");
   }
+  const goHomeBtn = el("go-home");
+  if (goHomeBtn) goHomeBtn.addEventListener("click", flyHome);
 
-  const sfxBtn = document.getElementById("sfx-toggle");
+  const sfxBtn = el("sfx-toggle");
   if (sfxBtn) {
     sfxBtn.addEventListener("click", () => {
       const m = sfx.toggle();
@@ -167,7 +164,6 @@
   syncZoomUI();
 
   // ---- 主循环：固定步长模拟 ----
-  // 步进上限按速度分档：1000× 允许每帧千步（帧率下降换取模拟吞吐），同时截断积压防螺旋
   const STEP = 1 / 30;
   let acc = 0, lastT = performance.now();
   let simStepsAcc = 0, rateCd = 0, rateVal = 0;   // 实际速率统计（sim 秒/真实秒，0.5s 刷新）
@@ -181,10 +177,7 @@
     const realDt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     acc += realDt * speed;
-    // 步进上限按速度分档：1000× 允许每帧千步（帧率下降换取模拟吞吐），同时截断积压防螺旋
     const maxSteps = speed > 100 ? 1200 : speed > 10 ? 240 : 12;
-    // 帧预算制：每帧模拟最多消耗 ~6ms CPU（每 16 步查一次表），超预算即停、丢弃剩余积压——
-    // 高倍速语义变为"尽力而为"（HUD 显示实际速率），换取帧率锁定与机身不持续满载
     let n = 0;
     if (speed > 0) {
       const t0 = performance.now();
@@ -194,10 +187,10 @@
         if ((n & 15) === 0 && performance.now() - t0 > 6) break;
       }
     }
-    if (n === 0 && acc >= STEP) { simUpdate(STEP); acc -= STEP; }   // 保底：预算恒超的环境（stub 时钟）也要走时间
+    if (n === 0 && acc >= STEP) { simUpdate(STEP); acc -= STEP; }   // 保底：stub 时钟环境也要推进时间
     if (acc > STEP * maxSteps) acc = STEP * maxSteps;
     simStepsAcc += n;
-    SCHED.decideBudget = speed > 10 ? 20 : Infinity;   // 高倍速下决策轮询（见 agent.thinkCd）
+    SCHED.decideBudget = speed > 10 ? 24 : Infinity;   // 高倍速下决策轮询（见 agent.thinkCd）
 
     // 视觉昼夜：增速封顶 10×
     visualTod = (visualTod + realDt * Math.min(speed, 10) / SIM.DAY_LEN) % 1;
@@ -208,7 +201,7 @@
     const phase = isDaytime() ? "day" : "night";
     if (phase !== lastPhase) { lastPhase = phase; sfx.play(phase === "night" ? "dusk" : "dawn"); }
 
-    // 相机飞行：easeInOutCubic —— 先慢加速、中段飞驰、末端缓缓减速落定（zoom 同步）
+    // 相机飞行：easeInOutCubic
     if (camTween) {
       camTween.t += realDt / camTween.dur;
       const u = Math.min(1, camTween.t);
@@ -222,21 +215,23 @@
 
     // 跟随视角：相机平滑锁定选中对象（camTween 飞行期间让位，落地后接管）
     if (followMode && !camTween) {
-      const t = selectedAgent || selectedCreature;
+      const t = selectedAgent || selectedCreature || selectedShip;
       if (t) {
-        const k = 1 - Math.exp(-6 * realDt);   // 指数平滑追踪，约 0.5s 收敛到视野中心
+        const k = 1 - Math.exp(-6 * realDt);
         camera.x += (t.x - camera.x) * k;
         camera.y += (t.y - camera.y) * k;
       }
     }
 
-    // 高倍速下渲染隔帧（模拟照跑）：GPU/合成减半，视觉在 100×+ 快进中无可感知差异
+    // 高倍速下渲染隔帧（模拟照跑）
     renderFlip = !renderFlip;
     if (speed <= 100 || renderFlip) drawScene(ctx, CW, CH, selectedAgent, selectedCreature, visualTod, waveT);
     updateHud(realDt);
     updateInfoPanel(realDt);
     updateRoster(realDt);
     updateActivity(realDt);
+    updateMinimap(realDt);
+    updateAtlas(realDt);
     // 死亡广播 8 秒自动收起（真实秒，与倍速无关）
     if (deathBcd > 0) {
       deathBcd -= realDt;
@@ -248,21 +243,99 @@
   }
   requestAnimationFrame(frame);
 
-  // ---- HUD ----
+  // ---- HUD 与世界纪事（支持五分类筛选 + 坐标/地名一键飞达 + 季节徽记） ----
   const hud = {
     pop: el("stat-pop"), food: el("stat-food"), houses: el("stat-houses"),
-    date: el("stat-date"), clock: el("stat-clock"), logs: el("logs"),
+    date: el("stat-date"), season: el("stat-season"), clock: el("stat-clock"), logs: el("logs"),
     build: el("build-id"), era: el("stat-era"),
     rate: el("stat-rate"), rateBox: el("rate-box"),
   };
+  const SEASON_COLOR = { spring: "#9be07a", summer: "#6fd8c8", autumn: "#f0a858", winter: "#a8ccf8" };
   let lastLogSeq = -1, hudCd = 0;
+  let logCategory = "all";
+
+  // 纪事分类判定（纯观察层派生，不触碰 world.logs 数据结构）
+  const _LOG_CAT_RE = {
+    city: /粮仓|新居|农田|咖啡田|木桥|大桥|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席/,
+    explore: /探险|探索|未知|命名|渡海|航海|扬帆|靠岸|救援船|渔船|商船|边疆|原住民|河流|新地/,
+    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|灌溉|一只年迈的|立春|立夏|立秋|立冬/,
+    life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|转职|挨饿|饥荒|挚友/,
+  };
+  function matchLogCat(text, cat) {
+    if (cat === "all" || !_LOG_CAT_RE[cat]) return true;
+    return _LOG_CAT_RE[cat].test(text);
+  }
+
+  // 将纪事中的 (x,y) 坐标与「聚落/岛屿名」渲染为可点击飞达锚点
+  function formatLogHtml(text) {
+    const placeMap = new Map();
+    for (let i = 0; i < world.settlements.length; i++) {
+      const s = world.settlements[i];
+      if (s.name) placeMap.set(s.name, { x: s.x, y: s.y });
+    }
+    for (let i = 0; i < world.islands.length; i++) {
+      const o = world.islands[i];
+      if (o.name && !placeMap.has(o.name)) placeMap.set(o.name, { x: o.x, y: o.y });
+    }
+    let safe = escHtml(text);
+    safe = safe.replace(/\((-?\d+),\s*(-?\d+)\)/g, (_, sx, sy) =>
+      `<span class="log-loc" data-fx="${sx}" data-fy="${sy}" title="点击飞往 (${sx}, ${sy})">(${sx},${sy})</span>`);
+    safe = safe.replace(/「([^」]+)」/g, (full, name) => {
+      const pos = placeMap.get(name);
+      if (!pos) return full;
+      return `「<span class="log-loc" data-fx="${pos.x}" data-fy="${pos.y}" title="点击飞往 ${name}">${name}</span>」`;
+    });
+    return safe;
+  }
+
+  function formatSimDate(simT) {
+    const d = Math.floor((simT || 0) / SIM.DAY_LEN);
+    return `${Math.floor(d / SIM.YEAR_DAYS) + 1}年${d % SIM.YEAR_DAYS + 1}月`;
+  }
+
+  function renderLogs() {
+    if (!hud.logs) return;
+    const filtered = logCategory === "all"
+      ? world.logs
+      : world.logs.filter(l => matchLogCat(l.text, logCategory));
+    if (!filtered.length) {
+      hud.logs.innerHTML = `<div class="log-empty">暂无该分类纪事</div>`;
+      return;
+    }
+    hud.logs.innerHTML = filtered
+      .map(l => {
+        const dNum = Math.floor(l.t / SIM.DAY_LEN) + 1;
+        return `<div class="log-line"><span class="log-t" title="第 ${dNum} 天">${formatSimDate(l.t)}</span>${formatLogHtml(l.text)}</div>`;
+      })
+      .join("");
+  }
+
+  const logFiltersEl = el("log-filters");
+  if (logFiltersEl) {
+    logFiltersEl.addEventListener("click", e => {
+      const tab = e.target.closest ? e.target.closest(".log-tab") : null;
+      if (!tab || !tab.dataset.cat) return;
+      sfx.play("click");
+      logCategory = tab.dataset.cat;
+      if (logFiltersEl.querySelectorAll) {
+        logFiltersEl.querySelectorAll(".log-tab").forEach(n => n.classList.toggle("active", n === tab));
+      }
+      renderLogs();
+    });
+  }
+  if (hud.logs) {
+    hud.logs.addEventListener("click", e => {
+      const loc = e.target.closest ? e.target.closest(".log-loc") : null;
+      if (!loc) return;
+      flyTo(+loc.dataset.fx, +loc.dataset.fy);
+    });
+  }
 
   function updateHud(dt) {
     hudCd -= dt;
     if (hudCd > 0) return;
     hudCd = 0.25;
 
-    // 实际速率：高倍速帧预算制下显示真实模拟速率（sim 秒/真实秒）
     rateCd -= 0.25;
     if (rateCd <= 0) {
       rateCd = 0.5;
@@ -277,28 +350,28 @@
     hud.pop.textContent = agents.length;
     hud.food.textContent = Math.floor(totalFood());
     hud.houses.textContent = world.houses.length;
-    // 历法：1 昼夜 = 1 个月，12 昼夜 = 1 年
     const totalDays = Math.floor(world.time / SIM.DAY_LEN);
     hud.date.textContent = (Math.floor(totalDays / SIM.YEAR_DAYS) + 1) + "年" + (totalDays % SIM.YEAR_DAYS + 1) + "月";
+    if (hud.season && typeof seasonOf === "function") {
+      const sk = seasonOf(world.time);
+      hud.season.textContent = (typeof SEASON_NAMES !== "undefined" && SEASON_NAMES[sk]) || "春";
+      hud.season.style.color = SEASON_COLOR[sk] || "#9be07a";
+    }
     hud.era.textContent = ERAS[world.era].name;
     const tod = world.timeOfDay;
     const hh = String(Math.floor(tod * 24)).padStart(2, "0");
     const mm = String(Math.floor((tod * 24 % 1) * 60)).padStart(2, "0");
     hud.clock.textContent = `${isDaytime() ? "☀" : "☾"} ${hh}:${mm}`;
 
-    // 日志刷新判据用单调计数器 logSeq：logs 截断到 200 条后 length 恒定，
-    // 旧 length 判据会导致面板永久停更（logSeq 未接入时容错回退 length）
     const logSeq = world.logSeq || world.logs.length;
     if (logSeq !== lastLogSeq) {
       lastLogSeq = logSeq;
-      hud.logs.innerHTML = world.logs
-        .map(l => `<div class="log-line"><span class="log-t">D${Math.floor(l.t / SIM.DAY_LEN) + 1}</span>${l.text}</div>`)
-        .join("");
+      renderLogs();
     }
   }
   hud.build.textContent = BUILD_ID;
 
-  // ---- 死亡广播（v0.6.3）：任意选中的居民或动物，信息框打开即广播 → 全屏横幅昭告姓名/死因/地点/时间，8 秒自动收起 ----
+  // ---- 死亡广播（v0.6.3） ----
   let deathBcd = 0;
   function showDeathBroadcast(a) {
     const box = el("death-broadcast");
@@ -314,9 +387,9 @@
     const s = settleOf(a.x, a.y);
     if (s) place = s.name;
     box.innerHTML = `<div class="db-title">讣 告</div>` +
-      `<div class="db-name">${a.name || ("一只" + (CREATURE_META[a.type] ? CREATURE_META[a.type].name : "生物"))}</div>` +
-      `<div class="db-line">${a.deathReason || "与世长辞"}（享年 ${Math.floor(a.age)} 岁）</div>` +
-      `<div class="db-line">卒于 ${place} · 第${Math.floor(totalDays / SIM.YEAR_DAYS) + 1}年第${totalDays % SIM.YEAR_DAYS + 1}月 ${hh}:${mm}</div>` +
+      `<div class="db-name">${escHtml(a.name || ("一只" + (CREATURE_META[a.type] ? CREATURE_META[a.type].name : "生物")))}</div>` +
+      `<div class="db-line">${escHtml(a.deathReason || "与世长辞")}（享年 ${Math.floor(a.age)} 岁）</div>` +
+      `<div class="db-line">卒于 ${escHtml(place)} · 第${Math.floor(totalDays / SIM.YEAR_DAYS) + 1}年第${totalDays % SIM.YEAR_DAYS + 1}月 ${hh}:${mm}</div>` +
       `<div class="db-hint">—— 点击任意处致哀 ——</div>`;
     box.classList.remove("hidden");
     deathBcd = 8;
@@ -328,36 +401,43 @@
   const infoPanel = el("info-panel"), infoBody = el("info-body"), infoClose = el("info-close");
   let selectedAgent = null;
   let selectedCreature = null;
-  let followMode = false;   // 视角跟随：相机平滑锁定选中生物
-  let infoCd = 0;   // 跟随面板内容刷新节流
+  let selectedShip = null;
+  let followMode = false;   // 视角跟随：相机平滑锁定选中目标
+  let infoCd = 0;
 
-    infoClose.addEventListener("click", () => {
+  function clearSelection() {
     selectedAgent = null;
     selectedCreature = null;
+    selectedShip = null;
     followMode = false;
     infoPanel.classList.add("hidden");
-  });
+    syncFollowBtn();
+  }
+  infoClose.addEventListener("click", clearSelection);
+  if (infoBody) {
+    infoBody.addEventListener("click", e => {
+      const fl = e.target.closest ? e.target.closest("[data-fid]") : null;
+      if (!fl) return;
+      const target = agents.find(x => !x.dead && x.id === +fl.dataset.fid);
+      if (target) focusAgent(target);
+    });
+  }
 
-  // 跟随视角开关（信息框上的按钮 / 快捷键 F）
   const followBtn = el("follow-btn");
   function syncFollowBtn() {
     if (!followBtn) return;
+    const hasTarget = !!(selectedAgent || selectedCreature || selectedShip);
     followBtn.textContent = followMode ? "停止跟随" : "跟随视角";
     followBtn.classList.toggle("active", followMode);
-    followBtn.style.display = (selectedAgent || selectedCreature) ? "" : "none";
+    followBtn.style.display = hasTarget ? "" : "none";
   }
   if (followBtn) {
     followBtn.addEventListener("click", () => {
-      followMode = !followMode && !!(selectedAgent || selectedCreature);
+      followMode = !followMode && !!(selectedAgent || selectedCreature || selectedShip);
       sfx.play("click");
       syncFollowBtn();
     });
   }
-  window.addEventListener("keydown", e => {
-    if (e.key === "f" || e.key === "F") {
-      if (selectedAgent || selectedCreature) { followMode = !followMode; syncFollowBtn(); }
-    }
-  });
 
   const screenToTile = (cx, cy) => {
     const s = TILE_PX * camera.zoom;
@@ -367,27 +447,11 @@
     };
   };
 
-  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车" };
+  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台" };
   const STATE_CN = { walk: "赶路中", eat: "进食", sleep: "酣睡", work: "干活", idle: "闲逛", voyage: "航海中", drink: "喝水", play: "游玩中" };
   const SETTLE_CN = ["定居点", "村庄", "城镇", "城市"];
-
-  // ---- 信息档位命名 ----
-  const hungerTier = h => h > 75 ? "吃饱了" : h > 50 ? "不饿" : h > 25 ? "有点饿" : h > 10 ? "饥饿" : "危在旦夕";
-  const energyTier = e => e > 65 ? "精力充沛" : e > 30 ? "有些疲惫" : "筋疲力尽";
-  // 渴值档位：thirst(0-100) 越高越水润，≤10 已是干渴难忍（与饥饿"危在旦夕"同级的最终档）
-  const thirstTier = th => th > 75 ? "水润" : th > 50 ? "不渴" : th > 25 ? "有点渴" : th > 10 ? "口渴" : "干渴难忍";
-  // 心情档位（v0.5.0）：mood(0-100) 越高越开心，≤10 濒临抑郁边缘
-  const moodTier = m => m > 75 ? "乐呵呵" : m > 50 ? "心情不错" : m > 25 ? "闷闷不乐" : m > 10 ? "郁郁寡欢" : "濒临崩溃";
-  const adventureTier = v => v > 0.75 ? "天生探险家" : v > 0.5 ? "向往外面" : v > 0.25 ? "安分守己" : "家里蹲";
-  const diligenceTier = v => v > 0.8 ? "工作狂" : v > 0.55 ? "勤快" : v > 0.3 ? "随大流" : "偷奸耍滑";
-  const healthTier = a => a.sick ? "生病了" : hungerTier(a.hunger) === "危在旦夕" || energyTier(a.energy) === "筋疲力尽" ? "状态很差" : "健康";
-  const ageTier = (age, species) => {
-    const sp = SPECIES_AGE[species || "human"];
-    if (age < sp.stages[0]) return "幼年";
-    if (age < sp.stages[1]) return "青年";
-    if (age < sp.stages[2]) return "中年";
-    return "老年";
-  };
+  const SHIP_STATE_CN = { sailing: "远航开拓中", return: "调头返航中", stranded: "补给耗尽 · 待援", rescue: "驰援送粮中", fishing: "近海捕捞中", fishingReturn: "满舱归港中", trading: "跨海商贸航行中", docked: "停泊休整" };
+  const CLIMATE_CN = { snow: "北境寒带", drought: "南境旱带", temperate: "温带" };
 
   function settleOf(x, y) {
     for (const s of world.settlements) {
@@ -395,76 +459,206 @@
     }
     return null;
   }
+  function settlementScoreOf(s) {
+    let score = 0;
+    for (let i = 0; i < world.houses.length; i++) {
+      const h = world.houses[i];
+      if (Math.abs(h.x - s.x) + Math.abs(h.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 3;
+    }
+    for (let i = 0; i < world.farms.length; i++) {
+      const f = world.farms[i];
+      if (Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 2;
+    }
+    if (world.bonfires) for (const b of world.bonfires) if (Math.abs(b.x - s.x) + Math.abs(b.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 3;
+    if (world.windmills) for (const w of world.windmills) if (Math.abs(w.x - s.x) + Math.abs(w.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
+    if (world.lighthouses) for (const l of world.lighthouses) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 4;
+    if (world.observatories) for (const ob of world.observatories) if (Math.abs(ob.x - s.x) + Math.abs(ob.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
+    return score;
+  }
 
   function showPanel(title, html, px, py) {
     infoBody.innerHTML = `<div class="ip-title">${title}</div>${html}`;
     infoPanel.classList.remove("hidden");
-    infoPanel.style.left = Math.min(CW - 230, px + 14) + "px";
-    infoPanel.style.top = Math.max(70, Math.min(CH - 160, py - 20)) + "px";
-    syncFollowBtn();   // 面板打开时同步跟随按钮（否则死亡清理等残留的 display:none 会带到下一个面板）
+    infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 14)) + "px";
+    infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 20)) + "px";
+    syncFollowBtn();
   }
 
   function handlePick(e) {
-    const { x: tx, y: ty } = screenToTile(e.clientX, e.clientY);
+    const s = TILE_PX * camera.zoom;
+    const wx = (e.clientX - CW / 2) / s + camera.x;
+    const wy = (e.clientY - CH / 2) / s + camera.y;
+    const tx = Math.floor(wx), ty = Math.floor(wy);
     if (!inWorld(tx, ty)) return;
-    // 拾取优先级：小人 > 动物 > 地块
-    let best = null, bestD = 0.8;
+    // 拾取优先级：小人 > 海上船只 > 动物 > 地块
+    let best = null, bestD = 0.85;
     for (const a of agents) {
-      const d = Math.hypot(a.x - (tx + 0.5), a.y - (ty + 0.5));
+      if (a.dead) continue;
+      const d = Math.hypot(a.x - wx, a.y - wy);
       if (d < bestD) { bestD = d; best = a; }
     }
     if (best) {
-      selectedCreature = null;
+      selectedCreature = null; selectedShip = null;
       selectedAgent = best;
+      infoCd = 0;
       showAgentPanel(best, e.clientX, e.clientY);
       return;
     }
-    let bestC = null, bestCD = 0.8;
+    let bestS = null, bestSD = 1.05;
+    for (const sh of world.ships) {
+      const d = Math.hypot(sh.x - wx, sh.y - wy);
+      if (d < bestSD) { bestSD = d; bestS = sh; }
+    }
+    if (bestS) {
+      selectedAgent = null; selectedCreature = null;
+      selectedShip = bestS;
+      infoCd = 0;
+      showShipPanel(bestS);
+      return;
+    }
+    let bestC = null, bestCD = 0.85;
     for (const c of creatures) {
-      if (c.dead) continue;
-      const d = Math.hypot(c.x - (tx + 0.5), c.y - (ty + 0.5));
+      if (c.dead || c.carriedBy) continue;
+      const d = Math.hypot(c.x - wx, c.y - wy);
       if (d < bestCD) { bestCD = d; bestC = c; }
     }
     if (bestC) {
-      selectedAgent = null;
+      selectedAgent = null; selectedShip = null;
       selectedCreature = bestC;
       infoCd = 0;
       showCreaturePanel(bestC);
       return;
     }
-    selectedAgent = null;
-    selectedCreature = null;
+    selectedAgent = null; selectedCreature = null; selectedShip = null;
+    followMode = false;
     showTilePanel(tx, ty, e.clientX, e.clientY);
+  }
+
+  function shipKindName(sh) {
+    if (sh.trade) return "城际商船";
+    if (sh.boat) return "近海渔船";
+    if (sh.state === "rescue") return "海上救援船";
+    return "远航帆船";
+  }
+
+  function shipPanelHtml(sh) {
+    const stText = SHIP_STATE_CN[sh.state] || sh.state;
+    let envTag = "正常海况";
+    if (typeof shipEnvMul === "function") {
+      const m = shipEnvMul(sh, Math.cos(sh.ang || 0), Math.sin(sh.ang || 0));
+      if (m > 1.03) envTag = `顺流助航 ×${m.toFixed(2)}`;
+      else if (m < 0.97) envTag = `逆流/风浪/浮冰 ×${m.toFixed(2)}`;
+    }
+    if (typeof lighthouseNear === "function" && lighthouseNear(sh.x, sh.y)) {
+      envTag += ` · 灯塔领航 ×${SIM.LIGHTHOUSE_SHIP_FAST}`;
+    }
+    if (sh.trade) {
+      const itemCn = (typeof TRADE_ITEM_CN !== "undefined" && TRADE_ITEM_CN[sh.cargoItem]) || sh.cargoItem || "物资";
+      const rem = sh.toX !== undefined ? Math.ceil(Math.hypot(sh.toX - sh.x, sh.toY - sh.y)) : 0;
+      return `<div class="ip-line">状态：<b>${stText}</b></div>` +
+        `<div class="ip-line">航线：<b>${escHtml(sh.fromName || "出发港")} → ${escHtml(sh.toName || "目的港")}</b></div>` +
+        `<div class="ip-line">货舱：<b>${itemCn} ×${sh.cargoAmt || 0}</b>${sh.state === "trading" ? `（余 ${rem} 格）` : ""}</div>` +
+        `<div class="ip-line">海况：${envTag}</div>`;
+    }
+    const sailorLine = sh.sailor && !sh.sailor.dead
+      ? `掌舵：<b>${escHtml(sh.sailor.name)}</b>（${JOBS_CN[sh.sailor.job] || sh.sailor.job}）`
+      : "掌舵：无人值守 / 补给船队";
+    const cargoLine = sh.boat
+      ? `渔舱：<b>${Math.floor(sh.hold || 0)} / ${SIM.BOAT_HOLD_CAP}</b> 粮`
+      : `粮草补给：<b>${Math.max(0, sh.prov || 0).toFixed(1)}</b>（航程 ${Math.floor(sh.dist || 0)} 格）`;
+    return `<div class="ip-line">状态：<b>${stText}</b></div>` +
+      `<div class="ip-line">${sailorLine}</div>` +
+      `<div class="ip-line">${cargoLine}</div>` +
+      `<div class="ip-line">海况：${envTag}</div>`;
+  }
+
+  function showShipPanel(sh) {
+    const s = TILE_PX * camera.zoom;
+    const px = CW / 2 + (sh.x - camera.x) * s;
+    const py = CH / 2 + (sh.y - camera.y) * s;
+    showPanel(shipKindName(sh), shipPanelHtml(sh), px, py);
   }
 
   function showTilePanel(tx, ty, cx, cy) {
     const t = tileAt(tx, ty);
     const meta = TILE_META[t];
-    // 人工水格：EXCAV 挖出来的显示为池塘（水源），天然水仍叫浅海——池塘优先于河流
-    // 河流：carveRiver 标记的水格（world.rivers 可能尚未接入，需容错）
+    const farm = t === T.FARM ? world.farms.find(k => k.x === tx && k.y === ty) : null;
+    const isCoffee = !!(farm && farm.crop === "coffee");
     let name;
     if (t === T.WATER && world.ponds.has(tx + "," + ty)) name = "池塘 · 水源";
     else if (t === T.WATER && world.rivers && world.rivers.has(tx + "," + ty)) name = "河流 · 水源";
-    else name = meta ? meta.name : "建筑";   // 新建筑 tile 的 TILE_META 未落地时兜底
+    else if (isCoffee) name = "咖啡田";
+    else name = meta ? meta.name : "建筑";
+
     const lines = [];
-    // 所属地区：岛屿归属 + 聚落辖区
     for (const o of world.islands) {
-      if (o.name && Math.hypot(o.x - tx, o.y - ty) <= o.r + 1) { lines.push("岛屿：" + o.name); break; }
+      if (o.name && Math.hypot(o.x - tx, o.y - ty) <= o.r + 1) { lines.push("岛屿：" + escHtml(o.name)); break; }
     }
     const sett = settleOf(tx, ty);
-    if (sett) lines.push("辖区：" + sett.name + "（" + SETTLE_CN[sett.level] + "）");
+    if (sett) lines.push("辖区：" + escHtml(sett.name) + "（" + SETTLE_CN[sett.level] + "）");
+    if (t !== T.VOID && typeof climateAt === "function") {
+      const cl = climateAt(tx, ty);
+      if (cl && cl !== "temperate") lines.push("气候：" + (CLIMATE_CN[cl] || cl));
+    }
+
     if (t === T.HOUSE) {
       const h = world.houses.find(k => k.x === tx && k.y === ty);
-      if (h && h.granary) lines.push("粮仓 · 聚落中心");
-    } else if (t === T.FARM) {
-      const f = world.farms.find(k => k.x === tx && k.y === ty);
-      if (f) lines.push("成熟进度 " + Math.floor(f.grow / SIM.FARM_MATURITY * 100) + "%");
+      if (h && h.granary) {
+        const city = world.settlements.find(s => s.x === tx && s.y === ty) || sett;
+        lines.push("粮仓 · 聚落中心");
+        if (city) {
+          const score = settlementScoreOf(city);
+          const nextTh = SIM.SETTLEMENT_SCORE[city.level];
+          const nextName = SETTLE_CN[city.level + 1];
+          lines.push(nextTh
+            ? `繁荣度：${score} / ${nextTh}（→ ${nextName}）`
+            : `繁荣度：${score}（最高等级城市）`);
+          const popN = agents.filter(a => !a.dead && a.home && settleOf(a.home.x, a.home.y) === city).length;
+          lines.push(`定居人口：${popN} 人`);
+          const stk = ensureStock(city);
+          lines.push(`储备：粮 ${Math.floor(stk.food)} · 水 ${stk.water} · 木 ${stk.wood} · 石 ${stk.stone} · 沙 ${stk.sand}`);
+          if (stk.juice || stk.beer || stk.coffee || stk.beans) {
+            lines.push(`工坊：汁 ${stk.juice} · 酒 ${stk.beer} · 咖 ${stk.coffee} · 豆 ${stk.beans}`);
+          }
+        }
+      } else if (h) {
+        const occ = agents.filter(a => !a.dead && a.home && a.home.x === tx && a.home.y === ty);
+        lines.push(`居所（${h.floors || 1} 层）· 住户 ${occ.length}/3${occ.length ? "：" + occ.map(a => escHtml(a.name)).join("、") : ""}`);
+      }
+    } else if (t === T.FARM && farm) {
+      const mat = isCoffee ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY;
+      const pct = Math.min(100, Math.max(0, Math.floor(farm.grow / mat * 100)));
+      lines.push(`作物：${isCoffee ? "咖啡豆" : "谷物"} · 成熟 ${pct}%`);
+      lines.push(`灌溉：${farm.irrigated === false ? "缺水停滞（5 格内需水）" : "水源充足"}`);
+      if (typeof seasonOf === "function" && SIM.SEASON_FARM) {
+        const sk = seasonOf(world.time);
+        const sm = SIM.SEASON_FARM[sk] || 1;
+        const wm = typeof windmillNear === "function" && windmillNear(tx, ty);
+        lines.push(`节令：${(SEASON_NAMES && SEASON_NAMES[sk]) || "春"}季 ×${sm}${wm ? ` · 风车惠农 ×${SIM.WINDMILL_FARM_FAST}${!isCoffee ? " (+1粮)" : ""}` : ""}`);
+      }
+    } else if (t === T.BONFIRE) {
+      lines.push(`地标 · 聚落繁荣 +3`);
+      lines.push(`暖意光环：${SIM.BONFIRE_R} 格内夜间心情 +${SIM.BONFIRE_MOOD}/s · 精力消耗 ×${SIM.BONFIRE_ENERGY_FACTOR}`);
+    } else if (t === T.LIGHTHOUSE) {
+      lines.push(`海防地标 · 聚落繁荣 +4`);
+      lines.push(`领航光束：${SIM.LIGHTHOUSE_R} 格海域船速 ×${SIM.LIGHTHOUSE_SHIP_FAST} · 远航补给消耗 ×${SIM.LIGHTHOUSE_PROV_FACTOR}`);
+    } else if (t === T.WINDMILL) {
+      lines.push(`农业地标 · 聚落繁荣 +4`);
+      lines.push(`磨坊风翼：${SIM.WINDMILL_R} 格内农田成熟 ×${SIM.WINDMILL_FARM_FAST} · 谷物收成 +${SIM.WINDMILL_YIELD_BONUS}`);
+    } else if (t === T.OBSERVATORY) {
+      lines.push(`文明奇观 · 聚落繁荣 +8（全域唯一）`);
+      lines.push(`观星穹顶：探险视野 +${SIM.OBSERVATORY_REVEAL_BONUS} 格 · 流星夜观星回甘 ×${SIM.OBSERVATORY_METEOR_MUL}`);
+    } else if (t === T.BERRY || t === T.FRUIT) {
+      lines.push(`当前果量：${world.berryStock.get(tx + "," + ty) || 0} / ${SIM.BERRY_STOCK}`);
+    } else if (t === T.WATER && world.fishStock.has(tx + "," + ty)) {
+      lines.push(`野生鱼群资源：${world.fishStock.get(tx + "," + ty)} 份`);
     } else if (meta && meta.diggable) lines.push("可开凿 · 工时 " + meta.hp);
     else if (meta && meta.fillable) lines.push("可" + (meta.bridgeable ? "架桥/填埋" : "填埋") + " · 工时 " + meta.hp);
+
     const task = tasks.list.find(k => !k.done && k.x === tx && k.y === ty);
     if (task) {
       const p = task.need ? " " + Math.floor(Math.min(1, task.progress / task.need) * 100) + "%" : " 施工中";
-      lines.push("工程：" + TASK_CN[task.type] + p);
+      lines.push("工程：" + (TASK_CN[task.type] || task.type) + p + (task.workers && task.workers.size ? `（${task.workers.size} 人在岗）` : ""));
     }
     if (t === T.VOID) lines.push("未知的虚空 · 尚未探索");
     showPanel(name + ` (${tx}, ${ty})`, lines.map(l => "· " + l).join("<br>") || "寻常土地", cx, cy);
@@ -472,16 +666,22 @@
 
   const JOBS_CN = { farmer: "农夫", lumberjack: "伐木工", miner: "采石工", hunter: "猎人", fisher: "渔民", builder: "工匠", explorer: "探险家" };
   const HOBBY_CN = { explore: "向往远方", homebody: "恋家", animal: "喜爱牲畜", fishing: "垂钓爱好者", none: "随遇而安" };
+  const diligenceTier = v => v > 0.8 ? "工作狂" : v > 0.55 ? "勤快" : v > 0.3 ? "随大流" : "偷奸耍滑";
+  const ageTier = (age, species) => {
+    const sp = SPECIES_AGE[species || "human"];
+    if (!sp) return "成年";
+    if (age < sp.stages[0]) return "幼年";
+    if (age < sp.stages[1]) return "青年";
+    if (age < sp.stages[2]) return "中年";
+    return "老年";
+  };
 
-  // 背包物品视图表：[图标, 中文名]，13 项全集（含搬运资源 haul 槽）；渲染层只做展示
   const ITEM_VIEW = {
     food: ["🍞", "口粮"], water: ["💧", "水袋"], juice: ["🧃", "果汁"], beer: ["🍺", "麦酒"], coffee: ["☕", "咖啡"],
     rod: ["🎣", "鱼竿"], axe: ["🪓", "斧头"], pick: ["⛏️", "镐"], hoe: ["🔨", "锄头"], hammer: ["🥄", "锤子"],
     wood: ["🪵", "木材"], stone: ["🪨", "石材"], sand: ["🟡", "沙土"]
   };
 
-  // 背包 10 格（v0.4.1 真·槽位制）：按槽位序渲染，slot={item,n,haul?} 亮格（图标+右下角数量+悬停名），
-  // null/缺失暗格；a.pack 非数组/未初始化全暗格（falsy 容错、区域常驻、面板结构稳定）
   function packGridHtml(a) {
     const pack = Array.isArray(a.pack) ? a.pack : [];
     let html = `<div class="pack-grid">`;
@@ -489,7 +689,7 @@
       const slot = pack[i];
       if (!slot) { html += `<span class="pack-cell empty"></span>`; continue; }
       const view = ITEM_VIEW[slot.item] || ["❔", "物品"];
-      const n = Math.floor(slot.n) || 0;   // 浮点脏值取整，空值/负数一律按 0
+      const n = Math.floor(slot.n) || 0;
       const haulTag = slot.haul ? "（回仓入库中）" : "";
       html += `<span class="pack-cell" title="${view[1]}×${n}${haulTag}">${view[0]}${n > 0 ? `<i>${n}</i>` : ""}</span>`;
     }
@@ -499,15 +699,12 @@
   function agentPanelHtml(a) {
     const foodC = a.hunger > 40 ? "#6fae4e" : a.hunger > 15 ? "#e0b64a" : "#c23b3b";
     const enC = a.energy > 35 ? "#5a8fd0" : "#c2623b";
-    // 渴值条配色：青蓝系梯度——充足时明亮青蓝，干渴时转为灰蓝示警
     const thirstC = a.thirst > 40 ? "#4aa0c2" : a.thirst > 15 ? "#7ab8cc" : "#8ba0ac";
-    // 心情条配色（v0.5.0）：暖色梯度——开心金黄，低落转灰紫
     const moodC = a.mood > 60 ? "#e8c15a" : a.mood > 30 ? "#d9915a" : "#9a8ba8";
     const home = a.home ? (() => {
       const s = settleOf(a.home.x, a.home.y);
-      return s ? s.name : "自宅";
+      return s ? escHtml(s.name) : `自宅 (${a.home.x},${a.home.y})`;
     })() : "无家可归";
-    // 「背着」行（v0.4.1）：遍历背包 haul 槽位按物品种类聚合（同类多槽合并计数），无 haul 槽则整行不显示
     const hauling = [];
     if (Array.isArray(a.pack)) {
       for (const slot of a.pack) {
@@ -521,18 +718,21 @@
     const carry = hauling.length
       ? `<div class="ip-line">背着：${hauling.map(h => (ITEM_VIEW[h.item] || ["", "物品"])[1] + "×" + h.n).join("、")}<span class="ip-tag">（回仓入库中）</span></div>`
       : "";
-    // 状态行（合并：生病/行动/任务/醉/咖啡/抑郁/尽兴/搬运 全部收进一行小标签）
+    let voyageShip = null;
+    if (a.state === "voyage") voyageShip = world.ships.find(sh => sh.sailor === a) || null;
     const tags = [
       a.sick ? "生病了" : (STATE_CN[a.state] || a.state),
-      a.task ? TASK_CN[a.task.type] : "",
+      voyageShip ? (voyageShip.boat ? `渔获 ${Math.floor(voyageShip.hold || 0)}/${SIM.BOAT_HOLD_CAP}` : `补给 ${Math.max(0, voyageShip.prov || 0).toFixed(0)}`) : "",
+      a.task ? (TASK_CN[a.task.type] || a.task.type) : "",
       a.drunkT > 0 ? "醉醺醺" : "",
       a.coffeeT > 0 ? "咖啡提神" : "",
       a.depressed ? "抑郁" : "",
       (a.cheerT || 0) > 0 ? "尽兴而归" : "",
+      a.friendNear ? "挚友同行" : "",
+      a.bonfireNear && !isDaytime() ? "篝火夜话" : "",
       a.rescuing && a.rescuing.carriedBy === a ? (CREATURE_META[a.rescuing.type] ? "搬运" + CREATURE_META[a.rescuing.type].name : "搬运动物") : "",
-      a.mount ? "骑乘中" : "",   // v0.6.10：骑着驯服马赶路（mount 未初始化时 falsy 容错）
+      a.mount ? "骑乘中" : "",
     ].filter(Boolean);
-    // 四维状态条（v0.5.2 简化：2×2 紧凑网格，一行顶四行）；mood/thirst 未接入时 falsy 容错隐藏
     const bar = (label, val, color) =>
       `<div class="ip-b"><i>${label}</i><div class="ip-bar"><div style="width:${Math.max(0, Math.min(100, val))}%;background:${color}"></div></div></div>`;
     const bars = `<div class="ip-bars">` +
@@ -541,9 +741,7 @@
       bar("精力", a.energy, enC) +
       (a.mood == null ? "" : bar("心情", a.mood, moodC)) +
       `</div>`;
-    // 性格合并行：勤劳 · 喜好（探索欲档并入喜好语义——向往远方即探索欲高的直观表达）
     const traits = [diligenceTier(a.diligence), HOBBY_CN[a.hobby] || "随遇而安"].join(" · ");
-    // 最爱乐事（v0.6.7）：joyProfile 最高档键的中文名（并列时优先主喜好映射键）；画像未初始化时不显示
     let favK = null, favT = -1, favH = false;
     if (a.joyProfile && SIM.JOY_KEYS) {
       const hobbyJoy = { explore: "explore", homebody: "home", animal: "animal", fishing: "fish" };
@@ -554,13 +752,17 @@
     }
     const favJoy = favK && SIM.JOY_NAMES ? ` · 最爱：${SIM.JOY_NAMES[favK]}` : "";
     const parents = (a.father || a.mother)
-      ? `<div class="ip-line ip-tag">父母：${[a.father, a.mother].filter(Boolean).join(" · ")}</div>` : "";
-    return `<div class="ip-title">${a.name}<span class="ip-sub">${a.sex === "f" ? "女" : "男"} · ${Math.floor(a.age)} 岁 · ${JOBS_CN[a.job] || a.job}</span></div>` +
+      ? `<div class="ip-line ip-tag">父母：${[a.father, a.mother].filter(Boolean).map(escHtml).join(" · ")}</div>` : "";
+    const friendLine = (a.friend && !a.friend.dead)
+      ? `<div class="ip-line">挚友：<span class="ip-link" data-fid="${a.friend.id}" title="点击查看挚友">${escHtml(a.friend.name)}</span>${a.friendNear ? " <span class=\"ip-tag\">(同行中 ♥)</span>" : ""}</div>`
+      : "";
+    return `<div class="ip-title">${escHtml(a.name)}<span class="ip-sub">${a.sex === "f" ? "女" : "男"} · ${Math.floor(a.age)} 岁 · ${JOBS_CN[a.job] || a.job}</span></div>` +
       `<div class="ip-line">状态：<b>${tags.join(" · ")}</b></div>` +
       bars +
       `<div class="ip-sec">个 性</div>` +
       `<div class="ip-line">${traits}${favJoy}</div>` +
       `<div class="ip-line">住所：<b>${home}</b></div>` +
+      friendLine +
       parents +
       carry +
       packGridHtml(a);
@@ -570,20 +772,31 @@
     const s = TILE_PX * camera.zoom;
     const px = CW / 2 + (a.x - camera.x) * s;
     const py = CH / 2 + (a.y - camera.y) * s;
-    showPanel(a.name, agentPanelHtml(a), px, py);
+    infoBody.innerHTML = agentPanelHtml(a);
+    infoPanel.classList.remove("hidden");
+    infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
+    infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 150)) + "px";
+    syncFollowBtn();
     void cx; void cy;
   }
 
   function creaturePanelHtml(c) {
     const meta = CREATURE_META[c.type];
     let status;
-    if (meta.tamable) status = c.tamed && c.owner ? "陪伴着 " + c.owner.name : "野生 · 靠近可驯化";   // 驯化泛化（狗/独角兽）
-    else if (c.pasture) status = "圈养于牧场";
+    if (c.riddenBy && !c.riddenBy.dead) status = "正载着 " + escHtml(c.riddenBy.name) + " 赶路";
+    else if (meta.tamable) {
+      if (c.tamed && c.owner) status = "陪伴着 " + escHtml(c.owner.name);
+      else if ((c.tameness || 0) > 0) status = `野生 · 驯化中 ${Math.min(99, Math.floor(c.tameness / 3 * 100))}%`;
+      else status = "野生 · 靠近可驯化";
+    } else if (c.pasture) status = "圈养于牧场";
+    else if (c.migration) status = "远行迁徙中";
     else if (meta.rare) status = "珍稀 · 在野";
     else status = "在野";
+    const strandWarn = (c.strandT || 0) > 3
+      ? `<br><span style="color:#e07a6a">· 受困求救中（剩余 ${Math.max(0, Math.ceil(SIM.ANIMAL_STRAND_DEATH - c.strandT))}s）</span>` : "";
     return `物种：${meta.name}<br>` +
       `年龄：${Math.floor(c.age)} 岁 · ${ageTier(c.age, c.type)}<br>` +
-      `状态：${status}${c.isWild() && !c.dead && meta.hunt ? "<br>· 可狩猎/可捕获" : ""}`;
+      `状态：${status}${c.isWild() && !c.dead && meta.hunt ? "<br>· 可狩猎/可捕获" : ""}${strandWarn}`;
   }
 
   function showCreaturePanel(c) {
@@ -599,57 +812,93 @@
 
   function meta2name(type) { return CREATURE_META[type].name; }
 
-  // 每帧：跟随选中的生物（小人优先）+ 定期刷新内容（对话框贴近头顶）
   function updateInfoPanel(realDt) {
-    const target = selectedAgent || selectedCreature;
     if (selectedAgent) {
       const a = selectedAgent;
       if (a.dead) {
-        // 选中的居民去世：信息框打开即昭告（v0.6.3：不再要求跟随视角），再收起面板与跟随
         showDeathBroadcast(a);
         infoPanel.classList.add("hidden"); selectedAgent = null; followMode = false; syncFollowBtn(); return;
       }
       const s = TILE_PX * camera.zoom;
       const px = CW / 2 + (a.x - camera.x) * s;
       const py = CH / 2 + (a.y - camera.y) * s;
-      infoPanel.style.left = Math.min(CW - 230, px + 16) + "px";
+      infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
       infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 150)) + "px";
       infoCd -= realDt;
-      if (infoCd <= 0) { infoCd = 0.25; infoBody.innerHTML = `<div class="ip-title">${a.name}</div>` + agentPanelHtml(a); }
+      if (infoCd <= 0) { infoCd = 0.25; infoBody.innerHTML = agentPanelHtml(a); }
+      return;
+    }
+    if (selectedShip) {
+      const sh = selectedShip;
+      if (world.ships.indexOf(sh) < 0) {
+        infoPanel.classList.add("hidden"); selectedShip = null; followMode = false; syncFollowBtn(); return;
+      }
+      const s = TILE_PX * camera.zoom;
+      const px = CW / 2 + (sh.x - camera.x) * s;
+      const py = CH / 2 + (sh.y - camera.y) * s;
+      infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
+      infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 120)) + "px";
+      infoCd -= realDt;
+      if (infoCd <= 0) { infoCd = 0.25; infoBody.innerHTML = `<div class="ip-title">${shipKindName(sh)}</div>` + shipPanelHtml(sh); }
       return;
     }
     if (selectedCreature) {
       const c = selectedCreature;
       if (c.dead) {
-        // 选中的动物离世：同样播报讣告（v0.6.3），再收起面板与跟随
         showDeathBroadcast(c);
         infoPanel.classList.add("hidden"); selectedCreature = null; followMode = false; syncFollowBtn(); return;
       }
       const s = TILE_PX * camera.zoom;
       const px = CW / 2 + (c.x - camera.x) * s;
       const py = CH / 2 + (c.y - camera.y) * s;
-      infoPanel.style.left = Math.min(CW - 230, px + 16) + "px";
+      infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
       infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 130)) + "px";
       infoCd -= realDt;
-      if (infoCd <= 0) { infoCd = 0.3; infoBody.innerHTML = `<div class="ip-title">${meta2name(c.type)}</div>` + creaturePanelHtml(c); }
+      if (infoCd <= 0) {
+        infoCd = 0.3;
+        const meta = CREATURE_META[c.type];
+        const title = meta.tamable ? meta.name + " · " + (c.tamed ? "家养" : "野生") : meta.name + " · " + (c.pasture ? "圈养" : "野生");
+        infoBody.innerHTML = `<div class="ip-title">${title}</div>` + creaturePanelHtml(c);
+      }
     }
   }
 
-  // ---- 居民名册（按居住地分组，点击组展开，点击名字定位小人） ----
+  // ---- 居民名册（稳定 a.id 索引 + 实时搜索筛选 + 地区人口与完整畜牧统计） ----
   const rosterBody = el("roster-body");
+  const rosterSearch = el("roster-search");
+  const rosterSearchClear = el("roster-search-clear");
   const expandedGroups = new Set();
   let rosterCd = 0;
+  let rosterQuery = "";
+
+  if (rosterSearch) {
+    rosterSearch.value = "";
+    rosterSearch.addEventListener("input", () => {
+      rosterQuery = String(rosterSearch.value || "").trim().toLowerCase();
+      if (rosterSearchClear) rosterSearchClear.style.display = rosterQuery ? "block" : "none";
+      rosterCd = 0;
+      updateRoster(0);
+    });
+  }
+  if (rosterSearchClear && rosterSearch) {
+    rosterSearchClear.addEventListener("click", () => {
+      rosterSearch.value = "";
+      rosterQuery = "";
+      rosterSearchClear.style.display = "none";
+      rosterCd = 0;
+      updateRoster(0);
+    });
+  }
 
   rosterBody.addEventListener("click", e => {
-    // 定位按钮优先：飞往地区中心，不触发折叠
     const flyEl = e.target.closest(".fly-btn");
     if (flyEl) { flyTo(+flyEl.dataset.fx, +flyEl.dataset.fy); return; }
-    // 点击无名岛条目本身也可定位
     const isleEl = e.target.closest("[data-fly]");
     if (isleEl) { flyTo(+isleEl.dataset.fx, +isleEl.dataset.fy); return; }
     const nameEl = e.target.closest(".roster-name");
     if (nameEl && nameEl.dataset.id !== undefined) {
-      const a = agents[+nameEl.dataset.id];
+      const targetId = +nameEl.dataset.id;
+      const a = agents.find(x => !x.dead && x.id === targetId);
       if (a) focusAgent(a);
       return;
     }
@@ -658,12 +907,14 @@
       const g = headEl.dataset.g;
       if (expandedGroups.has(g)) expandedGroups.delete(g);
       else expandedGroups.add(g);
-      rosterCd = 0;   // 立即重绘
+      rosterCd = 0;
+      updateRoster(0);
     }
   });
 
-  // 定位飞行：飞到地区中心，缩放太小则同步放大
   function flyTo(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    followMode = false; syncFollowBtn();
     sfx.play("click");
     const dist = Math.hypot(camera.x - x, camera.y - y);
     camTween = {
@@ -673,8 +924,8 @@
     };
   }
 
-  // 选中名册中的小人：相机飞过去 + 头顶对话框（修复：必须调用 showAgentPanel 移除 hidden）
   function focusAgent(a) {
+    selectedCreature = null; selectedShip = null;
     selectedAgent = a;
     sfx.play("click");
     const dist = Math.hypot(camera.x - a.x, camera.y - a.y);
@@ -685,13 +936,26 @@
         dur: Math.min(1.6, 0.3 + dist / 400),
       };
     }
-    showAgentPanel(a, 0, 0);   // 立即显示对话框（面板随后每帧跟随小人头顶）
+    showAgentPanel(a, 0, 0);
     infoCd = 0;
+    rosterCd = 0;
   }
 
   function islandVisible(o) {
-    const c = world.chunks.get(chunkKey(o.x >> 5, o.y >> 5));
+    const c = typeof chunkAtFast === "function" ? chunkAtFast(o.x >> 5, o.y >> 5) : world.chunks.get(chunkKey(o.x >> 5, o.y >> 5));
     return !!(c && c.gen);
+  }
+
+  function agentPlaceLabel(a) {
+    if (a.home) {
+      const s = settleOf(a.home.x, a.home.y);
+      if (s) return s.name;
+    }
+    for (let i = 0; i < world.islands.length; i++) {
+      const o = world.islands[i];
+      if (o.name && Math.hypot(a.x - o.x, a.y - o.y) <= o.r + 2) return o.name;
+    }
+    return a.native ? "原住民部落" : "无家可归";
   }
 
   function updateRoster(dt) {
@@ -699,48 +963,71 @@
     if (rosterCd > 0) return;
     rosterCd = 0.6;
 
-    const nameLine = a =>
-      `<div class="roster-name${a === selectedAgent ? " selected" : ""}" data-id="${agents.indexOf(a)}">${a.name}<span class="nat">·${JOBS_CN[a.job] || ""} ${a.sex === "f" ? "♀" : "♂"}</span></div>`;
-    const flyBtn = (x, y) => `<span class="fly-btn" data-fx="${x}" data-fy="${y}">⌖</span>`;
+    const nameLine = (a, extra) =>
+      `<div class="roster-name${a === selectedAgent ? " selected" : ""}" data-id="${a.id}">${escHtml(a.name)}<span class="nat">·${JOBS_CN[a.job] || ""} ${a.sex === "f" ? "♀" : "♂"}${extra ? " · " + escHtml(extra) : ""}</span></div>`;
+    const flyBtn = (x, y) => `<span class="fly-btn" data-fx="${x}" data-fy="${y}" title="飞往此地">⌖</span>`;
 
-    let html = "";
+    // 搜索激活态：跨聚落直搜姓名 / 职业 / 喜好 / 所属地，免去逐层点开折叠组
+    if (rosterQuery) {
+      const hits = [];
+      for (let i = 0; i < agents.length; i++) {
+        const a = agents[i];
+        if (a.dead) continue;
+        const place = agentPlaceLabel(a);
+        const hay = `${a.name} ${JOBS_CN[a.job] || ""} ${HOBBY_CN[a.hobby] || ""} ${place}`.toLowerCase();
+        if (hay.includes(rosterQuery)) hits.push({ a, place });
+      }
+      rosterBody.innerHTML = `<div class="roster-sec">搜索结果（${hits.length}）</div>` +
+        (hits.length
+          ? `<div class="roster-names">` + hits.map(h => nameLine(h.a, h.place)).join("") + `</div>`
+          : `<div class="roster-res">未找到匹配的居民</div>`);
+      return;
+    }
 
-    // ---- 地区段（唯一分组）：聚落 / 已命名岛屿 / 未知岛屿 / 无归属居民 ----
-    html += `<div class="roster-sec">地区</div>`;
+    let html = `<div class="roster-sec">地区</div>`;
     for (const s of world.settlements) {
-      const stock = s.stock || { wood: 0, stone: 0, sand: 0 };
+      const stock = ensureStock(s);
+      const residents = agents.filter(a => !a.dead && a.home && settleOf(a.home.x, a.home.y) === s);
       const open = expandedGroups.has(s.name);
-      html += `<div class="roster-group-head" data-g="${s.name}">` +
-        `<span>${open ? "▾" : "▸"} ${s.name} <span class="lv">L${s.level}</span></span>${flyBtn(s.x, s.y)}</div>`;
+      html += `<div class="roster-group-head" data-g="${escHtml(s.name)}">` +
+        `<span>${open ? "▾" : "▸"} ${escHtml(s.name)} <span class="lv">L${s.level}·${residents.length}人</span></span>${flyBtn(s.x, s.y)}</div>`;
       if (open) {
-        const residents = agents.filter(a => a.home && settleOf(a.home.x, a.home.y) === s);
         const livestock = creatures.filter(c => !c.dead && c.pasture && c.type !== "dog" &&
           nearestSettlement(Math.round(c.x), Math.round(c.y)) === s);
-        const cows = livestock.filter(c => c.type === "cow").length;
-        const goats = livestock.length - cows;
+        let cows = 0, goats = 0, fishes = 0, others = 0;
+        for (const c of livestock) {
+          if (c.type === "cow") cows++;
+          else if (c.type === "goat") goats++;
+          else if (c.type === "fish") fishes++;
+          else others++;
+        }
+        const lsParts = [];
+        if (cows) lsParts.push("牛 " + cows);
+        if (goats) lsParts.push("羊 " + goats);
+        if (fishes) lsParts.push("鱼 " + fishes);
+        if (others) lsParts.push("其他 " + others);
+        const beansPart = stock.beans ? ` 豆<b>${stock.beans}</b>` : "";
         html += `<div class="roster-names">` +
-          `<div class="roster-res">木<b>${stock.wood}</b> 石<b>${stock.stone}</b> 沙<b>${stock.sand}</b> 粮<b>${Math.floor(stock.food || 0)}</b> 水<b>${stock.water || 0}</b> 饮<b>${stock.juice || 0}</b> 酒<b>${stock.beer || 0}</b> 咖<b>${stock.coffee || 0}</b></div>` +
-          `<div class="roster-res">圈养牲畜<b>${livestock.length}</b>（牛 ${cows} · 羊 ${goats}）</div>` +
-          (residents.length ? residents.map(nameLine).join("") : `<div class="roster-res">（尚无居民定居）</div>`) +
+          `<div class="roster-res">木<b>${stock.wood}</b> 石<b>${stock.stone}</b> 沙<b>${stock.sand}</b> 粮<b>${Math.floor(stock.food || 0)}</b> 水<b>${stock.water || 0}</b> 饮<b>${stock.juice || 0}</b> 酒<b>${stock.beer || 0}</b> 咖<b>${stock.coffee || 0}</b>${beansPart}</div>` +
+          `<div class="roster-res">圈养畜牧<b>${livestock.length}</b>${lsParts.length ? "（" + lsParts.join(" · ") + "）" : ""}</div>` +
+          (residents.length ? residents.map(a => nameLine(a)).join("") : `<div class="roster-res">（尚无居民定居）</div>`) +
           `</div>`;
       }
     }
-    // 已命名的岛屿（居民登岛命名后即成为地区，可展开查看岛上居民）
     const namedIsles = world.islands.filter(o => !o.claimed && o.name && islandVisible(o));
     for (const o of namedIsles) {
       const gk = "isle:" + o.name;
       const open = expandedGroups.has(gk);
-      html += `<div class="roster-group-head" data-g="${gk}">` +
-        `<span>${open ? "▾" : "▸"} ${o.name} <span class="lv">岛屿</span></span>${flyBtn(o.x, o.y)}</div>`;
+      html += `<div class="roster-group-head" data-g="${escHtml(gk)}">` +
+        `<span>${open ? "▾" : "▸"} ${escHtml(o.name)} <span class="lv">岛屿</span></span>${flyBtn(o.x, o.y)}</div>`;
       if (open) {
         const residents = agents.filter(a => !a.dead && Math.hypot(a.x - o.x, a.y - o.y) <= o.r + 2);
         html += `<div class="roster-names">` +
           `<div class="roster-res">待定居的疆土（范围 ${Math.ceil(o.r)} 格）</div>` +
-          (residents.length ? residents.map(nameLine).join("") : `<div class="roster-res">（岛上暂无居民驻留）</div>`) +
+          (residents.length ? residents.map(a => nameLine(a)).join("") : `<div class="roster-res">（岛上暂无居民驻留）</div>`) +
           `</div>`;
       }
     }
-    // 未命名的已显现岛屿（仍是未知之地）
     const wild = world.islands.filter(o => !o.claimed && !o.name && islandVisible(o));
     if (wild.length) {
       html += `<div class="roster-group-head" data-g="__wild"><span>${expandedGroups.has("__wild") ? "▾" : "▸"} 未知岛屿</span><span class="cnt">×${wild.length}</span></div>`;
@@ -750,30 +1037,24 @@
         ).join("") + `</div>`;
       }
     }
-    // 无归属居民组（无房者按身份分组）
-    for (const key of ["无家可归", "原住民部落", "散居"]) {
+    for (const key of ["无家可归", "原住民部落"]) {
       const list = agents.filter(a => {
-        if (a.home) return false;
-        if (key === "原住民部落") return a.native;
-        if (key === "无家可归") return !a.native;
-        return false;
+        if (a.dead || a.home) return false;
+        return key === "原住民部落" ? a.native : !a.native;
       });
       if (!list.length) continue;
       const open = expandedGroups.has(key);
       html += `<div class="roster-group-head" data-g="${key}"><span>${open ? "▾" : "▸"} ${key}</span><span class="cnt">×${list.length}</span></div>`;
-      if (open) html += `<div class="roster-names">` + list.map(a =>
-        `<div class="roster-name${a === selectedAgent ? " selected" : ""}" data-id="${agents.indexOf(a)}">${a.name}<span class="nat">·${JOBS_CN[a.job] || ""} ${a.sex === "f" ? "♀" : "♂"}</span></div>`
-      ).join("") + `</div>`;
+      if (open) html += `<div class="roster-names">` + list.map(a => nameLine(a)).join("") + `</div>`;
     }
     rosterBody.innerHTML = html;
   }
 
-  // ---- 世界动态面板：活动目录纯派生（只读逻辑层状态，不改任何逻辑），0.6s 节流 ----
+  // ---- 世界动态面板：活动目录纯派生，0.6s 节流 ----
   const activityBody = el("activity-body");
   let actCd = 0;
   const ACT_CN = { voyage: "航海", drunk: "喝酒", coffee: "喝咖啡", water: "喝水", fish: "垂钓", rescue: "搬运动物", shepherd: "牧羊", brew: "酿造", explore: "探索", play: "游玩", sad: "抑郁" };
-  const actRot = {};   // 各活动行的轮播游标（v0.5.7：多人同干一事时轮换展示，不让一个人霸榜）
-  // 活动判据汇总：一人可同属多项；只统计存活居民
+  const actRot = {};
   function collectActivities() {
     const map = {};
     for (const k in ACT_CN) map[k] = [];
@@ -785,8 +1066,8 @@
       if (a.state === "drink") map.water.push(a);
       if (a.state === "work" && a.task && a.task.type === "FISH") map.fish.push(a);
       if (a.rescuing && a.rescuing.carriedBy === a) map.rescue.push(a);
-      if (a.hobby === "animal" && creatures.some(c => c.pasture && !c.dead && Math.hypot(c.x - a.x, c.y - a.y) < 4)) map.shepherd.push(a);
-      if (a.state === "work" && a.task && ["BREW_BEER", "PRESS_JUICE", "BREW_COFFEE"].includes(a.task.type)) map.brew.push(a);
+      if (a.hobby === "animal" && a.pastureNear) map.shepherd.push(a);
+      if (a.state === "work" && a.task && (a.task.type === "BREW_BEER" || a.task.type === "PRESS_JUICE" || a.task.type === "BREW_COFFEE")) map.brew.push(a);
       if (a.exploring) map.explore.push(a);
       if (a.state === "play") map.play.push(a);
       if (a.depressed) map.sad.push(a);
@@ -803,17 +1084,15 @@
     for (const k in ACT_CN) {
       const list = map[k];
       const n = list.length;
-      // 行格式：名称 ×人数·参与者名（v0.5.7 轮播：每次刷新换下一个人，点击仍随机定位）
       let who = "";
       if (n) {
         actRot[k] = ((actRot[k] || 0) + 1) % n;
-        who = "·" + list[actRot[k]].name;
+        who = "·" + escHtml(list[actRot[k]].name);
       }
       html += `<div class="act-row${n ? "" : " zero"}" data-act="${k}">${ACT_CN[k]}<span class="cnt"> ×${n}</span>${who}</div>`;
     }
     activityBody.innerHTML = html;
   }
-  // 点击活动行：随机选一名该活动参与者 → focusAgent（相机飞行 + 跟随 + 信息框）；无人则无效
   if (activityBody) {
     activityBody.addEventListener("click", e => {
       const row = e.target.closest(".act-row");
@@ -824,34 +1103,413 @@
     });
   }
 
-  // ---- 三面板折叠（居民名册 / 世界纪事 / 世界动态）：标题点击独立切换，收起状态仅存内存（刷新还原展开） ----
+  // ---- 交互式世界微缩图（v0.8.0：复用 chunkThumb 渲染已探索海陆，支持点击与拖拽移镜，0.25s 节流） ----
+  const minimapPanel = el("minimap-panel");
+  const minimapCv = el("minimap-cv");
+  const minimapCoords = el("minimap-coords");
+  const minimapCtx = minimapCv ? minimapCv.getContext("2d") : null;
+  let minimapCd = 0;
+  let minimapDragging = false;
+  let mmTransform = { minX: -64, minY: -64, scale: 1, ox: 0, oy: 0, mw: 156, mh: 112 };
+
+  function renderMinimapNow() {
+    if (!minimapCv || !minimapCtx) return;
+    if (minimapCoords) minimapCoords.textContent = `${Math.round(camera.x)}, ${Math.round(camera.y)}`;
+    if (minimapPanel && minimapPanel.classList.contains("collapsed")) return;
+
+    const mw = minimapCv.width || 156, mh = minimapCv.height || 112;
+    minimapCtx.fillStyle = "#05070c";
+    minimapCtx.fillRect(0, 0, mw, mh);
+
+    let minCx = Infinity, maxCx = -Infinity, minCy = Infinity, maxCy = -Infinity;
+    for (const [k, c] of world.chunks) {
+      if (!c.gen) continue;
+      const p = k.indexOf(",");
+      if (p < 0) continue;
+      const cx = +k.slice(0, p), cy = +k.slice(p + 1);
+      if (cx < minCx) minCx = cx;
+      if (cx > maxCx) maxCx = cx;
+      if (cy < minCy) minCy = cy;
+      if (cy > maxCy) maxCy = cy;
+    }
+    if (maxCx < minCx) { minCx = -2; maxCx = 1; minCy = -2; maxCy = 1; }
+    const minX = minCx * CHUNK, maxX = (maxCx + 1) * CHUNK;
+    const minY = minCy * CHUNK, maxY = (maxCy + 1) * CHUNK;
+    const spanX = Math.max(64, maxX - minX), spanY = Math.max(64, maxY - minY);
+    const scale = Math.min(mw / spanX, mh / spanY);
+    const ox = (mw - (maxX - minX) * scale) / 2;
+    const oy = (mh - (maxY - minY) * scale) / 2;
+    mmTransform = { minX, minY, scale, ox, oy, mw, mh };
+
+    minimapCtx.imageSmoothingEnabled = false;
+    const cs = CHUNK * scale;
+    for (const [k, c] of world.chunks) {
+      if (!c.gen) continue;
+      const p = k.indexOf(",");
+      if (p < 0) continue;
+      const cx = +k.slice(0, p), cy = +k.slice(p + 1);
+      const dx = ox + (cx * CHUNK - minX) * scale;
+      const dy = oy + (cy * CHUNK - minY) * scale;
+      minimapCtx.drawImage(chunkThumb(cx, cy, c), dx, dy, cs + 0.4, cs + 0.4);
+    }
+
+    // 台风警示圈
+    if (world.storm) {
+      const sx = ox + (world.storm.x - minX) * scale;
+      const sy = oy + (world.storm.y - minY) * scale;
+      const sr = Math.max(3, (world.storm.r || SIM.TYPHOON_R) * scale);
+      minimapCtx.strokeStyle = "rgba(210,228,255,0.65)";
+      minimapCtx.lineWidth = 1;
+      minimapCtx.beginPath();
+      minimapCtx.arc(sx, sy, sr, 0, 7);
+      minimapCtx.stroke();
+    }
+
+    // 远航船、城际商船（金标+微弱航线）与渔船点位
+    for (let i = 0; i < world.ships.length; i++) {
+      const sh = world.ships[i];
+      if (sh.state === "docked") continue;
+      const sx = ox + (sh.x - minX) * scale, sy = oy + (sh.y - minY) * scale;
+      if (sh.trade && sh.state === "trading" && sh.toX !== undefined) {
+        const tx2 = ox + (sh.toX - minX) * scale, ty2 = oy + (sh.toY - minY) * scale;
+        minimapCtx.strokeStyle = "rgba(240,194,76,0.38)";
+        minimapCtx.lineWidth = 0.9;
+        minimapCtx.beginPath(); minimapCtx.moveTo(sx, sy); minimapCtx.lineTo(tx2, ty2); minimapCtx.stroke();
+        minimapCtx.fillStyle = "#f0c24c";
+        minimapCtx.fillRect(sx - 1.4, sy - 1.4, 2.8, 2.8);
+      } else {
+        minimapCtx.fillStyle = sh.state === "stranded" ? "#e74c3c" : "#7fd6ff";
+        minimapCtx.fillRect(sx - 1, sy - 1, 2.2, 2.2);
+      }
+    }
+
+    // 奇观与灯塔微缩星标（v0.9.0）
+    if (world.observatories) {
+      for (const ob of world.observatories) {
+        minimapCtx.fillStyle = "#8cc8ff";
+        minimapCtx.fillRect(ox + (ob.x - minX) * scale - 1.8, oy + (ob.y - minY) * scale - 1.8, 3.6, 3.6);
+      }
+    }
+    if (world.lighthouses) {
+      for (const lh of world.lighthouses) {
+        minimapCtx.fillStyle = "#fff09c";
+        minimapCtx.fillRect(ox + (lh.x - minX) * scale - 1.2, oy + (lh.y - minY) * scale - 1.2, 2.4, 2.4);
+      }
+    }
+
+    // 聚落中心金标
+    for (let i = 0; i < world.settlements.length; i++) {
+      const st = world.settlements[i];
+      const sx = ox + (st.x - minX) * scale, sy = oy + (st.y - minY) * scale;
+      const sz = st.level >= 2 ? 3.4 : 2.6;
+      minimapCtx.fillStyle = st.level >= 3 ? "#ff6b6b" : "#e8d9a0";
+      minimapCtx.fillRect(sx - sz / 2, sy - sz / 2, sz, sz);
+    }
+
+    // 当前选中的目标高亮白点
+    const sel = selectedAgent || selectedCreature || selectedShip;
+    if (sel && !sel.dead) {
+      const px = ox + (sel.x - minX) * scale, py = oy + (sel.y - minY) * scale;
+      minimapCtx.fillStyle = "#ffffff";
+      minimapCtx.fillRect(px - 1.8, py - 1.8, 3.6, 3.6);
+    }
+
+    // 当前相机视口矩形
+    const tilePx = TILE_PX * camera.zoom;
+    const vwTiles = CW / tilePx, vhTiles = CH / tilePx;
+    const vx = ox + (camera.x - vwTiles / 2 - minX) * scale;
+    const vy = oy + (camera.y - vhTiles / 2 - minY) * scale;
+    const vw = Math.max(4, vwTiles * scale), vh = Math.max(3, vhTiles * scale);
+    minimapCtx.strokeStyle = "rgba(232,217,160,0.88)";
+    minimapCtx.lineWidth = 1;
+    minimapCtx.strokeRect(vx, vy, vw, vh);
+  }
+
+  function updateMinimap(dt) {
+    minimapCd -= dt;
+    if (minimapCd > 0) return;
+    minimapCd = 0.25;
+    renderMinimapNow();
+  }
+
+  function moveCameraFromMinimap(e) {
+    if (!minimapCv || !minimapCv.getBoundingClientRect) return;
+    const rect = minimapCv.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const mx = (e.clientX - rect.left) * (mmTransform.mw / rect.width);
+    const my = (e.clientY - rect.top) * (mmTransform.mh / rect.height);
+    const wx = mmTransform.minX + (mx - mmTransform.ox) / mmTransform.scale;
+    const wy = mmTransform.minY + (my - mmTransform.oy) / mmTransform.scale;
+    camTween = null;
+    followMode = false; syncFollowBtn();
+    camera.x = wx;
+    camera.y = wy;
+    renderMinimapNow();
+  }
+
+  if (minimapCv) {
+    minimapCv.addEventListener("pointerdown", e => {
+      e.stopPropagation();
+      if (minimapCv.setPointerCapture) minimapCv.setPointerCapture(e.pointerId);
+      minimapDragging = true;
+      sfx.play("click");
+      moveCameraFromMinimap(e);
+    });
+    minimapCv.addEventListener("pointermove", e => {
+      if (!minimapDragging) return;
+      moveCameraFromMinimap(e);
+    });
+    window.addEventListener("pointerup", () => { minimapDragging = false; });
+  }
+
+  // ---- 四面板折叠（居民名册 / 世界纪事 / 世界动态 / 世界微缩图） ----
+  const panelToggles = {};
   for (const d of [
     { panel: "roster-panel", title: "roster-title", name: "居民名册" },
     { panel: "log-panel", title: "log-title", name: "世界纪事" },
     { panel: "activity-panel", title: "activity-title", name: "世界动态" },
+    { panel: "minimap-panel", title: "minimap-title", name: "世界微缩图", hasSub: true },
   ]) {
     const panel = el(d.panel), tEl = el(d.title);
     if (!panel || !tEl) continue;
     let collapsed = false;
     const syncTitle = () => {
       panel.classList.toggle("collapsed", collapsed);
-      tEl.textContent = (collapsed ? "▸ " : "▾ ") + d.name;   // 标题前缀由 JS 统一同步
+      if (d.hasSub) {
+        const firstSpan = tEl.querySelector ? tEl.querySelector("span") : null;
+        if (firstSpan) firstSpan.textContent = (collapsed ? "▸ " : "▾ ") + d.name;
+      } else {
+        tEl.textContent = (collapsed ? "▸ " : "▾ ") + d.name;
+      }
+      if (!collapsed && d.panel === "minimap-panel") renderMinimapNow();
     };
     syncTitle();
-    tEl.addEventListener("click", () => { collapsed = !collapsed; syncTitle(); });
+    const toggle = () => { collapsed = !collapsed; syncTitle(); };
+    panelToggles[d.panel] = toggle;
+    tEl.addEventListener("click", toggle);
   }
 
-  // ---- 教程与机制演示弹窗（v0.6.0）：打开演示时暂停主世界，关闭恢复 ----
+  // ---- 沉浸纯享观景模式（v0.9.0：V 键或顶栏按钮一键纯净看海看城，零世界干预） ----
+  let zenMode = false;
+  const zenBtn = el("zen-btn"), zenExit = el("zen-exit");
+  function setZenMode(on) {
+    zenMode = !!on;
+    if (document.body && document.body.classList) document.body.classList.toggle("zen-mode", zenMode);
+    if (zenBtn) zenBtn.classList.toggle("active", zenMode);
+    if (zenExit) zenExit.classList.toggle("hidden", !zenMode);
+  }
+  if (zenBtn) zenBtn.addEventListener("click", () => { sfx.play("click"); setZenMode(!zenMode); });
+  if (zenExit) zenExit.addEventListener("click", () => { sfx.play("click"); setZenMode(false); });
+
+  // ---- 世界图鉴与文明统计弹窗（v0.9.0：Canvas 四维历史折线图 + 奇观/商船/珍稀/长者飞达名录） ----
+  const atlasModal = el("atlas-modal"), atlasKpis = el("atlas-kpis"), atlasList = el("atlas-list");
+  const atlasTabs = el("atlas-tabs"), atlasSpan = el("atlas-span"), atlasCv = el("atlas-cv");
+  const atlasCtx = atlasCv ? atlasCv.getContext("2d") : null;
+  let atlasTab = "wonders", atlasCd = 0;
+
+  function renderAtlasChart(pts) {
+    if (!atlasCv || !atlasCtx) return;
+    const W = atlasCv.width || 700, H = atlasCv.height || 156;
+    atlasCtx.fillStyle = "#090d16";
+    atlasCtx.fillRect(0, 0, W, H);
+    const padL = 14, padR = 14, padT = 14, padB = 20;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    atlasCtx.strokeStyle = "#182236";
+    atlasCtx.lineWidth = 1;
+    for (let gi = 0; gi <= 3; gi++) {
+      const gy = padT + (ph * gi) / 3;
+      atlasCtx.beginPath(); atlasCtx.moveTo(padL, gy); atlasCtx.lineTo(W - padR, gy); atlasCtx.stroke();
+    }
+    if (!pts.length) return;
+    const series = [
+      { key: "pop", col: "#e8d9a0", minMax: 12 },
+      { key: "food", col: "#7ad08a", minMax: 50 },
+      { key: "mood", col: "#7ab8ff", fixedMax: 100 },
+      { key: "settles", col: "#f0a060", minMax: 4 },
+    ];
+    for (const sr of series) {
+      let mx = sr.fixedMax || sr.minMax || 1;
+      if (!sr.fixedMax) for (let i = 0; i < pts.length; i++) if (pts[i][sr.key] > mx) mx = pts[i][sr.key];
+      atlasCtx.strokeStyle = sr.col;
+      atlasCtx.lineWidth = 1.8;
+      atlasCtx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const x = pts.length === 1 ? padL + pw * 0.5 : padL + (i / (pts.length - 1)) * pw;
+        const y = padT + ph * (1 - Math.max(0, Math.min(1, (pts[i][sr.key] || 0) / mx)));
+        if (i === 0) atlasCtx.moveTo(x, y); else atlasCtx.lineTo(x, y);
+      }
+      atlasCtx.stroke();
+      const last = pts[pts.length - 1];
+      const lx = pts.length === 1 ? padL + pw * 0.5 : padL + pw;
+      const ly = padT + ph * (1 - Math.max(0, Math.min(1, (last[sr.key] || 0) / mx)));
+      atlasCtx.fillStyle = sr.col;
+      atlasCtx.fillRect(lx - 2.2, ly - 2.2, 4.4, 4.4);
+    }
+    const m0 = pts[0].m || 0, m1 = pts[pts.length - 1].m || 0;
+    const fmtM = m => `${Math.floor(m / SIM.YEAR_DAYS) + 1}年${(m % SIM.YEAR_DAYS) + 1}月`;
+    atlasCtx.fillStyle = "#5f6b80";
+    atlasCtx.font = "10px sans-serif";
+    atlasCtx.textAlign = "left"; atlasCtx.fillText(fmtM(m0), padL, H - 5);
+    atlasCtx.textAlign = "right"; atlasCtx.fillText(fmtM(m1), W - padR, H - 5);
+    atlasCtx.textAlign = "left";
+    if (atlasSpan) atlasSpan.textContent = pts.length > 1 ? `近 ${pts.length} 个月演化轨迹` : "首月实时采样";
+  }
+
+  function renderAtlasNow() {
+    if (!atlasModal || atlasModal.classList.contains("hidden")) return;
+    const alive = agents.filter(a => !a.dead);
+    let moodSum = 0, bondPairs = 0;
+    for (const a of alive) {
+      moodSum += (a.mood === undefined ? 80 : a.mood);
+      if (a.friend && !a.friend.dead && a.id < a.friend.id) bondPairs++;
+    }
+    const avgMood = alive.length ? Math.round((moodSum / alive.length) * 10) / 10 : 0;
+    const curFood = Math.floor(totalFood());
+    const curDrinks = jointStock("beer") + jointStock("juice") + jointStock("coffee");
+    const curMonth = Math.floor(world.time / SIM.DAY_LEN);
+    const pts = Array.isArray(world.history) ? world.history.slice(-180) : [];
+    if (!pts.length || pts[pts.length - 1].m !== curMonth) {
+      pts.push({ m: curMonth, pop: alive.length, food: curFood, mood: avgMood, settles: world.settlements.length });
+    }
+    if (atlasKpis) {
+      const sk = typeof seasonOf === "function" ? seasonOf(world.time) : "spring";
+      const sName = (typeof SEASON_NAMES !== "undefined" && SEASON_NAMES[sk]) || "春";
+      atlasKpis.innerHTML =
+        `<div class="atlas-kpi"><div class="ak-lab">总人口</div><div class="ak-val">${alive.length}</div><div class="ak-sub">挚友羁绊 ${bondPairs} 对</div></div>` +
+        `<div class="atlas-kpi"><div class="ak-lab">全境存粮</div><div class="ak-val" style="color:#7ad08a">${curFood}</div><div class="ak-sub">佳酿饮品 ${curDrinks} 份</div></div>` +
+        `<div class="atlas-kpi"><div class="ak-lab">平均心情</div><div class="ak-val" style="color:#7ab8ff">${avgMood}</div><div class="ak-sub">当前节令：${sName}季</div></div>` +
+        `<div class="atlas-kpi"><div class="ak-lab">定居聚落</div><div class="ak-val" style="color:#f0a060">${world.settlements.length}</div><div class="ak-sub">海上商贸 ${world.tradeCount || 0} 航次</div></div>`;
+    }
+    renderAtlasChart(pts);
+    if (!atlasList) return;
+    const cards = [];
+    if (atlasTab === "wonders") {
+      const addW = (arr, title, unlockHint, badge) => {
+        if (arr && arr.length) {
+          for (const w of arr) {
+            const st = settleOf(w.x, w.y);
+            cards.push(`<div class="atlas-card clickable" data-atile="1" data-fx="${w.x}" data-fy="${w.y}"><div><div class="ac-title">${badge} ${title}</div><div class="ac-desc">${st ? escHtml(st.name) : "边疆"} · (${w.x}, ${w.y})</div></div><span class="ac-go">飞往 ⌖</span></div>`);
+          }
+        } else {
+          cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">${badge} ${title}（未建成）</div><div class="ac-desc">${unlockHint}</div></div></div>`);
+        }
+      };
+      addW(world.observatories, "星象台奇观", "文明时代（L3 城市）且人口 ≥28 自动规划", "🔭");
+      addW(world.parks, "游乐园奇观", "文明时代（L3 城市）且人口 ≥16 自动规划", "🎡");
+      addW(world.lighthouses, "海岸灯塔", "城邦时代（L2 城镇）沿海聚落人口 ≥18", "🗼");
+      addW(world.windmills, "风车磨坊", "城邦时代（L2 城镇）农耕聚落人口 ≥16", "🌾");
+      addW(world.bonfires, "篝火广场", "定居时代（L1 村庄）总人口 ≥20", "🔥");
+    } else if (atlasTab === "fleet") {
+      const activeShips = world.ships.filter(s => s.state !== "docked");
+      for (let i = 0; i < world.ships.length; i++) {
+        const sh = world.ships[i];
+        if (sh.state === "docked") continue;
+        let desc;
+        if (sh.trade) {
+          const icn = (typeof TRADE_ITEM_CN !== "undefined" && TRADE_ITEM_CN[sh.cargoItem]) || sh.cargoItem;
+          desc = `${escHtml(sh.fromName || "出发港")} → ${escHtml(sh.toName || "目的港")} · ${icn}×${sh.cargoAmt}`;
+        } else if (sh.boat) {
+          desc = `${sh.sailor ? escHtml(sh.sailor.name) : "渔民"} · 渔舱 ${Math.floor(sh.hold || 0)}/${SIM.BOAT_HOLD_CAP}`;
+        } else {
+          desc = `${sh.sailor ? escHtml(sh.sailor.name) : "救援队"} · ${SHIP_STATE_CN[sh.state] || sh.state}`;
+        }
+        cards.push(`<div class="atlas-card clickable" data-aship="${i}"><div><div class="ac-title">${sh.trade ? "⛵ " : "🚢 "}${shipKindName(sh)}</div><div class="ac-desc">${desc}</div></div><span class="ac-go">追踪 ⌖</span></div>`);
+      }
+      if (!activeShips.length) {
+        cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">当前海面尚无在航船只</div><div class="ac-desc">码头建成后将派出远航船与渔船；多城进入城邦时代后自动开辟城际商船航线</div></div></div>`);
+      }
+    } else if (atlasTab === "rare") {
+      const rares = creatures.filter(c => !c.dead && (CREATURE_META[c.type].rare || c.type === "whale"));
+      for (let i = 0; i < rares.length; i++) {
+        const c = rares[i];
+        const idx = creatures.indexOf(c);
+        const meta = CREATURE_META[c.type];
+        const st = c.tamed && c.owner ? `陪伴 ${escHtml(c.owner.name)}` : "野生漫游";
+        cards.push(`<div class="atlas-card clickable" data-acreat="${idx}"><div><div class="ac-title">✨ ${meta.name}（${Math.floor(c.age)} 岁）</div><div class="ac-desc">${st} · (${Math.floor(c.x)}, ${Math.floor(c.y)})</div></div><span class="ac-go">观赏 ⌖</span></div>`);
+      }
+      if (!rares.length) {
+        cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">尚未发现珍稀幻兽与深海巨鲸</div><div class="ac-desc">随着探索者点亮更多远方岛屿与深海，独角兽、凤凰、人鱼、锦鲤与巨鲸将陆续现身</div></div></div>`);
+      }
+    } else {
+      const elders = alive.slice().sort((a, b) => b.age - a.age).slice(0, 6);
+      for (const a of elders) {
+        const place = agentPlaceLabel(a);
+        cards.push(`<div class="atlas-card clickable" data-aid="${a.id}"><div><div class="ac-title">👑 ${escHtml(a.name)} · ${Math.floor(a.age)} 岁</div><div class="ac-desc">${JOBS_CN[a.job] || a.job} · ${escHtml(place)}${a.friend && !a.friend.dead ? ` · 挚友 ${escHtml(a.friend.name)}` : ""}</div></div><span class="ac-go">查看 ⌖</span></div>`);
+      }
+      for (const a of alive) {
+        if (cards.length >= 12) break;
+        if (a.friend && !a.friend.dead && a.id < a.friend.id) {
+          cards.push(`<div class="atlas-card clickable" data-aid="${a.id}"><div><div class="ac-title">♥ ${escHtml(a.name)} & ${escHtml(a.friend.name)}</div><div class="ac-desc">挚友羁绊 · ${a.friendNear ? "正在并肩同行" : "各自忙碌中"}</div></div><span class="ac-go">查看 ⌖</span></div>`);
+        }
+      }
+    }
+    atlasList.innerHTML = cards.join("");
+  }
+
+  function updateAtlas(dt) {
+    if (!atlasModal || atlasModal.classList.contains("hidden")) return;
+    atlasCd -= dt;
+    if (atlasCd > 0) return;
+    atlasCd = 0.8;
+    renderAtlasNow();
+  }
+
+  if (atlasTabs) {
+    atlasTabs.addEventListener("click", e => {
+      const tb = e.target.closest ? e.target.closest(".atlas-tab") : null;
+      if (!tb || !tb.dataset.atab) return;
+      sfx.play("click");
+      atlasTab = tb.dataset.atab;
+      if (atlasTabs.querySelectorAll) {
+        atlasTabs.querySelectorAll(".atlas-tab").forEach(n => n.classList.toggle("active", n === tb));
+      }
+      renderAtlasNow();
+    });
+  }
+  if (atlasList) {
+    atlasList.addEventListener("click", e => {
+      const card = e.target.closest ? e.target.closest(".atlas-card.clickable") : null;
+      if (!card) return;
+      closeModal("atlas-modal");
+      if (card.dataset.aid !== undefined) {
+        const a = agents.find(x => !x.dead && x.id === +card.dataset.aid);
+        if (a) focusAgent(a);
+      } else if (card.dataset.aship !== undefined) {
+        const sh = world.ships[+card.dataset.aship];
+        if (sh) {
+          selectedAgent = null; selectedCreature = null; selectedShip = sh;
+          flyTo(sh.x, sh.y);
+          showShipPanel(sh);
+        }
+      } else if (card.dataset.acreat !== undefined) {
+        const c = creatures[+card.dataset.acreat];
+        if (c && !c.dead) {
+          selectedAgent = null; selectedShip = null; selectedCreature = c;
+          flyTo(c.x, c.y);
+          showCreaturePanel(c);
+        }
+      } else if (card.dataset.atile) {
+        const tx = +card.dataset.fx, ty = +card.dataset.fy;
+        flyTo(tx + 0.5, ty + 0.5);
+        showTilePanel(tx, ty, CW * 0.5, CH * 0.5);
+      }
+    });
+  }
+
+  // ---- 教程、图鉴与机制演示弹窗（v0.6.0 / v0.9.0）：打开演示时暂停主世界，关闭恢复 ----
   let demoSavedSpeed = null;
   function openModal(id) {
     const m = el(id);
     if (!m) return;
     m.classList.remove("hidden");
-    if (id === "demo-modal") {
+    if (id === "atlas-modal") {
+      atlasCd = 0;
+      renderAtlasNow();
+    } else if (id === "demo-modal") {
       demoSavedSpeed = speed;
-      if (speed !== 0) setSpeed(0);       // 演示时暂停主世界进程
+      if (speed !== 0) setSpeed(0);
       demoRefreshMenu();
-      if (!demoState) demoWelcome();      // 未开始播放：右侧沙盘铺欢迎底图
+      if (!demoState) demoWelcome();
       sfx.play("click");
     }
   }
@@ -860,10 +1518,15 @@
     if (!m) return;
     m.classList.add("hidden");
     if (id === "demo-modal") {
-      demoState = null;                    // 停止演示播放
+      demoState = null;
       if (demoSavedSpeed !== null) { setSpeed(demoSavedSpeed); demoSavedSpeed = null; }
     }
   }
+  const atlasBtn = el("atlas-btn");
+  if (atlasBtn) atlasBtn.addEventListener("click", () => {
+    sfx.play("click");
+    if (atlasModal && !atlasModal.classList.contains("hidden")) closeModal("atlas-modal"); else openModal("atlas-modal");
+  });
   const helpBtn = el("help-btn");
   if (helpBtn) helpBtn.addEventListener("click", () => {
     sfx.play("click");
@@ -877,8 +1540,60 @@
     if (m && !m.classList.contains("hidden")) closeModal("changelog-modal"); else openModal("changelog-modal");
   });
 
-  // ---- 存档与读档（v0.7.0）：PNG = 已点亮地图本体（2px/tile），世界状态藏在 tEXt 元数据（save.js 逻辑层）----
-  // 地图图：遍历 litCells 包围盒逐格着色——TILE_META 底色，池塘/河流与海区分，未点亮（VOID）透明
+  // ---- 全局键盘快捷键（输入框内打字时自动屏蔽单键快捷键，Esc 智能逐层退出） ----
+  window.addEventListener("keydown", e => {
+    const tag = e.target && e.target.tagName;
+    const inInput = tag === "INPUT" || tag === "TEXTAREA";
+    if (e.key === "Escape") {
+      if (inInput && e.target === rosterSearch) {
+        if (rosterQuery) {
+          rosterSearch.value = ""; rosterQuery = "";
+          if (rosterSearchClear) rosterSearchClear.style.display = "none";
+          rosterCd = 0; updateRoster(0);
+        }
+        if (rosterSearch.blur) rosterSearch.blur();
+        return;
+      }
+      for (const mid of ["confirm-modal", "demo-modal", "atlas-modal", "changelog-modal", "help-modal"]) {
+        const m = el(mid);
+        if (m && !m.classList.contains("hidden")) { closeModal(mid); return; }
+      }
+      if (zenMode) { setZenMode(false); return; }
+      if (deathBox && !deathBox.classList.contains("hidden")) { deathBox.classList.add("hidden"); deathBcd = 0; return; }
+      if (!infoPanel.classList.contains("hidden")) { clearSelection(); return; }
+      return;
+    }
+    if (inInput) return;
+    if (e.code === "Space") { e.preventDefault(); setSpeed(speed === 0 ? 1 : 0); return; }
+    if (e.key === "1") { setSpeed(1); return; }
+    if (e.key === "2") { setSpeed(2); return; }
+    if (e.key === "3") { setSpeed(10); return; }
+    if (e.key === "4") { setSpeed(100); return; }
+    if (e.key === "5") { setSpeed(1000); return; }
+    if (e.key === "g" || e.key === "G") {
+      sfx.play("click");
+      if (atlasModal && !atlasModal.classList.contains("hidden")) closeModal("atlas-modal"); else openModal("atlas-modal");
+      return;
+    }
+    if (e.key === "v" || e.key === "V") {
+      sfx.play("click");
+      setZenMode(!zenMode);
+      return;
+    }
+    if (e.key === "f" || e.key === "F") {
+      if (selectedAgent || selectedCreature || selectedShip) { followMode = !followMode; syncFollowBtn(); }
+      return;
+    }
+    if (e.key === "m" || e.key === "M") {
+      if (panelToggles["minimap-panel"]) panelToggles["minimap-panel"]();
+      return;
+    }
+    if (e.key === "h" || e.key === "H" || e.key === "0") {
+      flyHome();
+    }
+  });
+
+  // ---- 存档与读档（v0.7.0）：PNG = 已点亮地图本体（2px/tile），世界状态藏在 tEXt 元数据 ----
   function renderMapImage() {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const k of world.litCells) {
@@ -886,7 +1601,7 @@
       if (x < x0) x0 = x; if (x > x1) x1 = x;
       if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
-    if (x1 < x0) { x0 = y0 = -26; x1 = y1 = 26; }   // 尚无点亮：回退初始区
+    if (x1 < x0) { x0 = y0 = -26; x1 = y1 = 26; }
     const S = 2;
     const cv = document.createElement("canvas");
     cv.width = (x1 - x0 + 1) * S; cv.height = (y1 - y0 + 1) * S;
@@ -897,7 +1612,7 @@
       const t = tileAt(x, y);
       if (t === T.VOID) continue;
       let color = TILE_META[t] ? TILE_META[t].color : "#33415a";
-      if (t === T.WATER) {   // 池塘/河流与海区分着色（与主画面同款变体色）
+      if (t === T.WATER) {
         if (world.ponds && world.ponds.has(k)) color = POND_VARIANTS[(hash2(x, y) * 4) | 0];
         else if (world.rivers && world.rivers.has(k)) color = RIVER_VARIANTS[(hash2(x, y) * 4) | 0];
       }
@@ -916,7 +1631,7 @@
     if (typeof saveExport !== "function" || typeof buildSavePng !== "function") { logMsg("存档系统未就绪。"); return; }
     try {
       const data = saveExport();
-      data.camera = { x: camera.x, y: camera.y, zoom: camera.zoom };   // 相机由表现层补充
+      data.camera = { x: camera.x, y: camera.y, zoom: camera.zoom };
       const bytes = await buildSavePng(await renderMapImage(), data);
       const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
       const a = document.createElement("a");
@@ -932,7 +1647,7 @@
     loadBtn.addEventListener("click", () => { sfx.play("click"); loadFile.click(); });
     loadFile.addEventListener("change", async () => {
       const f = loadFile.files && loadFile.files[0];
-      loadFile.value = "";   // 允许连续选择同一文件
+      loadFile.value = "";
       if (!f) return;
       try {
         const bytes = new Uint8Array(await f.arrayBuffer());
@@ -952,15 +1667,15 @@
     closeModal("confirm-modal");
     if (!pendingLoad || typeof saveImport !== "function") return;
     const data = pendingLoad; pendingLoad = null;
-    if (demoState && !el("demo-modal").classList.contains("hidden")) closeModal("demo-modal");   // 演示播放中先收演示
+    if (demoState && !el("demo-modal").classList.contains("hidden")) closeModal("demo-modal");
     saveImport(data);
     const cam = data.camera || {};
     camera.x = cam.x !== undefined ? cam.x : world.store.x;
     camera.y = cam.y !== undefined ? cam.y : world.store.y;
     if (cam.zoom) camera.zoom = Math.min(6, Math.max(0.1, cam.zoom));
     syncZoomUI();
-    selectedAgent = null; selectedCreature = null; followMode = false; syncFollowBtn();   // 选中/跟随复位
-    infoPanel.classList.add("hidden");
+    clearSelection();
+    lastLogSeq = -1; rosterCd = 0; actCd = 0; minimapCd = 0;
     const totalDays = Math.floor(world.time / SIM.DAY_LEN);
     logMsg(`世界恢复至 第${Math.floor(totalDays / SIM.YEAR_DAYS) + 1}年${totalDays % SIM.YEAR_DAYS + 1}月。`);
   });
@@ -969,7 +1684,6 @@
     const m = el("demo-modal");
     if (m && !m.classList.contains("hidden")) closeModal("demo-modal"); else openModal("demo-modal");
   });
-  // 弹窗关闭按钮（data-close 委托）+ 点遮罩关闭
   document.querySelectorAll(".modal").forEach(m => {
     m.addEventListener("click", e => {
       if (e.target === m) closeModal(m.id);
@@ -977,7 +1691,6 @@
       if (c) closeModal(c.dataset.close);
     });
   });
-  // 演示菜单点击 → 立即打断当前演示并切换（双栏常驻：菜单滚动不影响右侧沙盘）
   const demoListEl = el("demo-list");
   if (demoListEl) demoListEl.addEventListener("click", e => {
     const item = e.target.closest("[data-demo]");
