@@ -61,6 +61,7 @@ function pickNativeName() {
 }
 
 let _agentIdSeq = 1;
+const _LIT_DIR8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 // ---- 存档系统入口（v0.7.0）：id 序列与名字唯一池的最小读写包装（save.js 调用）----
 function agentIdSeqGet() { return _agentIdSeq; }
@@ -304,15 +305,20 @@ class Agent {
       return;
     }
 
-    // 被动点亮：所有人类单位走到已点亮区边缘时，顺手点亮眼前的虚空（探索不只属于探险家）
+    // 被动点亮（v0.9.1）：所有人类单位（各职业/原住民/骑乘/孩童）到达已点亮区边缘时，立即点亮毗邻虚空，
+    // 且取整统一 Math.floor（修复正负半格偏移漏探西北侧虚空），点亮斑块必覆盖脚下格确保全图单一 4-连通
+    const px = Math.floor(this.x), py = Math.floor(this.y);
     this.litCd = (this.litCd || 0) - dt;
-    if (this.litCd <= 0) {
-      this.litCd = 2.5;
-      const px = Math.round(this.x), py = Math.round(this.y);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (tileAt(px + dx, py + dy) === T.VOID) {
-          revealArea(px + dx * 2, py + dy * 2, 6);
-          break;
+    if (px !== this._litX || py !== this._litY || this.litCd <= 0) {
+      this._litX = px; this._litY = py;
+      this.litCd = 0.5;
+      if (tileAt(px, py) !== T.VOID) {
+        for (let i = 0; i < 8; i++) {
+          const dx = _LIT_DIR8[i][0], dy = _LIT_DIR8[i][1];
+          if (tileAt(px + dx, py + dy) === T.VOID) {
+            revealArea(px + dx, py + dy, 7);
+            break;
+          }
         }
       }
     }
@@ -321,7 +327,7 @@ class Agent {
     this.islandCheckCd = (this.islandCheckCd || 0) - dt;
     if (this.islandCheckCd <= 0) {
       this.islandCheckCd = 1;
-      const tx = Math.round(this.x), ty = Math.round(this.y);
+      const tx = Math.floor(this.x), ty = Math.floor(this.y);
       const standing = tileAt(tx, ty);
       if (standing !== T.VOID && standing !== T.DEEP && standing !== T.WATER) {
         for (const o of world.islands) {
@@ -987,7 +993,8 @@ class Agent {
       }
       let gone = false;
       for (const c of order) { if (c.act()) { gone = true; break; } }
-      if (!gone) this.joyUntil = world.time + SIM.JOY_CD;
+      if (gone) return;
+      this.joyUntil = world.time + SIM.JOY_CD;
     }
 
     // 2.95 游玩（v0.5.0 娱乐链）：心情不满且附近有娱乐设施 → 去玩（凉亭/戏台/斗兽场/游乐园）。
@@ -1076,7 +1083,7 @@ class Agent {
       // 前沿扫描节流：每 8 sim 秒一次（v0.5.0 原 2s——80 格螺旋扫是热点，前沿推进速度用不着高频）
       if (world.time - (this.frontScanT || -9) > 8) {
         this.frontScanT = world.time;
-        this.frontCache = findFrontier(Math.round(this.x), Math.round(this.y), 80);   // 扫描 80 格：点亮推进后新前沿仍在视野
+        this.frontCache = findFrontier(Math.floor(this.x), Math.floor(this.y), 80);   // 扫描 80 格：点亮推进后新前沿仍在视野
       }
       const front = this.frontCache;
       if (front) {
@@ -1084,14 +1091,17 @@ class Agent {
           this.state = "walk";
           this.onArrive = () => {
             this.state = "idle";
-            // 到达前沿：大面积点亮 + 连击（向斑块边缘再点 2 处，一次驻留推进一大片）
+            // 到达前沿：大面积点亮 + 连击（次级斑块圆心距严格约束在两斑块最小内切半径之和内，杜绝跨虚空飞地）
             if (tileAt(front.x, front.y) !== T.VOID) {
               const obsR = (world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0;
-              revealArea(front.x, front.y, 12 + Math.round(this.adventure * 6) + obsR);
+              const r1 = 12 + Math.round(this.adventure * 6) + obsR;
+              const r2 = 10 + obsR;
+              revealArea(front.x, front.y, r1);
+              const minD2 = r1 * 0.42, maxD2 = (r1 + r2) * 0.52;
               for (let k = 0; k < 2; k++) {
-                const ang = rand() * Math.PI * 2, d2 = 10 + rand() * 10;
+                const ang = rand() * Math.PI * 2, d2 = minD2 + rand() * Math.max(1.5, maxD2 - minD2);
                 const px = Math.round(front.x + Math.cos(ang) * d2), py = Math.round(front.y + Math.sin(ang) * d2);
-                if (tileAt(px, py) === T.VOID) revealArea(px, py, 10 + obsR);
+                revealArea(px, py, r2);
               }
             }
           };
@@ -1320,14 +1330,15 @@ class Agent {
     logMsg(`航海家 ${this.name} 从码头扬帆出海，驶向未知的海域。`);
   }
 
-  // 探索延伸一腿：从小人当前位置贴身向前点亮（斑块与脚下接壤），然后走向点亮区
+  // 探索延伸一腿：从小人当前位置贴身向前点亮（斑块最小内切半径必覆盖脚下格），然后走向点亮区
   exploreLeg() {
-    // 前方 2~5 格处为点亮中心，保证斑块边缘与当前位置接壤
-    const dist = 3 + rand() * 3;
+    const ax = Math.floor(this.x), ay = Math.floor(this.y);
+    const dist = 2.5 + rand() * 2.5;
     const tx = Math.round(this.x + this.exploring.dx * dist);
     const ty = Math.round(this.y + this.exploring.dy * dist);
     const obsR = (world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0;
-    revealArea(tx, ty, randRange(7.5, SIM.REVEAL_RADIUS) + obsR);
+    const dMain = Math.hypot(tx - ax, ty - ay);
+    revealArea(tx, ty, Math.max(dMain * 1.8 + 2, randRange(7.5, SIM.REVEAL_RADIUS) + obsR));
     // 走向点亮区前沿（而非跳过它）
     const stepTo = Math.min(dist, 5);
     const gx = Math.round(this.x + this.exploring.dx * stepTo);
@@ -1337,10 +1348,11 @@ class Agent {
       this.onArrive = () => { this.state = "idle"; };
       return;
     }
-    // 前沿走不通（点亮后仍是海/山）→ 尝试侧向一次
+    // 前沿走不通（点亮后仍是海/山）→ 尝试侧向一次（同样保证点亮斑块必覆盖脚下格）
     const sx = Math.round(this.x + (this.exploring.dx * 0.7 - this.exploring.dy * 0.7) * dist);
     const sy = Math.round(this.y + (this.exploring.dy * 0.7 + this.exploring.dx * 0.7) * dist);
-    revealArea(sx, sy, randRange(4, SIM.REVEAL_RADIUS * 0.7) + obsR * 0.7);
+    const dSide = Math.hypot(sx - ax, sy - ay);
+    revealArea(sx, sy, Math.max(dSide * 1.8 + 2, randRange(6, SIM.REVEAL_RADIUS * 0.7) + obsR * 0.7));
     if (this.goTo(sx, sy)) {
       this.state = "walk";
       this.onArrive = () => { this.state = "idle"; };

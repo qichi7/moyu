@@ -346,17 +346,18 @@ function plannerTick() {
   }
   // 2d. 畜牧（开局解锁：驯化早于定居文明）：无牧场 → 建牧场；有牧场有空位且附近有野生牲畜 → 捕获
   if (world.era >= 0) {
-    if (world.pastures.length === 0 && tasksPending("PASTURE", true).length < 1) {
+    if (world.pastures.length === 0 && tasksPending("PASTURE").length < 1) {
       const a = pickAnchor();
       const s = findSpot(a.x, a.y, 4, 14, T.GRASS);
       if (s) tasksAdd({ type: "PASTURE", x: s.x, y: s.y, need: 16 });
-    } else if (world.pastures.length > 0 && tasksPending("CAPTURE", true).length < 1) {
+    } else if (world.pastures.length > 0 && tasksPending("CAPTURE", true).length < 1 && tasksPending("CAPTURE").length < 3) {
       const pas = world.pastures[0];
       // v0.5.3：陆上牧场只圈陆生牲畜——水生动物（鱼群/海龟/鲸）不入陆栏（脚下不是水会搁浅），
       // 它们的圈养走 2d2 渔场路径（水上渔场/池塘 dest）
       const cap = creatures.filter(c => c.isWild() && !c.dead && ecoOk(c.type) &&
         Math.hypot(c.x - pas.x, c.y - pas.y) < 40 && c.type !== "dog" &&
         CREATURE_META[c.type].habitat !== "water" && CREATURE_META[c.type].habitat !== "deep" &&
+        !tasks.list.some(k => k.creature === c && !k.done) &&
         creatures.filter(k => k.pasture && k.type === c.type).length < SIM.PASTURE_CAP);
       if (cap.length) {
         const c = cap[0];
@@ -368,7 +369,7 @@ function plannerTick() {
   //      ① 近岸有野生鱼群 → 原地圈养（水域即渔场，无需建筑）
   //      ② 无近岸鱼群但聚落近处有水域 → 从远处野生鱼群捕苗运来圈养（dest 指定水域）
   //      ③ 连可用的水域都没有 → 先挖塘（EXCAV，塘成后回到②）
-  if (tasksPending("CAPTURE", true).length < 1 &&
+  if (tasksPending("CAPTURE", true).length < 1 && tasksPending("CAPTURE").length < 3 &&
       creatures.filter(c => c.pasture && c.type === "fish" && !c.dead).length < SIM.PASTURE_CAP) {
     const a = pickAnchor();
     const wild = creatures.filter(c => c.isWild() && !c.dead && c.type === "fish" && ecoOk(c.type) &&
@@ -435,7 +436,7 @@ function plannerTick() {
     }
   }
   // 2e2. 码头（定居时代解锁）：临水草地建码头，开启航海时代
-  if (world.era >= 1 && world.docks.length === 0 && tasksPending("DOCK", true).length < 1) {
+  if (world.era >= 1 && world.docks.length === 0 && tasksPending("DOCK").length < 1) {
     for (const s of world.settlements) {
       const shore = findSpot(s.x, s.y, 3, 26, T.GRASS, [T.DOCK]);
       if (shore && neighborsOf(shore.x, shore.y).some(p => tileAt(p.x, p.y) === T.WATER)) {
@@ -458,7 +459,7 @@ function plannerTick() {
   // 不可再生资源的替代渠道（城邦解锁）：洞穴旁建采石场、河滩建沙场
   if (world.era >= 2) {
     for (const s of world.settlements) {
-      if (world.quarries.length < 2 && tasksPending("QUARRY", true).length < 1) {
+      if (world.quarries.length < 2 && tasksPending("QUARRY").length < 1) {
         const cave = world.caves.find(cv => Math.abs(cv.x - s.x) + Math.abs(cv.y - s.y) < 60 &&
           !world.quarries.some(q => Math.abs(q.x - cv.x) + Math.abs(q.y - cv.y) < 8));
         if (cave) {
@@ -466,7 +467,7 @@ function plannerTick() {
           if (spot) tasksAdd({ type: "QUARRY", x: spot.x, y: spot.y, need: 18 });
         }
       }
-      if (world.sandpits.length < 3 && tasksPending("SANDPIT", true).length < 1) {
+      if (world.sandpits.length < 3 && tasksPending("SANDPIT").length < 1) {
         const shore = findSpot(s.x, s.y, 2, 30, T.SAND, [T.QUARRY, T.SANDPIT]);
         if (shore && neighborsOf(shore.x, shore.y).some(p => tileAt(p.x, p.y) === T.WATER)) {
           tasksAdd({ type: "SANDPIT", x: shore.x, y: shore.y, need: 12 });
@@ -487,7 +488,7 @@ function plannerTick() {
     if (metro) {
       const g = world.houses.find(h => h.granary && ownerSettle(h.x, h.y) === metro) || metro;
       // 水井：全域唯一，打水解渴的源头（pop≥8 才立项，小聚落就近吃塘水/雨水）
-      if (!findFacility(T.WELL) && tasksPending("WELL", true).length < 1) {
+      if (!findFacility(T.WELL) && tasksPending("WELL").length < 1) {
         const spot = expandSpot(g, 1, 6, T.GRASS) || findSpot(g.x, g.y, 1, 8, T.GRASS);
         if (spot) {
           tasksAdd({ type: "WELL", x: spot.x, y: spot.y });
@@ -495,7 +496,7 @@ function plannerTick() {
         }
       }
       // 酒坊（城邦解锁）
-      if (world.era >= 2 && !findFacility(T.BREWERY) && tasksPending("BREWERY", true).length < 1) {
+      if (world.era >= 2 && !findFacility(T.BREWERY) && tasksPending("BREWERY").length < 1) {
         const spot = expandSpot(g, 1, 6, T.GRASS) || findSpot(g.x, g.y, 1, 8, T.GRASS);
         if (spot) {
           tasksAdd({ type: "BREWERY", x: spot.x, y: spot.y });
@@ -503,7 +504,7 @@ function plannerTick() {
         }
       }
       // 压榨坊（城邦解锁）
-      if (world.era >= 2 && !findFacility(T.PRESS) && tasksPending("PRESS", true).length < 1) {
+      if (world.era >= 2 && !findFacility(T.PRESS) && tasksPending("PRESS").length < 1) {
         const spot = expandSpot(g, 1, 6, T.GRASS) || findSpot(g.x, g.y, 1, 8, T.GRASS);
         if (spot) {
           tasksAdd({ type: "PRESS", x: spot.x, y: spot.y });
@@ -511,7 +512,7 @@ function plannerTick() {
         }
       }
       // 烘焙坊（文明解锁）
-      if (world.era >= 3 && !findFacility(T.ROASTERY) && tasksPending("ROASTERY", true).length < 1) {
+      if (world.era >= 3 && !findFacility(T.ROASTERY) && tasksPending("ROASTERY").length < 1) {
         const spot = expandSpot(g, 1, 6, T.GRASS) || findSpot(g.x, g.y, 1, 8, T.GRASS);
         if (spot) {
           tasksAdd({ type: "ROASTERY", x: spot.x, y: spot.y });
@@ -521,7 +522,7 @@ function plannerTick() {
     }
   }
   // 打水：全域存水低于人口底线（pop×0.4）→ 在存水最少的有井之城立项（无井则跳过，靠上面先建井）
-  if (world.era >= 1 && totalStockOf("water") < pop * 0.4 && tasksPending("FETCH_WATER", true).length < 2) {
+  if (world.era >= 1 && totalStockOf("water") < pop * 0.4 && tasksPending("FETCH_WATER", true).length < 2 && tasksPending("FETCH_WATER").length < 3) {
     let city = null, well = null, least = 1e9;
     for (const s of world.settlements) {
       const w = settlementFacility(s, T.WELL);
@@ -531,7 +532,7 @@ function plannerTick() {
     }
     if (well) {
       const shore = neighborsOf(well.x, well.y).find(p => walkable(p.x, p.y));
-      if (shore) {
+      if (shore && !tasks.list.some(k => !k.done && k.type === "FETCH_WATER" && k.x === shore.x && k.y === shore.y)) {
         tasksAdd({ type: "FETCH_WATER", x: shore.x, y: shore.y });
         logThrottled(`「${city.name}」的水缸见底了，居民挑起水桶去井边打水。`, 20);
       }
@@ -596,25 +597,29 @@ function plannerTick() {
   }
   // 2f2. 娱乐链（v0.5.0）：凉亭（era1·pop6，每城一座）→ 戏台/斗兽场（era2·pop10，每城各一座）
   //      → 游乐园（era3·pop16，全域唯一，选址陆地或海洋皆可）→ 园区逐个补建大型设施
+  const sPop = new Map();
+  for (const a of agents) if (!a.dead) { const os = ownerSettle(a.x, a.y); if (os) sPop.set(os, (sPop.get(os) || 0) + 1); }
+  const hasPendingIn = (tp, st) => tasks.list.some(k => !k.done && k.type === tp && ownerSettle(k.x, k.y) === st);
   {
-    // 单格设施：逐城查重（辖区粮仓 ±9 邻域即覆盖本城）后立粮仓周边；
+    // 单格设施：逐城查重（辖区粮仓 ±12 邻域 + 本城在办/冻结同型任务防重，无人空哨站暂不立娱乐建筑）；
     // 占位护栏：busy 集合（在办任务格）传入 expandSpot exclude——否则 THEATER/ARENA 同帧选址会撞格互相覆盖
     const busy = new Set(tasks.list.filter(k => !k.done).map(k => k.x + "," + k.y));
     for (const s of world.settlements) {
+      if ((sPop.get(s) || 0) < 1) continue;
       if (world.era >= 1 && pop >= SIM.ENT_POP_MIN && !settlementFacility(s, T.PAVILION) &&
-          tasksPending("GAZEBO", true).length < 1) {
+          !hasPendingIn("GAZEBO", s) && tasksPending("GAZEBO", true).length < 1) {
         const g = world.houses.find(h => h.granary && ownerSettle(h.x, h.y) === s) || s;
         const b = expandSpot(g, 1, 8, T.GRASS, busy) || findSpot(g.x, g.y, 1, 10, T.GRASS);
         if (b && !busy.has(b.x + "," + b.y)) { tasksAdd({ type: "GAZEBO", x: b.x, y: b.y }); busy.add(b.x + "," + b.y); }
       }
       if (world.era >= 2 && pop >= SIM.THEATER_POP_MIN && !settlementFacility(s, T.THEATER) &&
-          tasksPending("THEATER", true).length < 1) {
+          !hasPendingIn("THEATER", s) && tasksPending("THEATER", true).length < 1) {
         const g = world.houses.find(h => h.granary && ownerSettle(h.x, h.y) === s) || s;
         const b = expandSpot(g, 1, 8, T.GRASS, busy) || findSpot(g.x, g.y, 1, 10, T.GRASS);
         if (b && !busy.has(b.x + "," + b.y)) { tasksAdd({ type: "THEATER", x: b.x, y: b.y }); busy.add(b.x + "," + b.y); }
       }
       if (world.era >= 2 && pop >= SIM.THEATER_POP_MIN && !settlementFacility(s, T.ARENA) &&
-          tasksPending("ARENA", true).length < 1) {
+          !hasPendingIn("ARENA", s) && tasksPending("ARENA", true).length < 1) {
         const g = world.houses.find(h => h.granary && ownerSettle(h.x, h.y) === s) || s;
         const b = expandSpot(g, 2, 10, T.GRASS, busy) || findSpot(g.x, g.y, 2, 12, T.GRASS);
         if (b && !busy.has(b.x + "," + b.y)) { tasksAdd({ type: "ARENA", x: b.x, y: b.y }); busy.add(b.x + "," + b.y); }
@@ -622,7 +627,7 @@ function plannerTick() {
     }
     // 游乐园：全域唯一，选址「先陆后海」——城市旁 3×3 连片草地，找不到则临城 3×3 连片浅水（水上乐园）
     if (world.era >= 3 && pop >= SIM.PARK_POP_MIN && world.parks.length === 0 &&
-        tasksPending("PARK", true).length < 1) {
+        tasksPending("PARK").length < 1) {
       const S = SIM.PARK_SIZE;
       let site = null;
       outerPark:
@@ -684,16 +689,18 @@ function plannerTick() {
   {
     const busyL = new Set(tasks.list.filter(k => !k.done).map(k => k.x + "," + k.y));
     for (const s of world.settlements) {
+      if ((sPop.get(s) || 0) < 1) continue;
       const g = world.houses.find(h => h.granary && ownerSettle(h.x, h.y) === s) || s;
       // ① 篝火广场（era≥1·pop≥20，每城一座）：夜间暖意回心情+省精力
       if (world.era >= 1 && pop >= (SIM.BONFIRE_POP_MIN || 20) && !settlementFacility(s, T.BONFIRE) &&
-          tasksPending("BONFIRE", true).length < 1) {
+          !hasPendingIn("BONFIRE", s) && tasksPending("BONFIRE", true).length < 1) {
         const b = expandSpot(g, 2, 8, T.GRASS, busyL);
         if (b) { tasksAdd({ type: "BONFIRE", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
       }
       // ② 风车磨坊（era≥2·pop≥16，每城有 ≥3 块农田时立一座）：周边农田成熟×1.2 且粮田收成 +1
       if (world.era >= 2 && pop >= (SIM.WINDMILL_POP_MIN || 16) && !settlementFacility(s, T.WINDMILL) &&
-          !world.windmills.some(w => ownerSettle(w.x, w.y) === s) && tasksPending("WINDMILL", true).length < 1) {
+          !world.windmills.some(w => ownerSettle(w.x, w.y) === s) &&
+          !hasPendingIn("WINDMILL", s) && tasksPending("WINDMILL", true).length < 1) {
         const lf = localFacilities(world.farms, s);
         if (lf.length >= 3) {
           const b = expandSpot(lf[0], 1, 6, T.GRASS, busyL) || expandSpot(g, 2, 9, T.GRASS, busyL);
@@ -703,6 +710,8 @@ function plannerTick() {
       // ③ 海岸灯塔（era≥2·pop≥18，沿海聚落各一座）：近海 32 格船队提速 ×1.18 且远航省粮 15%
       if (world.era >= 2 && pop >= (SIM.LIGHTHOUSE_POP_MIN || 18) &&
           !world.lighthouses.some(l => Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= 24) &&
+          !hasPendingIn("LIGHTHOUSE", s) &&
+          !tasks.list.some(k => !k.done && k.type === "LIGHTHOUSE" && Math.abs(k.x - s.x) + Math.abs(k.y - s.y) <= 24) &&
           tasksPending("LIGHTHOUSE", true).length < 1) {
         const b = coastalLandmarkSpot(s.x, s.y, 18, busyL);
         if (b) { tasksAdd({ type: "LIGHTHOUSE", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
@@ -710,7 +719,7 @@ function plannerTick() {
     }
     // ④ 星象台奇观（era≥3·pop≥28，全域唯一）：流星观星喜悦翻倍 + 探险点亮视野 +3 + 城市繁荣度 +8
     if (world.era >= 3 && pop >= (SIM.OBSERVATORY_POP_MIN || 28) && world.observatories.length === 0 &&
-        tasksPending("OBSERVATORY", true).length < 1 && world.settlements.length > 0) {
+        tasksPending("OBSERVATORY").length < 1 && world.settlements.length > 0) {
       const topCity = world.settlements.slice().sort((a, b) => (b.level || 0) - (a.level || 0))[0];
       const b = highlandLandmarkSpot(topCity.x, topCity.y, 14, busyL);
       if (b) {
@@ -936,36 +945,45 @@ function plannerTick() {
     t.freezeAge = (t.freezeAge || 0) + SIM.PLANNER_INTERVAL;
     t.freezeTotal = (t.freezeTotal || 0) + SIM.PLANNER_INTERVAL;   // 永不重置的冻结累计（60s 自愈会清 freezeAge——放弃判定要用它）
 
-    // 新式饮品建筑与地标同款：累计冻结 180s 仍无法施工 → 放弃恢复草地，释放名额
-    if (t.freezeAge >= 180 && (t.type === "BUILD" || t.type === "FARM" || t.type === "FILL" ||
+    // 新式饮品建筑与地标同款：累计冻结（freezeTotal，60s 自愈会清 freezeAge）达 180s 仍无法施工 → 放弃还原工地，释放名额
+    if (t.freezeTotal >= 180 && (t.type === "BUILD" || t.type === "FARM" || t.type === "PASTURE" || t.type === "FILL" ||
         t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
         t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA" ||
         t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY")) {
-      setTile(t.x, t.y, t.type === "FILL" ? T.WATER : T.GRASS);   // 填海放弃恢复为水
+      for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
+      if (t.type === "FILL") {
+        if (tileAt(t.x, t.y) === T.SITE) setTile(t.x, t.y, T.WATER);
+      } else if (tileAt(t.x, t.y) === T.SITE) {
+        setTile(t.x, t.y, t._origTile !== undefined ? t._origTile : T.GRASS);
+      }
       tasks.list.splice(i, 1);
+      bumpTaskVer();
       logThrottled("规划署放弃了一处无法施工的地块。", 60);
       continue;
     }
-    // 游乐园圈地放弃（v0.5.0）：300s 无法施工 → 水面格还原浅水、工地格还原草地，选址门保留
-    if (t.freezeAge >= 300 && t.type === "PARK") {
+    // 游乐园圈地放弃（v0.5.0）：累计冻结 300s 无法施工 → 水面格还原浅水、工地格还原草地，选址门保留
+    if (t.freezeTotal >= 300 && t.type === "PARK") {
+      for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
       for (const k of (t.waterCells || [])) {
         const [px, py] = k.split(",").map(Number);
-        setTile(px, py, T.WATER);
+        if (tileAt(px, py) === T.SITE) setTile(px, py, T.WATER);
       }
       for (let yy = t.y0; yy <= t.y1; yy++) for (let xx = t.x0; xx <= t.x1; xx++) {
         if (tileAt(xx, yy) === T.SITE) setTile(xx, yy, T.GRASS);
       }
       tasks.list.splice(i, 1);
+      bumpTaskVer();
       logThrottled("规划署放弃了游乐园选址，等待更合适的场地。", 60);
       continue;
     }
-    // 追踪/采集类冻结放弃（v0.5.0）：物种扩容后跨海不可达目标会让冻结任务无限堆积——
-    // 按类型 180s 撤销（DIG 300s，tile 不动，路径再受阻时 goTo 会重新立项）；
-    // BRIDGE 是国家工程不放弃（对岸终将接通），FILL/BUILD/FARM 沿用上方 revert 规则
-    const giveUpAt = { HUNT: 180, CAPTURE: 180, GATHER: 180, FISH: 180, FETCH_WATER: 180, PLANT: 180, PLANT_BERRY: 180, EXCAV: 180, DIG: 300 }[t.type];
+    // 追踪/采集/基础设施类冻结放弃（v0.5.0+v0.9.1）：跨海不可达目标按累计冻结时长撤销；
+    // BRIDGE 是国家工程不放弃（对岸终将接通），圈地类建筑沿用上方 revert 规则
+    const giveUpAt = { HUNT: 180, CAPTURE: 180, GATHER: 180, FISH: 180, FETCH_WATER: 180, PLANT: 180, PLANT_BERRY: 180,
+      EXCAV: 180, DOCK: 180, QUARRY: 180, SANDPIT: 180, FERRIS: 180, CAROUSEL: 180, COASTER: 180, DIG: 300 }[t.type];
     if (giveUpAt && t.freezeTotal >= giveUpAt) {
       for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
       tasks.list.splice(i, 1);
+      bumpTaskVer();
       continue;
     }
     if (t.freezeAge < 60) continue;

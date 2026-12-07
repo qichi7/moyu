@@ -111,8 +111,9 @@ const sc = world.settlements[0];
 const spot = walkTileNear(sc.x, sc.y, 5);
 assert(!!spot, "聚落旁有可站立格（测试前置）");
 const drinker = agents[4];
+for (const a of agents) if (a !== drinker) { a.thinkCd = 9999; if (a.state === "eat" || a.state === "drink") a.state = "idle"; a.onArrive = null; }
 const st0 = ensureStock(sc);
-st0.coffee = 0; st0.juice = 0; st0.beer = 0; st0.water = 5;   // 手工铺货：验证消耗侧（产出由并行改动提供）
+st0.coffee = 0; st0.juice = 0; st0.beer = 0; st0.water = 5;   // 手工铺货：验证消耗侧（冻结旁人防 eat→restockPack 抢空库存）
 drinker.x = spot.x + 0.5; drinker.y = spot.y + 0.5;
 drinker.thinkCd = 0; drinker.hunger = 90; drinker.energy = 100;
 drinker.task = null; drinker.exploring = null;

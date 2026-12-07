@@ -6,6 +6,7 @@ const path = require("path");
 const logic = fs.readFileSync(path.join(__dirname, "..", ".tmp_logic.js"), "utf8");
 
 const test = `
+(function() {
 ${logic}
 
 // ===== 测试主体 =====
@@ -69,6 +70,7 @@ assert(isFinite(totalFood()) && totalFood() >= 0, "存粮数值正常");
 // 世界记事持续流动的回归证明：logs 截断在 200 条封顶，length 恒定不能判刷新；
 // 实测 12000s logSeq≈1.3 万（seed42），阈值 100 极保守（日志断流才会跌破）
 assert(world.logSeq >= 100, "世界记事持续产生（logSeq=" + world.logSeq + "）");
+})();
 `;
 
 const ctx = vm.createContext({ console });

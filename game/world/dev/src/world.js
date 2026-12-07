@@ -152,7 +152,10 @@ function setTile(x, y, t) {
   c.hp[i] = 0;
   c.thumbDirty = true;                              // 缩略图缓存失效
   _tileEditVer++;
-  if (t !== T.WATER && world.ponds.size > 0) world.ponds.delete(x + "," + y); // 水格被改作他用：池塘标记移除
+  const lk = x + "," + y;
+  if (t === T.VOID) world.litCells.delete(lk);
+  else world.litCells.add(lk);
+  if (t !== T.WATER && world.ponds.size > 0) world.ponds.delete(lk); // 水格被改作他用：池塘标记移除
 }
 
 // 兼容旧调用点：无限地图无边界
@@ -277,8 +280,17 @@ function discoveryIslandAt(gx, gy) {
   };
 }
 
-// 收集本区域覆盖的发现岛：首次见到 → 记录日志并注册为可定居的无人岛（远离已知岛时）
-function collectDiscoveries(x0, y0, x1, y1) {
+// 点到线段的欧氏距离（用于发现岛与开疆航线走廊的平滑连通判定）
+function pointSegDist(px, py, ax, ay, bx, by) {
+  const vx = bx - ax, vy = by - ay;
+  const l2 = vx * vx + vy * vy;
+  if (l2 <= 1e-6) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
+
+// 收集本区域覆盖的发现岛：仅当本次点亮斑块（litTest）真正触及岛缘影响圈时才发现，杜绝远处网格岛孤立凭空冒出
+function collectDiscoveries(x0, y0, x1, y1, litTest) {
   const found = [];
   const gx0 = Math.floor(x0 / DISCOVERY_GRID), gx1 = Math.floor(x1 / DISCOVERY_GRID);
   const gy0 = Math.floor(y0 / DISCOVERY_GRID), gy1 = Math.floor(y1 / DISCOVERY_GRID);
@@ -289,8 +301,21 @@ function collectDiscoveries(x0, y0, x1, y1) {
       const d = discoveryIslandAt(gx, gy);
       if (!d) continue;
       if (world.islands.some(o => Math.hypot(o.x - d.x, o.y - d.y) < o.r + d.r + 20)) { world.foundGrid.add(key); continue; }
+      const ix = Math.round(d.x), iy = Math.round(d.y);
+      if (litTest) {
+        const cr = Math.ceil(d.r) + 5;
+        let touched = litTest(ix, iy);
+        for (let k = 0; k < 12 && !touched; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          if (litTest(Math.round(ix + Math.cos(a) * cr), Math.round(iy + Math.sin(a) * cr)) ||
+              litTest(Math.round(ix + Math.cos(a) * (cr * 0.5)), Math.round(iy + Math.sin(a) * (cr * 0.5)))) {
+            touched = true;
+          }
+        }
+        if (!touched) continue;   // 斑块尚未触及该岛：保留未发现，待人类走近/航近时再触发
+      }
       world.foundGrid.add(key);
-      d.x = Math.round(d.x); d.y = Math.round(d.y);   // 岛心坐标取整
+      d.x = ix; d.y = iy;         // 岛心坐标取整
       found.push(d);
       world.islands.push({ x: d.x, y: d.y, r: d.r, claimed: false });
       logThrottled("探险队在未知的远方发现了新的陆地！", 12);
@@ -300,9 +325,8 @@ function collectDiscoveries(x0, y0, x1, y1) {
 }
 
 // ---- 区域生成：已知岛屿 + 探索发现物 ----
-// reveal=false（视口生成/重算）：无陆地影响 → 虚空（首生成）或保持原值（重算不黑回）
-// reveal=true （居民点亮）：无陆地影响 → litTest 判定通过则点亮为深海，否则保留
-// 返回本次新注册的发现岛列表（调用方负责对其周边做虚空重算）
+// reveal=false（视口生成/重算）：未点亮格保持虚空（即使落在未知岛影响圈内也不提前显形，防孤岛悬空）
+// reveal=true （居民/船只/开疆点亮）：litTest 判定通过则点亮地形或深海，并记入 litCells 永久不黑回
 let _grElev = new Float32Array(0);   // generateRegion 复用缓冲（海拔场）
 let _grFirst = new Uint8Array(0);    // generateRegion 复用缓冲（陆地候选标记）
 
@@ -312,7 +336,7 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
   const ex1 = Math.floor(x1 / CHUNK) * CHUNK + CHUNK - 1;
   const ey0 = Math.floor(y0 / CHUNK) * CHUNK;
   const ey1 = Math.floor(y1 / CHUNK) * CHUNK + CHUNK - 1;
-  const discovered = noDiscover ? [] : collectDiscoveries(ex0, ey0, ex1, ey1);
+  const discovered = noDiscover ? [] : collectDiscoveries(x0, y0, x1, y1, litTest);
   // 预过滤：只保留影响圈可能与本区域相交的岛
   const relevant = world.islands.filter(o =>
     o.x + o.r + 9 >= ex0 && o.x - o.r - 9 <= ex1 &&
@@ -376,6 +400,15 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
         else elev[li] = cachedE;
         continue;
       }
+      // 岛影响圈内的 VOID 格同样受点亮契约约束（v0.9.1）：视口平移（reveal=false）不提前显形未知岛屿，
+      // 只有点亮斑块覆盖（reveal && litTest）或曾被点亮（litCells）才生成真实海陆并登记进 litCells
+      const lk = x + "," + y;
+      const shouldLight = (reveal && (!litTest || litTest(x, y))) || world.litCells.has(lk);
+      if (!shouldLight) {
+        c.tiles[i] = T.VOID;
+        elev[li] = -1;
+        continue;
+      }
       // VOID 格完整生成：bump=0（无岛影响）时海拔取 chunk 缓存——重叠点亮区零重复 fbm；
       // 岛缘格（bump>0）必须重算：发现岛的抬升依赖本轮 bump，缓存里没有
       const e = (cachedE >= 0 && bump === 0) ? cachedE : N.fbm(x * 0.05, y * 0.05, 4) * 0.55 + bump;
@@ -392,7 +425,7 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       else if (e < 0.38) {
         t = T.WATER;
         if (hash2(x + 555, y + 777) < 0.02) {
-          world.fishStock.set(x + "," + y, 3);
+          world.fishStock.set(lk, 3);
           trySeaSpawn(x, y, "fish", SIM.SPECIES_CAP.fish || 60);
         }
         else if (hash2(x + 613, y + 209) < 0.005) trySeaSpawn(x, y, "turtle", SIM.TURTLE_CAP);
@@ -407,13 +440,14 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       else {
         t = T.GRASS;
         if (m > 0.58 && hash2(x, y) < 0.55) t = T.TREE;
-        else if (hash2(x + 777, y + 331) < 0.012) { t = T.BERRY; world.berryStock.set(x + "," + y, SIM.BERRY_STOCK); }
-        else if (hash2(x + 919, y + 553) < 0.005) { t = T.FRUIT; world.berryStock.set(x + "," + y, SIM.BERRY_STOCK); }
+        else if (hash2(x + 777, y + 331) < 0.012) { t = T.BERRY; world.berryStock.set(lk, SIM.BERRY_STOCK); }
+        else if (hash2(x + 919, y + 553) < 0.005) { t = T.FRUIT; world.berryStock.set(lk, SIM.BERRY_STOCK); }
         else if (hash2(x + 257, y + 839) < 0.008) t = T.BAMBOO;
-        else if (hash2(x + 457, y + 139) < 0.006) { t = T.MUSHROOM; world.mushrooms.add(x + "," + y); }
+        else if (hash2(x + 457, y + 139) < 0.006) { t = T.MUSHROOM; world.mushrooms.add(lk); }
         else if (hash2(x + 613, y + 971) < 0.0012) t = T.MOONBLOOM;
       }
       c.tiles[i] = t;
+      world.litCells.add(lk);
     }
   }
   // 第二遍：悬崖判定——陆地格与相邻格海拔落差大处（山脚/高地边缘）生成悬崖
@@ -449,6 +483,32 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
 
 // 远航船：航海家坐船出海开拓地图——沿途点亮大片虚空，遇陆地靠岸（命名/定居化自然触发）
 // 统一引用 world.ships（此前模块级 const ships 与 world.ships 割裂：玩家船冻结原地/救援船对渲染隐形）
+
+// 人类船只统一贴边点亮辅助（v0.9.1）：所有人类船只（远航出海/返航/救援/渔船出港与归航/城际商船）
+// 到达已点亮海域边缘（脚下已点亮且 8 邻含 VOID，或刚跨入紧邻已点亮区的 VOID 格）时立即以自身所在格为中心点亮，
+// 确保斑块 100% 覆盖船身与来路（严禁对被测试瞬移进虚空深处的孤立船只凭空造飞地）
+const _SHIP_DIR8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function shipEdgeReveal(s, nx, ny, dt, radius, periodic) {
+  const sx = Math.floor(nx), sy = Math.floor(ny);
+  s.revealCd = (s.revealCd || 0) - dt;
+  const movedTile = (sx !== s._litX || sy !== s._litY);
+  if (!movedTile && s.revealCd > 0) return;
+  const curLit = tileAt(sx, sy) !== T.VOID;
+  let adjVoid = false, adjLit = curLit;
+  for (let i = 0; i < 8; i++) {
+    const nt = tileAt(sx + _SHIP_DIR8[i][0], sy + _SHIP_DIR8[i][1]);
+    if (nt === T.VOID) adjVoid = true;
+    else adjLit = true;
+  }
+  if (adjLit && ((!curLit || adjVoid) || (periodic && s.revealCd <= 0))) {
+    s._litX = sx; s._litY = sy;
+    s.revealCd = periodic ? 1.8 : 0.5;
+    revealArea(sx, sy, radius);
+    return;
+  }
+  if (movedTile) { s._litX = sx; s._litY = sy; }
+  if (s.revealCd <= 0) s.revealCd = 0.5;
+}
 
 // 补给归零的被困判定：船停航呼救，等待救援船（水手需求冻结由 agent.state==="voyage" 覆盖）
 function shipTick(dt) {
@@ -493,9 +553,8 @@ function shipTick(dt) {
     const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风 + 灯塔领航（v0.9.0）
     const nx = s.x + Math.cos(s.ang) * spd * dt;
     const ny = s.y + Math.sin(s.ang) * spd * dt;
-    // 航行沿途大面积点亮虚空（航海开拓的核心价值）
-    s.revealCd -= dt;
-    if (s.revealCd <= 0) { s.revealCd = 2; revealArea(Math.round(nx), Math.round(ny), 15); }
+    // 航行沿途大面积点亮虚空（贴边即时点亮 + 周期开拓，确保航迹永不断连）
+    shipEdgeReveal(s, nx, ny, dt, 15, true);
     const aheadX = Math.round(nx + Math.cos(s.ang) * 2.5), aheadY = Math.round(ny + Math.sin(s.ang) * 2.5);
     const ahead = tileAt(aheadX, aheadY);
     if (ahead !== T.VOID && ahead !== T.DEEP && ahead !== T.WATER && ahead !== T.BRIDGE) {
@@ -536,12 +595,12 @@ function shipTick(dt) {
     }
     const spd = SIM.SHIP_SPEED * shipNavMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风 + 灯塔领航
     const nx = s.x + (dx / d) * spd * dt, ny = s.y + (dy / d) * spd * dt;
-    s.revealCd -= dt;
-    if (s.revealCd <= 0) { s.revealCd = 2; revealArea(Math.round(nx), Math.round(ny), 15); }
-    const aheadT = tileAt(Math.round(nx), Math.round(ny));
-    if (walkable(Math.round(nx), Math.round(ny)) && aheadT !== T.WATER && aheadT !== T.DEEP && aheadT !== T.BRIDGE) {
+    shipEdgeReveal(s, nx, ny, dt, 15, true);
+    const rx = Math.floor(nx), ry = Math.floor(ny);
+    const aheadT = tileAt(rx, ry);
+    if (walkable(rx, ry) && aheadT !== T.WATER && aheadT !== T.DEEP && aheadT !== T.BRIDGE) {
       s.state = "docked"; s.dockedAt = world.time;
-      if (s.sailor) { s.sailor.x = nx; s.sailor.y = ny; s.sailor.state = "idle"; s.sailor.voyaging = false; }
+      if (s.sailor) { s.sailor.x = rx + 0.5; s.sailor.y = ry + 0.5; s.sailor.state = "idle"; s.sailor.voyaging = false; }
       continue;
     }
     s.x = nx; s.y = ny;
@@ -569,14 +628,17 @@ function shipTick(dt) {
     const ax = Math.round(s.x + Math.cos(s.ang) * 3), ay = Math.round(s.y + Math.sin(s.ang) * 3);
     const aheadT = tileAt(ax, ay);
     if (aheadT !== T.VOID && aheadT !== T.DEEP && aheadT !== T.WATER && aheadT !== T.BRIDGE) {
-      s.ang += (hash2(Math.round(s.x), Math.round(s.y)) < 0.5 ? 1 : -1) * 1.8 * dt;
+      s.ang += (hash2(Math.floor(s.x), Math.floor(s.y)) < 0.5 ? 1 : -1) * 1.8 * dt;
     } else {
       let diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.ang), Math.cos(Math.atan2(dy, dx) - s.ang));
       s.ang += diff * Math.min(1, dt * 2);
     }
     const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));
-    s.x += Math.cos(s.ang) * spd * dt;
-    s.y += Math.sin(s.ang) * spd * dt;
+    const nx = s.x + Math.cos(s.ang) * spd * dt;
+    const ny = s.y + Math.sin(s.ang) * spd * dt;
+    shipEdgeReveal(s, nx, ny, dt, 10, false);
+    s.x = nx;
+    s.y = ny;
   }
   // 长期停靠的船清理（商船卸货后 30s 回收防塞港；远航船 600s 留作海岸风景）
   for (let i = ships.length - 1; i >= 0; i--) {
@@ -585,7 +647,7 @@ function shipTick(dt) {
   }
 }
 
-// 城际海上商船队（v0.9.0）：富余聚落 → 紧缺聚落自动调配粮/木/石/饮品，零 rand 确定性航行
+// 城际海上商船队（v0.9.0）：富余聚落 → 紧缺聚落自动调配粮/木/石/饮品；贴近未点亮海域边缘同样点亮虚空
 function tickTradeShips(dt) {
   const ships = world.ships;
   for (const s of ships) {
@@ -598,7 +660,8 @@ function tickTradeShips(dt) {
     const aheadT = tileAt(aheadX, aheadY);
     const hitDestShore = d < 7 && aheadT !== T.VOID && aheadT !== T.DEEP && aheadT !== T.WATER && aheadT !== T.BRIDGE;
     if (d < 2.2 || hitDestShore || age > 220) {
-      const dst = world.settlements.find(k => k.name === s.toName) || ownerSettle(s.toX, s.toY);
+      const dst = world.settlements.find(k => k.name === s.toName && Math.hypot(k.x - s.toX, k.y - s.toY) < 30) ||
+                  world.settlements.find(k => k.name === s.toName) || ownerSettle(s.toX, s.toY);
       if (dst && s.cargoItem && s.cargoAmt > 0) {
         ensureStock(dst)[s.cargoItem] = (ensureStock(dst)[s.cargoItem] || 0) + s.cargoAmt;
         jointStockDirty();
@@ -627,32 +690,28 @@ function tickTradeShips(dt) {
       s.ang += Math.atan2(Math.sin(want - s.ang), Math.cos(want - s.ang)) * Math.min(1, dt * 2.6);
     }
     const spd = SIM.SHIP_SPEED * 1.05 * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));
-    s.x += Math.cos(s.ang) * spd * dt;
-    s.y += Math.sin(s.ang) * spd * dt;
+    const nx = s.x + Math.cos(s.ang) * spd * dt;
+    const ny = s.y + Math.sin(s.ang) * spd * dt;
+    shipEdgeReveal(s, nx, ny, dt, 10, false);
+    s.x = nx;
+    s.y = ny;
     s.dist = (s.dist || 0) + spd * dt;
   }
 }
 
-// 渔船：近海捕捞（渔民驾船到鱼点起网，满舱或鱼点枯竭即返航卸货；渔民同为人类单位，贴边点亮）
+// 渔船：近海捕捞（渔民驾船到鱼点起网，满舱或鱼点枯竭即返航卸货；出港与归航贴边均即时点亮虚空）
 function tickFishingBoats(dt) {
   const ships = world.ships;
   for (const s of ships) {
     if (s.state !== "fishing") continue;
-    s.revealCd -= dt;
-    if (s.revealCd <= 0) {
-      s.revealCd = 2;
-      const cx = Math.round(s.x), cy = Math.round(s.y);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (tileAt(cx + dx, cy + dy) === T.VOID) { revealArea(cx + dx * 2, cy + dy * 2, 9); break; }
-      }
-    }
+    shipEdgeReveal(s, s.x, s.y, dt, 9, false);
     // 无目标 / 满舱 → 返航
     if (!s.target || s.hold >= SIM.BOAT_HOLD_CAP) {
       if (s.hold > 0 && s.hold >= SIM.BOAT_HOLD_CAP && s.sailor) logMsg(`${s.sailor.name} 的渔船满载而归。`);
       s.state = "fishingReturn";
       continue;
     }
-    const fk = Math.round(s.target.x - 0.5) + "," + Math.round(s.target.y - 0.5);
+    const fk = Math.floor(s.target.x) + "," + Math.floor(s.target.y);
     if ((world.fishStock.get(fk) || 0) <= 0) {
       // 鱼点枯竭：换下一个近海鱼点，无鱼可捕则空舱返航
       const next = pickFishingSpot({ x: s.x, y: s.y });
@@ -669,21 +728,24 @@ function tickFishingBoats(dt) {
       // 朝鱼点航行；前方近处是陆地则侧向绕行
       const ax = Math.round(s.x + Math.cos(s.ang) * 3), ay = Math.round(s.y + Math.sin(s.ang) * 3);
       const aheadT = tileAt(ax, ay);
-      if (aheadT !== T.VOID && aheadT !== T.DEEP && aheadT !== T.WATER) {
-        s.ang += (hash2(Math.round(s.x), Math.round(s.y)) < 0.5 ? 1 : -1) * 1.8 * dt;
+      if (aheadT !== T.VOID && aheadT !== T.DEEP && aheadT !== T.WATER && aheadT !== T.BRIDGE) {
+        s.ang += (hash2(Math.floor(s.x), Math.floor(s.y)) < 0.5 ? 1 : -1) * 1.8 * dt;
       } else {
         const want = Math.atan2(dy, dx);
         s.ang += Math.atan2(Math.sin(want - s.ang), Math.cos(want - s.ang)) * Math.min(1, dt * 2);
       }
       const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));   // 洋流顺逆 + 台风 + 灯塔领航
-      s.x += Math.cos(s.ang) * spd * dt;
-      s.y += Math.sin(s.ang) * spd * dt;
+      const nx = s.x + Math.cos(s.ang) * spd * dt;
+      const ny = s.y + Math.sin(s.ang) * spd * dt;
+      shipEdgeReveal(s, nx, ny, dt, 9, false);
+      s.x = nx;
+      s.y = ny;
     } else if (!(world.storm && Math.hypot(world.storm.x - s.x, world.storm.y - s.y) < world.storm.r)) {
       // 到点起网：扣鱼群资源，渔获入舱（夏季鱼汛起网加速 ×SEASON_FISH_FAST；台风圈内暂停捕捞）
       s.fishCd -= dt;
       if (s.fishCd <= 0) {
         s.fishCd = SIM.FISHING_INTERVAL * (seasonOf() === "summer" ? (SIM.SEASON_FISH_FAST || 0.8) : 1);
-        catchFish(Math.round(s.target.x - 0.5), Math.round(s.target.y - 0.5));
+        catchFish(Math.floor(s.target.x), Math.floor(s.target.y));
         s.hold += SIM.BOAT_FISH_YIELD;
       }
     }
@@ -695,12 +757,14 @@ function tickFishingBoats(dt) {
     const d = Math.hypot(dx, dy) || 1;
     const spd = SIM.SHIP_SPEED * shipNavMul(s, dx / d, dy / d);   // 洋流顺逆 + 台风 + 灯塔领航（渔船归航）
     const nx = s.x + (dx / d) * spd * dt, ny = s.y + (dy / d) * spd * dt;
-    const aheadT = tileAt(Math.round(nx), Math.round(ny));
-    if (walkable(Math.round(nx), Math.round(ny)) && aheadT !== T.WATER && aheadT !== T.DEEP && aheadT !== T.BRIDGE) {
+    shipEdgeReveal(s, nx, ny, dt, 9, false);
+    const rx = Math.floor(nx), ry = Math.floor(ny);
+    const aheadT = tileAt(rx, ry);
+    if (walkable(rx, ry) && aheadT !== T.WATER && aheadT !== T.DEEP && aheadT !== T.BRIDGE) {
       // 靠岸卸货：渔获就地入粮池，渔民下船休整（渔船停靠码头，由常规清理回收）
       s.state = "docked"; s.dockedAt = world.time;
       if (s.sailor) {
-        s.sailor.x = nx; s.sailor.y = ny;
+        s.sailor.x = rx + 0.5; s.sailor.y = ry + 0.5;
         s.sailor.state = "idle"; s.sailor.voyaging = false;
         if (s.hold > 0) { ensureStock(ownerSettle(s.x, s.y)).food += s.hold; logMsg(`渔船回港，${s.hold} 粮渔获入库。`); s.hold = 0; }
         s.sailor.boatRestT = world.time + 30;   // 渔民休整后才再出港
@@ -776,38 +840,79 @@ function settleFarTile(c, i, x, y, reveal, litTest, wasGen) {
   // 其余重算：保持原值
 }
 
-// 居民探索点亮：把目标区域一块随机大小、边界自然的连续斑块显形（海 + 随机发现岛）
-// 斑块边界：3+5 倍频角向噪声叠加 + 椭圆偏心 + 逐格 hash 抖动 → 自然凹凸的不规则形状
+// 居民/船只探索点亮：把目标区域一块随机大小、边界自然的连续斑块显形（海 + 随机发现岛）
+// v0.9.1 连通性保证：采用导数受限的光滑极坐标谐波星形域（3+5+7 倍频 + 椭圆偏心，移除逐像素无相关散点跳变），
+// 严格保证单次点亮内部 100% 4-连通（零碎屑孤点、最小内切半径 ≥ 0.634×r），并对发现岛补齐平滑海域桥接走廊
 function revealArea(cx, cy, r) {
-  const pr = r * (0.75 + rand() * 0.5);
-  const wob = 2.5 + rand() * 4;
+  cx = Math.round(cx); cy = Math.round(cy);
+  r = Math.max(4, r);
+  const pr = r * (0.78 + rand() * 0.44);
+  const wobRaw = 2.5 + rand() * 4;
   const ph = rand() * Math.PI * 2;
-  const stretch = 0.8 + rand() * 0.45;   // 椭圆长短轴偏心
+  const stretch = 0.88 + rand() * 0.24;   // 椭圆长短轴偏心 [0.88, 1.12]
+  const wob = Math.min(wobRaw * 0.45, pr * 0.045);
   const litTest = (x, y) => {
     const dx = x - cx, dy = y - cy;
-    const ang = Math.atan2(dy, dx);
     const d = Math.hypot(dx, dy);
-    const edge = pr +
-      Math.sin(ang * 3 + ph) * wob +
-      Math.sin(ang * 5 + ph * 1.7) * wob * 0.55 +
-      (hash2(x, y) - 0.5) * 2.5;
+    if (d <= 2.2) return true;
+    const ang = Math.atan2(dy, dx);
+    const edge = pr + wob * (
+      Math.sin(ang * 3 + ph) +
+      Math.sin(ang * 5 + ph * 1.7) * 0.5 +
+      Math.sin(ang * 7 - ph * 1.3) * 0.18
+    );
     return d <= edge * (1 + Math.cos(ang - ph) * (stretch - 1));
   };
-  const pad = Math.ceil(pr + wob + 9);
+  const pad = Math.ceil(pr * 1.16 + wob * 2 + 4);
   const discovered = generateRegion(cx - pad, cy - pad, cx + pad, cy + pad, false, true, litTest);
-  // 发现岛显现：点亮范围 = 探索斑块 ∪ 岛缘海圆（r+9）——无矩形 bounding 痕迹
+  // 发现岛显现：点亮范围 = 探索斑块 ∪ 光滑岛缘海圆 ∪ 中心至岛心的胶囊走廊——确保 100% 4-连通且无矩形痕迹
   for (const isl of discovered) {
     const ir = Math.ceil(isl.r) + 9;
-    const islTest = (x, y) => Math.hypot(x - isl.x, y - isl.y) <= ir;
-    const combined = (x, y) => litTest(x, y) || islTest(x, y);
+    const islTest = (x, y) => {
+      const dx = x - isl.x, dy = y - isl.y, d = Math.hypot(dx, dy);
+      if (d <= ir - 2) return true;
+      const ang = Math.atan2(dy, dx);
+      return d <= ir + Math.sin(ang * 3 + isl.x * 0.7) * 1.1 + Math.sin(ang * 5 - isl.y * 0.5) * 0.5;
+    };
+    const bridgeTest = (x, y) => pointSegDist(x, y, cx, cy, isl.x, isl.y) <= 6.5;
+    const combined = (x, y) => litTest(x, y) || islTest(x, y) || bridgeTest(x, y);
     generateRegion(
-      Math.floor(isl.x - ir - 2), Math.floor(isl.y - ir - 2),
-      Math.ceil(isl.x + ir + 2), Math.ceil(isl.y + ir + 2), true, true, combined
+      Math.floor(Math.min(cx - 8, isl.x - ir - 3)),
+      Math.floor(Math.min(cy - 8, isl.y - ir - 3)),
+      Math.ceil(Math.max(cx + 8, isl.x + ir + 3)),
+      Math.ceil(Math.max(cy + 8, isl.y + ir + 3)),
+      true, true, combined
     );
   }
 }
 
-// 生成 + 揭示：对新注册的发现岛强制重算周边 bounding，把旧虚空改造成岛与海域
+// 开疆航线与目标岛连通点亮（v0.9.1：零 rand 消耗，用光滑极坐标岛缘 + 光滑胶囊海域走廊把新定居点与母港连成一体）
+function revealIslandAndCorridor(sx0, sy0, nx, ny, rad) {
+  const ir = Math.ceil(rad) + 9;
+  const vx = nx - sx0, vy = ny - sy0;
+  const segLen = Math.hypot(vx, vy) || 1;
+  const litTest = (x, y) => {
+    const dx = x - nx, dy = y - ny, d = Math.hypot(dx, dy);
+    if (d <= ir - 2) return true;
+    const ang = Math.atan2(dy, dx);
+    if (d <= ir + Math.sin(ang * 3 + nx * 0.37) * 1.1 + Math.sin(ang * 5 - ny * 0.53) * 0.5) return true;
+    const t = Math.max(0, Math.min(1, ((x - sx0) * vx + (y - sy0) * vy) / (segLen * segLen)));
+    const px = sx0 + vx * t, py = sy0 + vy * t;
+    const distSeg = Math.hypot(x - px, y - py);
+    const w = 7.5 + Math.sin(t * segLen * 0.18 + 1.1) * 1.0 + Math.sin(t * segLen * 0.31 - 0.6) * 0.45;
+    return distSeg <= w;
+  };
+  const pad = ir + 4;
+  generateRegion(
+    Math.floor(Math.min(sx0, nx) - pad),
+    Math.floor(Math.min(sy0, ny) - pad),
+    Math.ceil(Math.max(sx0, nx) + pad),
+    Math.ceil(Math.max(sy0, ny) + pad),
+    true, true, litTest
+  );
+}
+
+// 生成 + 揭示（视口外扩预创建 chunk 兼容入口：不越权点亮未知岛屿）
 function generateAndReveal(x0, y0, x1, y1, noDiscover) {
   const discovered = generateRegion(x0, y0, x1, y1, noDiscover);
   for (const d of discovered) {
@@ -856,7 +961,7 @@ function processExplore(budget) {
   }
 }
 
-// ---- 初始生成：主岛在原点，5 座无人岛环布四周 ----
+// ---- 初始生成：主岛在原点，2~6 座未知无人岛环布四周（隐于虚空，待探索/开疆点亮） ----
 function genWorld(seed) {
   world.seed = seed || 1;   // v0.7.0 存档：记录生成种子（saveExport 序列化，读档经 genWorld(data.seed) 重建骨架）
   world.noise = makeNoise(seed || 1);
@@ -920,7 +1025,14 @@ function genWorld(seed) {
     });
   }
 
-  generateAndReveal(-26, -26, 26, 26, true);
+  // 开局点亮主岛及其近海自然海湾（零 rand 确定性星形域，确保初始地图为单一 4-连通块，外围未知岛隐于虚空）
+  const initLit = (x, y) => {
+    const d = Math.hypot(x, y);
+    if (d <= 22) return true;
+    const ang = Math.atan2(y, x);
+    return d <= 25.5 + Math.sin(ang * 3 + 0.7) * 1.2 + Math.sin(ang * 5 + 1.9) * 0.6 + Math.sin(ang * 7 - 0.8) * 0.25;
+  };
+  generateRegion(-30, -30, 30, 30, true, true, initLit);
   world.active = { x0: -26, y0: -26, x1: 26, y1: 26 };
 
   const sc = findSpot(0, 0, 0, 5, T.GRASS) || { x: 0, y: 0 };
@@ -1017,16 +1129,18 @@ function expand() {
   world.expansions++;
   const acx = (world.active.x0 + world.active.x1) / 2;
   const acy = (world.active.y0 + world.active.y1) / 2;
+  const sx0 = world.store.x, sy0 = world.store.y;
 
-  let nx, ny, d;
+  let nx, ny, d, targetR;
   const unclaimed = world.islands.filter(o => !o.claimed);
   if (unclaimed.length) {
     unclaimed.sort((a, b) =>
       (Math.abs(a.x - acx) + Math.abs(a.y - acy)) - (Math.abs(b.x - acx) + Math.abs(b.y - acy)));
     const target = unclaimed[0];
     target.claimed = true;
-    nx = Math.floor(target.x); ny = Math.floor(target.y); d = { name: pickIslandName(target) };
-    generateAndReveal(nx - target.r - 10, ny - target.r - 10, nx + target.r + 10, ny + target.r + 10, true);
+    nx = Math.floor(target.x); ny = Math.floor(target.y);
+    targetR = target.r;
+    d = { name: pickIslandName(target) };
   } else {
     // 在岛群外缘随机方向造新岛，与既有岛保持距离
     let sx = 0, sy = 0, maxD = 0;
@@ -1042,10 +1156,13 @@ function expand() {
     }
     if (nx === 0 && ny === 0) { world.expansions--; return; }
     const r = 14 + randInt(0, 5);
+    targetR = r;
     world.islands.push({ x: nx, y: ny, r, claimed: true });
     d = { name: pickName(false) };
-    generateAndReveal(nx - r - 10, ny - r - 10, nx + r + 10, ny + r + 10, true);
   }
+
+  // 点亮目标岛屿及主仓 → 新区的渡海走廊，确保新开辟疆域与母港地图无缝相连（无虚空断档）
+  revealIslandAndCorridor(sx0, sy0, nx, ny, targetR);
 
   // 更新开发包围盒
   world.active.x0 = Math.min(world.active.x0, nx - 25);
@@ -1054,15 +1171,8 @@ function expand() {
   world.active.y1 = Math.max(world.active.y1, ny + 25);
 
   // 航线工程：主城 → 新区，1 格宽细长走廊线（细木桥跨水、开凿穿山——不再铺宽条带/菱形沙块）。
-  // 走廊可能落在未生成区，先生成走廊带再立项
-  const sx0 = world.store.x, sy0 = world.store.y;
-  const steps = Math.max(Math.abs(nx - sx0), Math.abs(ny - sy0));
+  const steps = Math.max(1, Math.max(Math.abs(nx - sx0), Math.abs(ny - sy0)));
   const dxs = (nx - sx0) / steps, dys = (ny - sy0) / steps;
-  const pxv = -dys, pyv = dxs;
-  generateAndReveal(
-    Math.min(sx0, nx) - 8, Math.min(sy0, ny) - 8,
-    Math.max(sx0, nx) + 8, Math.max(sy0, ny) + 8, true
-  );
   let bridges = 0, fills = 0, digs = 0;
   const seen = new Set();
   const addWork = (x, y, i) => {
@@ -1124,9 +1234,9 @@ function expand() {
 }
 
 function pickIslandName(o) {
-  if (o.name) return o.name;   // 探索者已命名的岛沿用其名
-  const s = world.settlements.find(s => Math.abs(s.x - o.x) + Math.abs(s.y - o.y) < o.r + 20);
-  if (s) return s.name;
+  if (o.name && !world.settlements.some(s => s.name === o.name)) return o.name;   // 探索者已命名且未重名的岛沿用其名
+  const s = world.settlements.find(s => Math.hypot(s.x - o.x, s.y - o.y) <= o.r + 2);
+  if (s && !world.settlements.some(k => k !== s && k.name === s.name)) return s.name;
   return pickName(false);
 }
 

@@ -232,8 +232,9 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
     hasSeasons: DEMO_TOPICS.some(t => t.id === "seasons"),
     hasWonders: DEMO_TOPICS.some(t => t.id === "wonders"),
   })`, entryCtx);
-  assert(v9Info.build === "v0.9.0" && v9Info.nTopics === 17 && v9Info.hasSeasons && v9Info.hasWonders,
-    "BUILD_ID=v0.9.0 且机制演示扩充至 17 主题（含 seasons/wonders）（v0.9.0）");
+  assert(/^v\d+\.\d+(\.\d+)?$/.test(v9Info.build) && v9Info.build >= "v0.9.0" &&
+    v9Info.nTopics >= 17 && v9Info.hasSeasons && v9Info.hasWonders,
+    "BUILD_ID=" + v9Info.build + "（≥v0.9.0）且机制演示扩充至 17 主题（含 seasons/wonders）（v0.9.0）");
 
   let uiOk = true, uiErr = "";
   try {

@@ -25,11 +25,18 @@ assert(agents.length >= 12 && creatures.length > 0 && tasks.list.length > 0,
   "前置：5000 步后世界有居民/生物/任务（agents=" + agents.length + " creatures=" + creatures.length + " tasks=" + tasks.list.length + "）");
 
 // 构造可验证的引用图：驯化一只狗认主 + 骑乘互指 + 一名救援互指 + 任务加两名工人
-const dog = creatures.find(c => c.type === "dog" && !c.dead);
+const dog = creatures.find(c => c.type === "dog" && !c.dead) || creatures.find(c => !c.dead);
 const tamer = agents[1];
-if (dog && tamer) { dog.tamed = true; dog.owner = tamer; tamer.mount = dog; dog.riddenBy = tamer; }
-const victim = creatures.find(c => !c.dead && c !== dog);
-if (victim && agents[3]) { victim.rescuer = agents[3]; agents[3].rescuing = victim; victim.carriedBy = agents[3]; }
+if (dog && tamer) {
+  if (tamer.mount) tamer.mount.riddenBy = null;
+  if (dog.riddenBy) dog.riddenBy.mount = null;
+  dog.tamed = true; dog.owner = tamer; tamer.mount = dog; dog.riddenBy = tamer;
+}
+const victim = creatures.find(c => !c.dead && c !== dog && !c.carriedBy && !c.rescuer);
+if (victim && agents[3]) {
+  if (agents[3].rescuing) { agents[3].rescuing.rescuer = null; agents[3].rescuing.carriedBy = null; }
+  victim.rescuer = agents[3]; agents[3].rescuing = victim; victim.carriedBy = agents[3];
+}
 const task0 = tasks.list.find(t => !t.done) || tasks.list[0];
 if (task0) { task0.workers.add(agents[1]); task0.workers.add(agents[3]); }
 
@@ -77,15 +84,17 @@ assert(ok === true, "读档：saveImport 成功返回");
   assert(bad === 0, "① agents 长度与逐字段（名字/位置/job/pack/mood）等于快照前" + (bad ? "（" + why + "）" : "，n=" + agents.length));
 }
 
-// ② 驯化生物 owner 回指正确（含 mount/riddenBy/carriedBy/rescuer 双向引用图）
+// ② 驯化生物 owner 回指正确（含全部 owid 归属 + mount/riddenBy/carriedBy/rescuer 双向引用图）
 {
-  const d = snap.creatures.find(c => c.owid !== undefined);
-  let pass = !!d;
-  if (d) {
+  const allOwidOk = snap.creatures.every((dc, idx) =>
+    dc.owid === undefined || (creatures[idx] && creatures[idx].owner && creatures[idx].owner.id === dc.owid));
+  const d = snap.creatures.find(c => c.owid !== undefined && c.rbid !== undefined);
+  let pass = allOwidOk && !!d;
+  if (pass && d) {
     const c = creatures[snap.creatures.indexOf(d)];
-    pass = c && c.owner && c.owner.id === d.owid && c.owner.mount === c && c.riddenBy === c.owner;
+    pass = !!(c && c.owner && c.owner.id === d.owid && c.owner.mount === c && c.riddenBy === c.owner);
     const v = snap.creatures.find(cc => cc.cbid !== undefined);
-    if (v) { const cv = creatures[snap.creatures.indexOf(v)]; pass = pass && cv && cv.carriedBy && cv.carriedBy.id === v.cbid && cv.carriedBy.rescuing === cv; }
+    if (v) { const cv = creatures[snap.creatures.indexOf(v)]; pass = pass && !!(cv && cv.carriedBy && cv.carriedBy.id === v.cbid && cv.carriedBy.rescuing === cv); }
   }
   assert(pass, "② 驯化生物 owner 回指正确（mount/riddenBy/carriedBy/rescuing 双向互指）");
 }

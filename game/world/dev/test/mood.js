@@ -35,9 +35,10 @@ function freeze(a, keepScans) {
   a.home = null; a.hobby = "none"; a.drunkT = 0; a.coffeeT = 0; a.joyUntil = 0;
   a.mood = 50; a.hunger = 90; a.energy = 95; a.thirst = 90;
   if (!keepScans) {
+    a.scanBloom = function () {};
     a.scanFlower = function () {};
     a.scanMountain = function () {};
-    a.flowerNear = false; a.mountainNear = false;
+    a.bloomNear = false; a.flowerNear = false; a.mountainNear = false;
   }
 }
 // ---- 工具：清空全部聚落的酒/汁/咖啡（隔离 2.9 找乐子分支的干扰）----
@@ -58,14 +59,20 @@ function topUp(except) {
 function fakeTask(a, type) {
   return { type, x: Math.round(a.x), y: Math.round(a.y), need: 1e9, progress: 0, workers: new Set([a]) };
 }
-// ---- 工具：把小人放到聚落旁可站立格 ----
+// ---- 工具：把小人放到聚落旁干净草地格（非花果/山脚原地格，确保动身寻乐至少走 1 步）----
 function nearSettle(a) {
   const sc = world.settlements[0];
   outer:
-  for (let r = 1; r <= 6; r++) {
-    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-      if (walkable(sc.x + dx, sc.y + dy)) { a.x = sc.x + dx + 0.5; a.y = sc.y + dy + 0.5; break outer; }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let r = 1; r <= 6; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = sc.x + dx, y = sc.y + dy;
+        if (!walkable(x, y)) continue;
+        if (pass === 0 && (tileAt(x, y) !== T.GRASS || nearAny(x, y, [T.MOUNTAIN, T.CLIFF], 1))) continue;
+        a.x = x + 0.5; a.y = y + 0.5;
+        break outer;
+      }
     }
   }
   return sc;
@@ -84,12 +91,15 @@ const d0 = agents[0];
 freeze(d0); d0.mood = 100;
 for (let i = 0; i < 100; i++) simUpdate(STEP);   // 10 sim 秒
 assert(d0.mood < 100 && d0.mood > 90, "idle 衰减：10s 约 -2.8（none ×0.8，" + d0.mood.toFixed(1) + "）");
-// ===== 3. work 衰减快于 idle（STATE_MOOD.work=1.9 生效）=====
+// ===== 3. work 衰减快于 idle（STATE_MOOD.work=1.9 生效；隔离偶发流星全局回甘污染基线）=====
 const iA = agents[1], wA = agents[2];
 freeze(iA); freeze(wA);
 iA.mood = 100; wA.mood = 100;
 wA.task = fakeTask(wA, "FARM"); wA.state = "work";
+const _savedMeteor3 = world.meteor, _savedMeteorNext3 = world.meteorNext;
+world.meteor = null; world.meteorNext = world.time + 1e9;
 for (let i = 0; i < 100; i++) simUpdate(STEP);
+world.meteor = _savedMeteor3; world.meteorNext = _savedMeteorNext3;
 const dIdle = 100 - iA.mood, dWork = 100 - wA.mood;
 assert(dWork > dIdle * 1.5 && dWork > 5, "work 衰减快于 idle（×1.9：" + dWork.toFixed(2) + " > " + dIdle.toFixed(2) + "×1.5）");
 
