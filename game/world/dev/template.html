@@ -2,11 +2,11 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>小世界 · __BUILD_ID__</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #07090e; }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #07090e; overscroll-behavior: none; }
   body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
   #cv { display: block; cursor: grab; touch-action: none; image-rendering: pixelated; }
   #cv:active { cursor: grabbing; }
@@ -190,23 +190,7 @@
   #activity-panel.collapsed #activity-body,
   #minimap-panel.collapsed #minimap-body { display: none; }
 
-  /* 手机端适配：两行可换行、组间距收紧、面板下移让位、隐藏提示 */
-  @media (max-width: 700px) {
-    #ui-top { padding: 4px 8px; gap: 3px; font-size: 11px; }
-    #top-info, #top-ctl { flex-wrap: wrap; gap: 3px 12px; }
-    .grp { flex-wrap: wrap; gap: 3px 6px; }
-    #ui-top .title, #build-id, #hint { display: none; }
-    .stat { gap: 3px; }
-    #zoom-ctl { gap: 5px; }
-    #zoom-slider { width: 72px; }
-    #top-ctl button { height: 22px; padding: 0 6px; font-size: 11px; }
-    #roster-panel { left: 6px; top: 112px; width: 46vw; max-height: 38vh; font-size: 11px; }
-    #activity-panel { right: 6px; top: 112px; width: 42vw; max-height: 32vh; font-size: 11px; }
-    #minimap-panel { display: none; }
-    #log-panel { left: 6px; right: 6px; bottom: 8px; width: auto; max-height: 19vh; }
-    #logs { max-height: 12vh; }
-    #info-panel { max-width: 54vw; font-size: 11px; }
-  }
+  #mobile-dock { display: none; }
 
   #info-panel .ip-title { color: #e8d9a0; font-weight: 600; margin-bottom: 2px; padding-right: 68px; }
   #info-panel .ip-title .ip-sub { color: #8a93a8; font-weight: 400; font-size: 10px; margin-left: 5px; }
@@ -223,16 +207,105 @@
   body.zen-mode #activity-panel,
   body.zen-mode #log-panel,
   body.zen-mode #minimap-panel,
+  body.zen-mode #mobile-dock,
   body.zen-mode #hint,
   body.zen-mode #info-panel { display: none !important; }
   #zen-exit {
-    position: fixed; top: 12px; right: 14px; z-index: 55;
-    background: rgba(10, 13, 20, 0.72); color: #cfd6e4; border: 1px solid #2a3448;
-    border-radius: 999px; padding: 4px 12px; font-size: 11px; cursor: pointer;
-    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); user-select: none;
+    position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); z-index: 55;
+    background: rgba(10, 14, 24, 0.8); color: #f0dfaa; border: 1px solid rgba(232, 217, 160, 0.34);
+    border-radius: 999px; padding: 6px 14px; font-size: 12px; cursor: pointer;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); user-select: none;
   }
-  #zen-exit:hover { color: #ffffff; border-color: #4a5f8a; background: rgba(22, 28, 42, 0.9); }
+  #zen-exit:hover { color: #ffffff; border-color: rgba(232, 217, 160, 0.65); background: rgba(22, 28, 42, 0.92); }
   #zen-exit.hidden { display: none; }
+
+  /* 移动端全面适配（v0.12.0：单行横滑状态栏 + 拇指级横滑工具栏 + 底部星盘抽屉栏 + 稳态底卡信息框） */
+  @media (max-width: 768px) {
+    #ui-top {
+      padding: calc(6px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 6px calc(10px + env(safe-area-inset-left, 0px));
+      gap: 5px; font-size: 12px;
+    }
+    #ui-top .title, #build-id, #hint, #zoom-ctl { display: none; }
+    #top-info {
+      flex-wrap: nowrap; overflow-x: auto; gap: 12px; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch; align-items: center;
+    }
+    #top-info::-webkit-scrollbar, #top-ctl::-webkit-scrollbar { display: none; }
+    #top-info .grp { flex: 0 0 auto; flex-wrap: nowrap; gap: 10px; align-items: center; }
+    #top-info .grp-brand { display: none; }
+    .stat, .w-pop, .w-food, .w-house, .w-date, .w-era, #rate-box { width: auto !important; gap: 4px; }
+    #top-ctl {
+      flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: 8px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 1px;
+    }
+    #top-ctl .grp { flex: 0 0 auto; flex-wrap: nowrap; gap: 5px; margin-right: 0; }
+    #top-ctl button { height: 30px; padding: 0 11px; font-size: 12px; border-radius: 7px; flex: 0 0 auto; }
+
+    /* 四大观察面板默认收起为底部互斥抽屉，留出 >85% 纯净微缩沙盘视野 */
+    #log-panel, #roster-panel, #activity-panel, #minimap-panel {
+      display: none;
+      left: calc(10px + env(safe-area-inset-left, 0px));
+      right: calc(10px + env(safe-area-inset-right, 0px));
+      top: auto;
+      bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+      width: auto;
+      max-height: 44dvh;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(11, 16, 28, 0.92);
+      border-color: rgba(232, 217, 160, 0.26);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      z-index: 24;
+      font-size: 13px;
+    }
+    #log-panel.mobile-open, #roster-panel.mobile-open, #activity-panel.mobile-open, #minimap-panel.mobile-open {
+      display: block;
+    }
+    /* 移动端抽屉展开时始终展示内容区，忽略桌面端 collapsed 残留 */
+    #roster-panel.mobile-open #roster-search-wrap,
+    #roster-panel.mobile-open #roster-body,
+    #log-panel.mobile-open #log-filters,
+    #log-panel.mobile-open #logs,
+    #activity-panel.mobile-open #activity-body { display: block !important; }
+    #minimap-panel.mobile-open #minimap-body { display: flex !important; align-items: center; }
+    #logs { max-height: calc(44dvh - 52px); font-size: 12.5px; line-height: 1.75; }
+    .log-tab { font-size: 11px; padding: 3px 8px; border-radius: 5px; }
+    #roster-search { height: 34px; font-size: 16px; border-radius: 6px; padding: 0 28px 0 10px; }
+    #roster-search-clear { right: 8px; top: 6px; font-size: 17px; line-height: 20px; }
+    .roster-group-head { padding: 6px 8px; font-size: 13px; }
+    .roster-name { padding: 5px 8px; font-size: 13px; }
+    .fly-btn { padding: 3px 8px; font-size: 12px; }
+    .act-row { padding: 6px 8px; font-size: 13px; }
+    #minimap-cv { width: min(286px, 78vw); height: auto; aspect-ratio: 156 / 112; }
+
+    /* 底部星盘毛玻璃导航坞 */
+    #mobile-dock {
+      position: fixed;
+      left: calc(10px + env(safe-area-inset-left, 0px));
+      right: calc(10px + env(safe-area-inset-right, 0px));
+      bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      height: 44px;
+      display: flex; align-items: center; justify-content: space-around; gap: 4px;
+      padding: 4px 6px;
+      background: rgba(11, 16, 27, 0.88);
+      border: 1px solid rgba(232, 217, 160, 0.24);
+      border-radius: 12px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      z-index: 25; user-select: none;
+    }
+    .mdock-btn {
+      flex: 1; height: 34px; border: 1px solid transparent; border-radius: 8px;
+      background: transparent; color: #9aa7be; font-size: 12px; font-weight: 500;
+      display: flex; align-items: center; justify-content: center; gap: 3px;
+      cursor: pointer; white-space: nowrap;
+    }
+    .mdock-btn.active {
+      background: linear-gradient(180deg, rgba(54, 73, 110, 0.92), rgba(38, 53, 82, 0.92));
+      color: #f6e7b8; border-color: rgba(232, 217, 160, 0.52);
+      box-shadow: 0 0 10px rgba(232, 217, 160, 0.15);
+    }
+  }
 
   /* 世界图鉴与统计弹窗（v0.9.0 纯观察者全景仪表盘） */
   .atlas-box { width: min(760px, 95vw); }
@@ -362,11 +435,53 @@
     font-variant-numeric: tabular-nums; line-height: 1;
     text-shadow: 0 1px 2px rgba(0,0,0,0.8);
   }
-  /* 窄屏：背包格缩小（独立 media 块置于基础样式之后，保证覆盖生效） */
-  @media (max-width: 700px) {
-    .pack-grid { grid-template-columns: repeat(5, 20px); gap: 2px; }
-    .pack-cell { width: 20px; height: 20px; font-size: 11px; }
-    .pack-cell i { font-size: 8px; }
+  /* 窄屏与触控弹窗/底卡适配（v0.12.0：稳态底卡信息框 + 竖屏上下分栏机制演示 + 拇指级弹窗触控热区） */
+  @media (max-width: 768px) {
+    #info-panel {
+      left: calc(10px + env(safe-area-inset-left, 0px)) !important;
+      right: calc(10px + env(safe-area-inset-right, 0px)) !important;
+      top: auto !important;
+      bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+      min-width: 0; max-width: none; max-height: 46dvh; overflow-y: auto;
+      border-radius: 12px; padding: 11px 14px; font-size: 12.5px; z-index: 26;
+      background: rgba(12, 17, 29, 0.94);
+    }
+    #info-panel .ip-title { font-size: 13.5px; padding-right: 104px; margin-bottom: 4px; }
+    #info-close { top: 6px; right: 6px; width: 30px; height: 30px; font-size: 20px; line-height: 28px; }
+    #follow-btn { top: 8px; right: 40px; height: 26px; padding: 0 10px; font-size: 11px; border-radius: 6px; }
+    .pack-grid { grid-template-columns: repeat(5, 26px); gap: 4px; }
+    .pack-cell { width: 26px; height: 26px; font-size: 13px; }
+    .pack-cell i { font-size: 9px; }
+
+    .modal-box {
+      width: 95vw;
+      max-height: calc(88dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      border-radius: 12px;
+    }
+    .modal-head { padding: 10px 12px 10px 14px; font-size: 14px; z-index: 2; }
+    .modal-close { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+    .atlas-kpis { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .atlas-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+    .atlas-tabs::-webkit-scrollbar { display: none; }
+    .atlas-tab { flex: 0 0 auto; padding: 6px 12px; }
+    #atlas-list { grid-template-columns: 1fr; max-height: 30dvh; }
+    .atlas-card { padding: 9px 11px; }
+
+    .demo-box { width: 96vw; overflow-y: auto; }
+    .demo-layout { flex-direction: column; gap: 8px; padding: 8px 10px 12px; }
+    #demo-list {
+      flex: 0 0 auto; width: 100%; max-height: none;
+      display: flex; flex-direction: row; gap: 6px; overflow-x: auto;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px;
+    }
+    #demo-list::-webkit-scrollbar { display: none; }
+    .demo-item { flex: 0 0 auto; margin: 0; padding: 7px 11px; border-radius: 7px; }
+    .demo-item .di-desc { display: none; }
+    #demo-welcome { font-size: 12px; padding: 0 12px; }
+    #demo-ctl button { height: 30px; padding: 0 12px; font-size: 12px; border-radius: 6px; }
+    #confirm-modal button { height: 32px; padding: 0 18px; font-size: 13px; border-radius: 6px; }
+    #death-broadcast { top: calc(76px + env(safe-area-inset-top, 0px)); width: min(340px, 90vw); padding: 14px 18px; }
+    .help-grid { grid-template-columns: 68px 1fr; gap: 6px 8px; }
   }
 </style>
 </head>
@@ -551,11 +666,12 @@
       <div class="cl-line"><b>v0.9.1 疆域连通修复</b>——修复一切探索与远航飞地断连问题：人类陆上行进与全部五类船只贴边即时点亮虚空，斑块采用光滑极坐标星形域确保已点亮版图 100% 四连通</div>
       <div class="cl-line"><b>v0.10.0 跨海通衢 · 弦歌庆典与巡礼</b>——全面重构「跨海大桥」：搜寻两岛可达海岸锚点并规划严格四连通正交折线栈道（彻底根治 45° 斜角断路与射偏）、自动跨越海中沙洲/开凿对岸林石、支持桥工接力与 30 秒工程自愈，并重绘四向自动拼接护栏望柱、深海石砌桥墩与夜航桥灯；新增文化建筑「学堂」（百工技艺从学徒晋至宗师最高提速 +35%）与「纪功碑」（镌刻城史铭文）；新增「甘霖春雨」与岁首/金秋「祈福灯会」（孔明灯升空）、顶栏天象徽章、「🎬 自动镜头巡礼」（T 键）及图鉴职业结构条</div>
       <div class="cl-line"><b>v0.11.0 琉璃画境 · 立体微缩群岛美术升级</b>——美术风格全面焕新为吉卜力/新海诚暖绘微缩沙盘风：升级琉璃浅海四帧碎金波光、睡莲碧玉池塘、暖白石板长街（四邻自动收边路肩）、梯田嫩苗与五阶球感树冠/立体雪峰、木筋粉墙陶瓦斜顶与小烟囱民居；新增 2.5D 海岸水下礁架台阶与碧青浅湾透光、山崖环境光遮蔽（AO）、深渊星云与视差闪烁星群、昼间暖阳天光与流云地面投影、远景漂浮云絮、方向性晨昏霞光渐变、临海灯火与跨海桥灯的水面波光倒影及镜头柔焦暗角；全套观察面板同步升级为「星盘描金毛玻璃」质感</div>
+      <div class="cl-line"><b>v0.12.0 掌上观星 · 移动端触控与抽屉式界面升级</b>——全面重构手机版 UI 与触控体验：新增底部星盘毛玻璃导航坞（纪事/名册/动态/世界微缩图四面板互斥抽屉收展，释放 85%+ 纯净沙盘视野，手机端亦可点触微缩全图跨海移镜）；顶栏升级为刘海屏安全区自适应的单行横滑状态条与 30px 拇指级横滑工具栏；检视信息框在窄屏转为稳态底部悬浮卡（不再随角色移动抖动遮挡视线）；机制演示弹窗在竖屏自动切换为顶部横滑主题条 + 满宽沙盘；支持双指捏合同步平移、双击空地快捷缩放与 22px 屏幕级触控拾取热区</div>
     </div>
   </div>
 </div>
 
-<!-- 机制演示弹窗（v0.6.1 双栏版）：左菜单滚动选择（点击即打断切换），右侧固定迷你沙盘 -->
+<!-- 机制演示弹窗（v0.6.1 双栏版 / v0.12.0 竖屏上下分栏自适应）：左/上菜单滚动选择（点击即打断切换），固定迷你沙盘 -->
 <div id="demo-modal" class="modal hidden">
   <div class="modal-box demo-box">
     <div class="modal-head">机制演示<span class="modal-close" data-close="demo-modal">×</span></div>
@@ -564,7 +680,7 @@
       <div id="demo-right">
         <div id="demo-stage">
           <canvas id="demo-cv" width="600" height="400"></canvas>
-          <div id="demo-welcome">← 点击左侧任意机制开始演示<br>（主世界将暂停，关闭弹窗后恢复）</div>
+          <div id="demo-welcome">点击任一机制主题开始演示<br>（主世界将暂停，关闭弹窗后恢复）</div>
         </div>
         <div id="demo-caption"></div>
         <div id="demo-ctl">
@@ -656,6 +772,14 @@
   <div id="minimap-body">
     <canvas id="minimap-cv" width="156" height="112"></canvas>
   </div>
+</div>
+
+<div id="mobile-dock">
+  <button id="mdock-log" class="mdock-btn" data-mpanel="log-panel">📜 纪事</button>
+  <button id="mdock-roster" class="mdock-btn" data-mpanel="roster-panel">👥 名册</button>
+  <button id="mdock-activity" class="mdock-btn" data-mpanel="activity-panel">⚡ 动态</button>
+  <button id="mdock-minimap" class="mdock-btn" data-mpanel="minimap-panel">🗺 地图</button>
+  <button id="mdock-home" class="mdock-btn">🏠 主岛</button>
 </div>
 
 <div id="death-broadcast" class="hidden" title="点击致哀"></div>

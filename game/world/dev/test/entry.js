@@ -271,6 +271,35 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
   const v11Ok = verParts[0] > 0 || verParts[1] >= 11;
   assert(v11Ok && html.includes("backdrop-filter") && html.includes("v0.11.0") && html.includes("琉璃画境"),
     "v0.11.0 琉璃画境微缩沙盘美术升级、星盘描金毛玻璃 UI 与更新日志校验通过");
+
+  // v0.12.0 移动端底部导航坞与互斥抽屉契约核验
+  const makeCls = () => {
+    const s = new Set();
+    return {
+      add: c => s.add(c),
+      remove: c => s.delete(c),
+      toggle: (c, f) => (f === undefined ? (s.has(c) ? s.delete(c) : s.add(c)) : (f ? s.add(c) : s.delete(c))),
+      contains: c => s.has(c),
+    };
+  };
+  ["log-panel", "roster-panel", "activity-panel", "minimap-panel", "mdock-log", "mdock-roster", "mdock-activity", "mdock-minimap"].forEach(id => {
+    docStub.getElementById(id).classList = makeCls();
+  });
+  const mdRoster = docStub.getElementById("mdock-roster");
+  const mdMap = docStub.getElementById("mdock-minimap");
+  const mdHome = docStub.getElementById("mdock-home");
+  const rosterP = docStub.getElementById("roster-panel");
+  const mapP = docStub.getElementById("minimap-panel");
+  if (mdRoster._listeners.click) mdRoster._listeners.click();
+  const step1Ok = rosterP.classList.contains("mobile-open") && mdRoster.classList.contains("active") && !mapP.classList.contains("mobile-open");
+  if (mdMap._listeners.click) mdMap._listeners.click();
+  const step2Ok = !rosterP.classList.contains("mobile-open") && !mdRoster.classList.contains("active") && mapP.classList.contains("mobile-open") && mdMap.classList.contains("active");
+  if (mdHome._listeners.click) mdHome._listeners.click();
+  const step3Ok = !rosterP.classList.contains("mobile-open") && !mapP.classList.contains("mobile-open");
+  const v12Ok = verParts[0] > 0 || verParts[1] >= 12;
+  assert(v12Ok && step1Ok && step2Ok && step3Ok &&
+    html.includes("viewport-fit=cover") && html.includes('id="mobile-dock"') && html.includes("safe-area-inset-bottom") && html.includes("v0.12.0"),
+    "v0.12.0 手机版 UI（安全区适配/底部导航坞互斥抽屉切换/触控微缩图/回主岛）与更新日志校验通过");
 }
 
 process.exitCode = failed ? 1 : 0;

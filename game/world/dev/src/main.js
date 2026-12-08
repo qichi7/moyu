@@ -24,12 +24,15 @@
   // ---- HTML 转义（防特殊字符破坏面板结构） ----
   const escHtml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-  // ---- 相机输入（Pointer Events：统一鼠标与触摸；单指拖拽/点按拾取，双指捏合缩放） ----
+  // ---- 相机输入（Pointer Events：统一鼠标与触摸；单指拖拽/点按拾取，双指捏合+平移缩放，触屏双击快捷缩放） ----
+  const isMobileUI = () => CW > 0 && CW <= 768;
+  let setMobileDrawer = () => {};
   let dragging = false, lastMX = 0, lastMY = 0;
   let downX = 0, downY = 0, downT = 0;   // 用于区分拖拽与点按
+  let lastTapT = 0, lastTapX = 0, lastTapY = 0;
   let camTween = null;        // 平滑飞行插值状态
   const pointers = new Map(); // 活动指针表（多指捏合）
-  let pinchDist = 0;
+  let pinchDist = 0, pinchMidX = 0, pinchMidY = 0;
 
   canvas.addEventListener("pointerdown", e => {
     if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
@@ -39,21 +42,30 @@
     if (pointers.size === 1) {
       dragging = true; lastMX = e.clientX; lastMY = e.clientY;
       downX = e.clientX; downY = e.clientY; downT = performance.now();
-    } else if (pointers.size === 2) {
+    } else if (pointers.size >= 2) {
       dragging = false;
+      downT = 0;   // 双指手势结束后禁止误触发单指点选
       const pts = [...pointers.values()];
       pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchMidX = (pts[0].x + pts[1].x) / 2;
+      pinchMidY = (pts[0].y + pts[1].y) / 2;
     }
   });
   canvas.addEventListener("pointermove", e => {
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
-      // 双指捏合缩放：以两指中点为锚
+      // 双指捏合缩放 + 双指中点同步平移
       const pts = [...pointers.values()];
       const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      if (pinchDist > 0) applyZoom(camera.zoom * (d / pinchDist), (pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
-      pinchDist = d;
+      const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
+      const s = TILE_PX * camera.zoom;
+      if (s > 0) {
+        camera.x -= (mx - pinchMidX) / s;
+        camera.y -= (my - pinchMidY) / s;
+      }
+      if (pinchDist > 4 && d > 4) applyZoom(camera.zoom * (d / pinchDist), mx, my);
+      pinchDist = d; pinchMidX = mx; pinchMidY = my;
       return;
     }
     if (dragging) {
@@ -69,17 +81,35 @@
     pointers.delete(e.pointerId);
     if (pointers.size === 0 && dragging) {
       dragging = false;
-      // 点按拾取：位移小 + 时间短（防长按拖拽误触）
-      if (Math.hypot(e.clientX - downX, e.clientY - downY) < 8 && performance.now() - downT < 600) handlePick(e);
+      const isTouch = e.pointerType === "touch";
+      const slop = isTouch ? 14 : 8;
+      const nowT = performance.now();
+      // 点按拾取：位移小 + 时间短（触屏放宽 14px 手指滚动容差）
+      if (downT > 0 && Math.hypot(e.clientX - downX, e.clientY - downY) < slop && nowT - downT < 600) {
+        if (isMobileUI()) setMobileDrawer(null);
+        const hitEntity = handlePick(e);
+        if (isTouch && !hitEntity) {
+          if (nowT - lastTapT < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 28) {
+            const targetZ = camera.zoom < 3.4 ? Math.min(4.2, camera.zoom * 1.65) : 1.6;
+            applyZoom(targetZ, e.clientX, e.clientY);
+            if (infoPanel) infoPanel.classList.add("hidden");
+            lastTapT = 0;
+          } else {
+            lastTapT = nowT; lastTapX = e.clientX; lastTapY = e.clientY;
+          }
+        } else {
+          lastTapT = 0;
+        }
+      }
     }
-    if (pointers.size === 1) {   // 双指抬起一指 → 回到单指拖拽
+    if (pointers.size === 1) {   // 双指抬起一指 → 回到单指拖拽（不触发点选）
       const p = [...pointers.values()][0];
-      dragging = true; lastMX = p.x; lastMY = p.y;
+      dragging = true; lastMX = p.x; lastMY = p.y; downT = 0;
     }
   });
   canvas.addEventListener("pointercancel", e => {
     pointers.delete(e.pointerId);
-    dragging = false;
+    dragging = false; downT = 0;
   });
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
@@ -489,10 +519,13 @@
   }
 
   function showPanel(title, html, px, py) {
+    if (isMobileUI()) setMobileDrawer(null);
     infoBody.innerHTML = `<div class="ip-title">${title}</div>${html}`;
     infoPanel.classList.remove("hidden");
-    infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 14)) + "px";
-    infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 20)) + "px";
+    if (!isMobileUI()) {
+      infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 14)) + "px";
+      infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 20)) + "px";
+    }
     syncFollowBtn();
   }
 
@@ -501,9 +534,10 @@
     const wx = (e.clientX - CW / 2) / s + camera.x;
     const wy = (e.clientY - CH / 2) / s + camera.y;
     const tx = Math.floor(wx), ty = Math.floor(wy);
-    if (!inWorld(tx, ty)) return;
-    // 拾取优先级：小人 > 海上船只 > 动物 > 地块
-    let best = null, bestD = 0.85;
+    if (!inWorld(tx, ty)) return false;
+    const isTouch = e.pointerType === "touch" || isMobileUI();
+    // 拾取优先级：小人 > 海上船只 > 动物 > 地块（触屏自动按 22px/26px 屏幕级拇指热区补偿）
+    let best = null, bestD = isTouch && s > 0 ? Math.max(0.85, Math.min(2.4, 22 / s)) : 0.85;
     for (const a of agents) {
       if (a.dead) continue;
       const d = Math.hypot(a.x - wx, a.y - wy);
@@ -514,9 +548,9 @@
       selectedAgent = best;
       infoCd = 0;
       showAgentPanel(best, e.clientX, e.clientY);
-      return;
+      return true;
     }
-    let bestS = null, bestSD = 1.05;
+    let bestS = null, bestSD = isTouch && s > 0 ? Math.max(1.05, Math.min(2.8, 26 / s)) : 1.05;
     for (const sh of world.ships) {
       const d = Math.hypot(sh.x - wx, sh.y - wy);
       if (d < bestSD) { bestSD = d; bestS = sh; }
@@ -526,9 +560,9 @@
       selectedShip = bestS;
       infoCd = 0;
       showShipPanel(bestS);
-      return;
+      return true;
     }
-    let bestC = null, bestCD = 0.85;
+    let bestC = null, bestCD = isTouch && s > 0 ? Math.max(0.85, Math.min(2.4, 22 / s)) : 0.85;
     for (const c of creatures) {
       if (c.dead || c.carriedBy) continue;
       const d = Math.hypot(c.x - wx, c.y - wy);
@@ -539,11 +573,12 @@
       selectedCreature = bestC;
       infoCd = 0;
       showCreaturePanel(bestC);
-      return;
+      return true;
     }
     selectedAgent = null; selectedCreature = null; selectedShip = null;
     followMode = false;
     showTilePanel(tx, ty, e.clientX, e.clientY);
+    return false;
   }
 
   function shipKindName(sh) {
@@ -848,17 +883,20 @@
   function meta2name(type) { return CREATURE_META[type].name; }
 
   function updateInfoPanel(realDt) {
+    const mob = isMobileUI();
     if (selectedAgent) {
       const a = selectedAgent;
       if (a.dead) {
         showDeathBroadcast(a);
         infoPanel.classList.add("hidden"); selectedAgent = null; followMode = false; syncFollowBtn(); return;
       }
-      const s = TILE_PX * camera.zoom;
-      const px = CW / 2 + (a.x - camera.x) * s;
-      const py = CH / 2 + (a.y - camera.y) * s;
-      infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
-      infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 150)) + "px";
+      if (!mob) {
+        const s = TILE_PX * camera.zoom;
+        const px = CW / 2 + (a.x - camera.x) * s;
+        const py = CH / 2 + (a.y - camera.y) * s;
+        infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
+        infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 150)) + "px";
+      }
       infoCd -= realDt;
       if (infoCd <= 0) { infoCd = 0.25; infoBody.innerHTML = agentPanelHtml(a); }
       return;
@@ -868,11 +906,13 @@
       if (world.ships.indexOf(sh) < 0) {
         infoPanel.classList.add("hidden"); selectedShip = null; followMode = false; syncFollowBtn(); return;
       }
-      const s = TILE_PX * camera.zoom;
-      const px = CW / 2 + (sh.x - camera.x) * s;
-      const py = CH / 2 + (sh.y - camera.y) * s;
-      infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
-      infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 120)) + "px";
+      if (!mob) {
+        const s = TILE_PX * camera.zoom;
+        const px = CW / 2 + (sh.x - camera.x) * s;
+        const py = CH / 2 + (sh.y - camera.y) * s;
+        infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
+        infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 120)) + "px";
+      }
       infoCd -= realDt;
       if (infoCd <= 0) { infoCd = 0.25; infoBody.innerHTML = `<div class="ip-title">${shipKindName(sh)}</div>` + shipPanelHtml(sh); }
       return;
@@ -883,11 +923,13 @@
         showDeathBroadcast(c);
         infoPanel.classList.add("hidden"); selectedCreature = null; followMode = false; syncFollowBtn(); return;
       }
-      const s = TILE_PX * camera.zoom;
-      const px = CW / 2 + (c.x - camera.x) * s;
-      const py = CH / 2 + (c.y - camera.y) * s;
-      infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
-      infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 130)) + "px";
+      if (!mob) {
+        const s = TILE_PX * camera.zoom;
+        const px = CW / 2 + (c.x - camera.x) * s;
+        const py = CH / 2 + (c.y - camera.y) * s;
+        infoPanel.style.left = Math.min(CW - 245, Math.max(8, px + 16)) + "px";
+        infoPanel.style.top = Math.max(70, Math.min(CH - 170, py - 130)) + "px";
+      }
       infoCd -= realDt;
       if (infoCd <= 0) {
         infoCd = 0.3;
@@ -949,6 +991,7 @@
 
   function flyTo(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (isMobileUI()) setMobileDrawer(null);
     followMode = false; syncFollowBtn();
     sfx.play("click");
     const dist = Math.hypot(camera.x - x, camera.y - y);
@@ -1324,8 +1367,46 @@
     window.addEventListener("pointerup", () => { minimapDragging = false; });
   }
 
-  // ---- 四面板折叠（居民名册 / 世界纪事 / 世界动态 / 世界微缩图） ----
+  // ---- 四面板折叠（桌面端常驻折叠 / 移动端底部星盘导航坞互斥抽屉） ----
   const panelToggles = {};
+  const MOBILE_DOCK_DEFS = [
+    { btn: "mdock-log", panel: "log-panel" },
+    { btn: "mdock-roster", panel: "roster-panel" },
+    { btn: "mdock-activity", panel: "activity-panel" },
+    { btn: "mdock-minimap", panel: "minimap-panel" },
+  ];
+  let activeMobilePanel = null;
+  setMobileDrawer = targetId => {
+    activeMobilePanel = targetId || null;
+    for (const md of MOBILE_DOCK_DEFS) {
+      const pEl = el(md.panel), bEl = el(md.btn);
+      const open = activeMobilePanel === md.panel;
+      if (pEl) pEl.classList.toggle("mobile-open", open);
+      if (bEl) bEl.classList.toggle("active", open);
+    }
+    if (activeMobilePanel) {
+      if (infoPanel) infoPanel.classList.add("hidden");
+      if (activeMobilePanel === "minimap-panel") renderMinimapNow();
+      else if (activeMobilePanel === "roster-panel") { rosterCd = 0; updateRoster(0); }
+      else if (activeMobilePanel === "log-panel") renderLogs();
+    }
+  };
+  for (const md of MOBILE_DOCK_DEFS) {
+    const bEl = el(md.btn);
+    if (!bEl) continue;
+    bEl.addEventListener("click", () => {
+      sfx.play("click");
+      setMobileDrawer(activeMobilePanel === md.panel ? null : md.panel);
+    });
+  }
+  const mdockHomeBtn = el("mdock-home");
+  if (mdockHomeBtn) {
+    mdockHomeBtn.addEventListener("click", () => {
+      setMobileDrawer(null);
+      flyHome();
+    });
+  }
+
   for (const d of [
     { panel: "roster-panel", title: "roster-title", name: "居民名册" },
     { panel: "log-panel", title: "log-title", name: "世界纪事" },
@@ -1346,7 +1427,15 @@
       if (!collapsed && d.panel === "minimap-panel") renderMinimapNow();
     };
     syncTitle();
-    const toggle = () => { collapsed = !collapsed; syncTitle(); };
+    const toggle = () => {
+      if (isMobileUI() && activeMobilePanel === d.panel) {
+        sfx.play("click");
+        setMobileDrawer(null);
+        return;
+      }
+      collapsed = !collapsed;
+      syncTitle();
+    };
     panelToggles[d.panel] = toggle;
     tEl.addEventListener("click", toggle);
   }

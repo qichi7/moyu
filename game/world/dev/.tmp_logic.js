@@ -16,7 +16,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.11.0";
+const BUILD_ID = "v0.12.0";
 
 // tile 类型
 const T = {
