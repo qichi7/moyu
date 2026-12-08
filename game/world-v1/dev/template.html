@@ -242,6 +242,7 @@
       <span class="stat-pill">🏘 城邦 <b id="st-cities">1</b></span>
       <span class="stat-pill">🛤 曲径 <b id="st-roads">0</b></span>
       <span class="stat-pill" id="st-sky">☀️ 晴朗</span>
+      <span class="stat-pill" id="st-rate-pill" title="实测有效加速倍率（模拟推进秒数 ÷ 真实物理秒数）">⚡ 实际速率 <b id="st-rate" style="min-width:42px;display:inline-block;text-align:right">1.0×</b></span>
     </div>
 
     <div class="ctrl-strip">
@@ -357,7 +358,7 @@
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
         <p><b>零干预自治沙盒</b>：你是一位静默的星盘观察者，无法下达任何神明指令。先民们在纯连续标量地形上顺应山水等高线自主筑舍、围垦不规则多边形农田与牧场、踩踏出蜿蜒渴望路径、架设任意角度跨海拱桥并远航开拓未知群岛。</p>
         <p><b>视角操控</b>：鼠标拖拽或方向键/WASD 平移视野；滚轮或双指捏合自由无级缩放；点击居民、船只或神兽可开启镜头跟随。</p>
-        <p><b>时间流速</b>：支持暂停（空格键）与 <code>1× / 2× / 10× / 100× / 1000×</code> 快进演化；按 <code>Z</code> 键一键进入无 UI 纯净沉浸模式。</p>
+        <p><b>时间流速与实速监测</b>：支持暂停（空格键）与 <code>1× / 2× / 10× / 100× / 1000×</code> 快进演化（数字快捷键 <code>1～5</code> 对应各档流速），顶栏实时显示实测有效加速倍率（实际速率）；按 <code>Z</code> 键一键进入无 UI 纯净沉浸模式。</p>
         <p><b>图景即存档</b>：点击「💾 存档」将当前画面导出为高清 PNG 实景图，完整的连续世界数据已无损编码在图片的 PNG <code>tEXt</code> 元数据块中，随时可通过「📂 读档」拖入或选择该图片继续演化。</p>
       </div>
     </div>
@@ -371,6 +372,9 @@
         <button class="btn" data-close="ver-modal">✕</button>
       </div>
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
+        <p><b>v1.0.2 实时加速倍率监测与高倍速流畅调度</b></p>
+        <p>1. <b>顶栏实测加速倍率（实际速率）</b>：实时统计真实物理秒内实际推进的模拟世界秒数并显示有效倍率（0×～1000×），补齐数字键 <code>1～5</code> 快捷切档。</p>
+        <p>2. <b>高倍速帧预算与隔帧渲染优化</b>：解除旧版单帧步数上限对千倍速的钳制，引入 12ms 单帧模拟时间预算与百倍速以上隔帧渲染，兼顾千倍速真实吞吐率与丝滑移镜缩放。</p>
         <p><b>v1.0.1 清流雅巷 · 山海精绘（连续水系/层次路网/神兽美术全面升级）</b></p>
         <p>1. <b>连续距离场自然河道</b>：彻底移除分段圆头描边造成的节段感，将河流直接烘焙进连续地形标量像素场——自山涧细泉平滑拓宽至喇叭形入海河口，深碧河心向清透卵石浅岸及湿润苔岸自然过渡，河海无缝交融。</p>
         <p>2. <b>树状层次村道与地形/建筑双向互尊</b>：摒弃放射状杂乱蛛网路，改为「主干长街 + 门前踏石/田头路口/牧门」就近树状接驳；道路严格避让多边形农田与建筑核心，跨山涧细溪自动架设木栈小平桥，新建房屋与多边形田埂亦自动沿街退让收边。</p>

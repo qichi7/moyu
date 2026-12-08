@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>小世界 · v1.0.1</title>
+<title>小世界 · v1.0.2</title>
 <style>
   :root {
     --glass-bg: rgba(13, 21, 35, 0.76);
@@ -230,7 +230,7 @@
   <header id="topbar" class="hud-card">
     <div class="brand-wrap">
       <span class="brand-title">🏝 小世界</span>
-      <span id="btn-ver" class="ver-badge" title="查看 v1.0.1 无格生境更新日志">v1.0.1</span>
+      <span id="btn-ver" class="ver-badge" title="查看 v1.0.2 无格生境更新日志">v1.0.2</span>
       <span class="gridless-tag">无格生境</span>
     </div>
 
@@ -242,6 +242,7 @@
       <span class="stat-pill">🏘 城邦 <b id="st-cities">1</b></span>
       <span class="stat-pill">🛤 曲径 <b id="st-roads">0</b></span>
       <span class="stat-pill" id="st-sky">☀️ 晴朗</span>
+      <span class="stat-pill" id="st-rate-pill" title="实测有效加速倍率（模拟推进秒数 ÷ 真实物理秒数）">⚡ 实际速率 <b id="st-rate" style="min-width:42px;display:inline-block;text-align:right">1.0×</b></span>
     </div>
 
     <div class="ctrl-strip">
@@ -357,7 +358,7 @@
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
         <p><b>零干预自治沙盒</b>：你是一位静默的星盘观察者，无法下达任何神明指令。先民们在纯连续标量地形上顺应山水等高线自主筑舍、围垦不规则多边形农田与牧场、踩踏出蜿蜒渴望路径、架设任意角度跨海拱桥并远航开拓未知群岛。</p>
         <p><b>视角操控</b>：鼠标拖拽或方向键/WASD 平移视野；滚轮或双指捏合自由无级缩放；点击居民、船只或神兽可开启镜头跟随。</p>
-        <p><b>时间流速</b>：支持暂停（空格键）与 <code>1× / 2× / 10× / 100× / 1000×</code> 快进演化；按 <code>Z</code> 键一键进入无 UI 纯净沉浸模式。</p>
+        <p><b>时间流速与实速监测</b>：支持暂停（空格键）与 <code>1× / 2× / 10× / 100× / 1000×</code> 快进演化（数字快捷键 <code>1～5</code> 对应各档流速），顶栏实时显示实测有效加速倍率（实际速率）；按 <code>Z</code> 键一键进入无 UI 纯净沉浸模式。</p>
         <p><b>图景即存档</b>：点击「💾 存档」将当前画面导出为高清 PNG 实景图，完整的连续世界数据已无损编码在图片的 PNG <code>tEXt</code> 元数据块中，随时可通过「📂 读档」拖入或选择该图片继续演化。</p>
       </div>
     </div>
@@ -367,10 +368,13 @@
   <div id="ver-modal" class="modal-mask">
     <div class="modal-box">
       <div class="modal-hd">
-        <h3>✨ 版本纪要 · v1.0.1「无格生境」</h3>
+        <h3>✨ 版本纪要 · v1.0.2「无格生境」</h3>
         <button class="btn" data-close="ver-modal">✕</button>
       </div>
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
+        <p><b>v1.0.2 实时加速倍率监测与高倍速流畅调度</b></p>
+        <p>1. <b>顶栏实测加速倍率（实际速率）</b>：实时统计真实物理秒内实际推进的模拟世界秒数并显示有效倍率（0×～1000×），补齐数字键 <code>1～5</code> 快捷切档。</p>
+        <p>2. <b>高倍速帧预算与隔帧渲染优化</b>：解除旧版单帧步数上限对千倍速的钳制，引入 12ms 单帧模拟时间预算与百倍速以上隔帧渲染，兼顾千倍速真实吞吐率与丝滑移镜缩放。</p>
         <p><b>v1.0.1 清流雅巷 · 山海精绘（连续水系/层次路网/神兽美术全面升级）</b></p>
         <p>1. <b>连续距离场自然河道</b>：彻底移除分段圆头描边造成的节段感，将河流直接烘焙进连续地形标量像素场——自山涧细泉平滑拓宽至喇叭形入海河口，深碧河心向清透卵石浅岸及湿润苔岸自然过渡，河海无缝交融。</p>
         <p>2. <b>树状层次村道与地形/建筑双向互尊</b>：摒弃放射状杂乱蛛网路，改为「主干长街 + 门前踏石/田头路口/牧门」就近树状接驳；道路严格避让多边形农田与建筑核心，跨山涧细溪自动架设木栈小平桥，新建房屋与多边形田埂亦自动沿街退让收边。</p>
@@ -404,10 +408,10 @@ function emit(name, data) {
 
 
 "use strict";
-// ============ 小世界 v1.0.1 · 无格生境（纯连续空间无网格配置与核心类型表） ============
+// ============ 小世界 v1.0.2 · 无格生境（纯连续空间无网格配置与核心类型表） ============
 // 注意：v1.x 彻底废除 tile 方形网格——T 枚举仅作为 sprites.js 程序化像素精灵图集的造型标识符复用。
 
-const BUILD_ID = "v1.0.1";
+const BUILD_ID = "v1.0.2";
 
 const T = {
   VOID: 0, DEEP: 1, WATER: 2, SAND: 3, GRASS: 4, TREE: 5,
@@ -9379,6 +9383,8 @@ function renderMinimap(mcv, vw, vh) {
   let atlasTab = "overview";
   let lastHudT = 0;
   let lastMiniT = 0;
+  let rateSimAcc = 0, rateWallAcc = 0, rateFirstSample = true, measuredRate = 1;
+  let renderFlip = false;
 
   // 自动镜头巡礼状态
   const tour = { active: false, timer: 0, idx: 0, spots: [] };
@@ -9582,13 +9588,31 @@ function renderMinimap(mcv, vw, vh) {
     });
   }
 
+  function syncRateDom() {
+    const elRate = document.getElementById("st-rate");
+    if (!elRate) return;
+    if (simSpeed === 0) {
+      elRate.textContent = "0×";
+      elRate.style.color = "var(--text-muted)";
+      return;
+    }
+    const r = Math.max(0, measuredRate);
+    elRate.textContent = (r < 10 ? r.toFixed(1) : Math.round(r)) + "×";
+    elRate.style.color = (simSpeed >= 100 && r < simSpeed * 0.85) ? "var(--accent-cyan)" : "var(--gold-bright)";
+  }
+
   // 键盘快捷键
   const keys = new Set();
   window.addEventListener("keydown", e => {
-    if (e.target && e.target.tagName === "INPUT") return;
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     if (e.key === " ") {
       e.preventDefault();
       setSpeed(simSpeed === 0 ? (prevSpeed || 1) : 0);
+    } else if (e.key === "1") { setSpeed(1);
+    } else if (e.key === "2") { setSpeed(2);
+    } else if (e.key === "3") { setSpeed(10);
+    } else if (e.key === "4") { setSpeed(100);
+    } else if (e.key === "5") { setSpeed(1000);
     } else if (e.key === "z" || e.key === "Z") {
       document.body.classList.toggle("zen-mode");
     } else if (e.key === "Escape") {
@@ -9605,9 +9629,14 @@ function renderMinimap(mcv, vw, vh) {
   function setSpeed(spd) {
     if (spd > 0) prevSpeed = spd;
     simSpeed = spd;
+    rateSimAcc = 0;
+    rateWallAcc = 0;
+    rateFirstSample = true;
+    measuredRate = spd;
     document.querySelectorAll(".spd-btn").forEach(b => {
       b.classList.toggle("active", Number(b.dataset.spd) === spd);
     });
+    syncRateDom();
   }
   document.querySelectorAll(".spd-btn").forEach(btn => {
     btn.addEventListener("click", () => { unlockAudio(); sfx.play("click"); setSpeed(Number(btn.dataset.spd)); });
@@ -10186,6 +10215,7 @@ function renderMinimap(mcv, vw, vh) {
     else if (world.mirage) skyTxt = "🏯 蜃楼";
     else if (world.rain) skyTxt = "🌧 甘霖";
     document.getElementById("st-sky").textContent = skyTxt;
+    syncRateDom();
 
     updateInspector();
     updateRoster();
@@ -10197,11 +10227,12 @@ function renderMinimap(mcv, vw, vh) {
     }
   }
 
-  // ---- 6. 主帧循环 ----
+  // ---- 6. 主帧循环（含实测加速倍率计量与 12ms 帧模拟时间预算） ----
   let lastFrame = performance.now();
   function frame(now) {
-    const realDt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+    const rawWallDt = (now - lastFrame) / 1000;
     lastFrame = now;
+    const realDt = Math.min(0.08, Math.max(0.001, rawWallDt));
 
     // 键盘平滑移镜
     const panSpd = (14 / camera.zoom) * realDt;
@@ -10215,15 +10246,45 @@ function renderMinimap(mcv, vw, vh) {
       if (tour.timer <= 0) stepTour();
     }
 
+    const tSimBefore = world.time;
     if (simSpeed > 0) {
       const totalSimDt = realDt * simSpeed;
-      const maxStep = 0.22;
-      const steps = Math.min(220, Math.ceil(totalSimDt / maxStep));
-      const subDt = totalSimDt / steps;
-      for (let s = 0; s < steps; s++) simUpdate(subDt);
+      if (simSpeed <= 10) {
+        const steps = Math.max(1, Math.ceil(totalSimDt / 0.085));
+        const subDt = totalSimDt / steps;
+        for (let s = 0; s < steps; s++) simUpdate(subDt);
+      } else {
+        const steps = Math.max(1, Math.min(1200, Math.ceil(totalSimDt / 0.12)));
+        const subDt = totalSimDt / steps;
+        const tStep0 = performance.now();
+        for (let s = 0; s < steps; s++) {
+          simUpdate(subDt);
+          if ((s & 15) === 15 && performance.now() - tStep0 > 12) break;
+        }
+      }
     }
 
-    renderWorld(ctx, vw, vh, { selected: selected && selected.ref });
+    // 统计真实物理秒内的有效模拟推进倍率（切后台 >0.5s 的异常长帧跳过采样）
+    if (rawWallDt > 0 && rawWallDt <= 0.5) {
+      rateSimAcc += Math.max(0, world.time - tSimBefore);
+      rateWallAcc += rawWallDt;
+      const win = rateFirstSample ? 0.12 : 0.42;
+      if (rateWallAcc >= win) {
+        measuredRate = simSpeed === 0 ? 0 : (rateSimAcc / rateWallAcc);
+        rateSimAcc = 0;
+        rateWallAcc = 0;
+        rateFirstSample = false;
+        syncRateDom();
+      }
+    } else if (rawWallDt > 0.5) {
+      rateSimAcc = 0;
+      rateWallAcc = 0;
+    }
+
+    renderFlip = !renderFlip;
+    if (simSpeed < 100 || renderFlip) {
+      renderWorld(ctx, vw, vh, { selected: selected && selected.ref });
+    }
     updateHud(false);
     requestAnimationFrame(frame);
   }

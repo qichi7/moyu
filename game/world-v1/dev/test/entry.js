@@ -18,6 +18,7 @@ assert(!html.includes("/*__MAIN__*/"), "index.html 存在未替换的 /*__MAIN__
 
 const expectedVer = "v" + pkg.version;
 assert(html.includes(`<title>小世界 · ${expectedVer}</title>`), `<title> 未同步为 ${expectedVer}`);
+assert(html.includes('id="st-rate"') && html.includes("实际速率"), "顶栏缺少实际加速倍率 #st-rate 节点");
 
 // 2. 校验零外部资源引用（file:// 离线直开）
 assert(!/\b(?:src|href)\s*=\s*["']https?:\/\//i.test(html), "index.html 不得引用外部网络资源");
@@ -30,4 +31,4 @@ const m = html.match(/<script>([\s\S]*)<\/script>/);
 assert(m && m[1].length > 50000, "未找到主 <script> 块");
 new vm.Script(m[1], { filename: "world-v1/index.html" });
 
-console.log("PASS entry.js — title=" + expectedVer + ", script=" + (m[1].length / 1024).toFixed(1) + "KB");
+console.log("PASS entry.js — title=" + expectedVer + ", st-rate=ok, script=" + (m[1].length / 1024).toFixed(1) + "KB");

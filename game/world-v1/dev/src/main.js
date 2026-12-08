@@ -22,6 +22,8 @@
   let atlasTab = "overview";
   let lastHudT = 0;
   let lastMiniT = 0;
+  let rateSimAcc = 0, rateWallAcc = 0, rateFirstSample = true, measuredRate = 1;
+  let renderFlip = false;
 
   // 自动镜头巡礼状态
   const tour = { active: false, timer: 0, idx: 0, spots: [] };
@@ -225,13 +227,31 @@
     });
   }
 
+  function syncRateDom() {
+    const elRate = document.getElementById("st-rate");
+    if (!elRate) return;
+    if (simSpeed === 0) {
+      elRate.textContent = "0×";
+      elRate.style.color = "var(--text-muted)";
+      return;
+    }
+    const r = Math.max(0, measuredRate);
+    elRate.textContent = (r < 10 ? r.toFixed(1) : Math.round(r)) + "×";
+    elRate.style.color = (simSpeed >= 100 && r < simSpeed * 0.85) ? "var(--accent-cyan)" : "var(--gold-bright)";
+  }
+
   // 键盘快捷键
   const keys = new Set();
   window.addEventListener("keydown", e => {
-    if (e.target && e.target.tagName === "INPUT") return;
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     if (e.key === " ") {
       e.preventDefault();
       setSpeed(simSpeed === 0 ? (prevSpeed || 1) : 0);
+    } else if (e.key === "1") { setSpeed(1);
+    } else if (e.key === "2") { setSpeed(2);
+    } else if (e.key === "3") { setSpeed(10);
+    } else if (e.key === "4") { setSpeed(100);
+    } else if (e.key === "5") { setSpeed(1000);
     } else if (e.key === "z" || e.key === "Z") {
       document.body.classList.toggle("zen-mode");
     } else if (e.key === "Escape") {
@@ -248,9 +268,14 @@
   function setSpeed(spd) {
     if (spd > 0) prevSpeed = spd;
     simSpeed = spd;
+    rateSimAcc = 0;
+    rateWallAcc = 0;
+    rateFirstSample = true;
+    measuredRate = spd;
     document.querySelectorAll(".spd-btn").forEach(b => {
       b.classList.toggle("active", Number(b.dataset.spd) === spd);
     });
+    syncRateDom();
   }
   document.querySelectorAll(".spd-btn").forEach(btn => {
     btn.addEventListener("click", () => { unlockAudio(); sfx.play("click"); setSpeed(Number(btn.dataset.spd)); });
@@ -829,6 +854,7 @@
     else if (world.mirage) skyTxt = "🏯 蜃楼";
     else if (world.rain) skyTxt = "🌧 甘霖";
     document.getElementById("st-sky").textContent = skyTxt;
+    syncRateDom();
 
     updateInspector();
     updateRoster();
@@ -840,11 +866,12 @@
     }
   }
 
-  // ---- 6. 主帧循环 ----
+  // ---- 6. 主帧循环（含实测加速倍率计量与 12ms 帧模拟时间预算） ----
   let lastFrame = performance.now();
   function frame(now) {
-    const realDt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+    const rawWallDt = (now - lastFrame) / 1000;
     lastFrame = now;
+    const realDt = Math.min(0.08, Math.max(0.001, rawWallDt));
 
     // 键盘平滑移镜
     const panSpd = (14 / camera.zoom) * realDt;
@@ -858,15 +885,45 @@
       if (tour.timer <= 0) stepTour();
     }
 
+    const tSimBefore = world.time;
     if (simSpeed > 0) {
       const totalSimDt = realDt * simSpeed;
-      const maxStep = 0.22;
-      const steps = Math.min(220, Math.ceil(totalSimDt / maxStep));
-      const subDt = totalSimDt / steps;
-      for (let s = 0; s < steps; s++) simUpdate(subDt);
+      if (simSpeed <= 10) {
+        const steps = Math.max(1, Math.ceil(totalSimDt / 0.085));
+        const subDt = totalSimDt / steps;
+        for (let s = 0; s < steps; s++) simUpdate(subDt);
+      } else {
+        const steps = Math.max(1, Math.min(1200, Math.ceil(totalSimDt / 0.12)));
+        const subDt = totalSimDt / steps;
+        const tStep0 = performance.now();
+        for (let s = 0; s < steps; s++) {
+          simUpdate(subDt);
+          if ((s & 15) === 15 && performance.now() - tStep0 > 12) break;
+        }
+      }
     }
 
-    renderWorld(ctx, vw, vh, { selected: selected && selected.ref });
+    // 统计真实物理秒内的有效模拟推进倍率（切后台 >0.5s 的异常长帧跳过采样）
+    if (rawWallDt > 0 && rawWallDt <= 0.5) {
+      rateSimAcc += Math.max(0, world.time - tSimBefore);
+      rateWallAcc += rawWallDt;
+      const win = rateFirstSample ? 0.12 : 0.42;
+      if (rateWallAcc >= win) {
+        measuredRate = simSpeed === 0 ? 0 : (rateSimAcc / rateWallAcc);
+        rateSimAcc = 0;
+        rateWallAcc = 0;
+        rateFirstSample = false;
+        syncRateDom();
+      }
+    } else if (rawWallDt > 0.5) {
+      rateSimAcc = 0;
+      rateWallAcc = 0;
+    }
+
+    renderFlip = !renderFlip;
+    if (simSpeed < 100 || renderFlip) {
+      renderWorld(ctx, vw, vh, { selected: selected && selected.ref });
+    }
     updateHud(false);
     requestAnimationFrame(frame);
   }
