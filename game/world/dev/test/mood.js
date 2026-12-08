@@ -886,7 +886,9 @@ SIM.ACCIDENT = savedAcc;   // 还原概率（后续长跑保持真实节奏）
     const t2 = tasksAdd({ type: "WELL", x: world.store.x + 2, y: world.store.y, need: 100 });
     a1.task = t1; t1.workers.add(a1); a1.state = "work";
     a2.task = t2; t2.workers.add(a2); a2.state = "work";
+    const _savedRelics10 = world.relics; world.relics = [];
     a1.doWork(1.0); a2.doWork(1.0);
+    world.relics = _savedRelics10;
     assert(Math.abs(a1.skill - SIM.SKILL_GAIN * SIM.SKILL_ACADEMY_MUL) < 1e-6 && t2.progress > t1.progress * 1.3,
       "v0.10.0 学堂与技艺：学堂旁熟练度成长 ×" + SIM.SKILL_ACADEMY_MUL + "，满级宗师工效 +" + Math.round(SIM.SKILL_MAX_BONUS * 100) + "%");
     a1.abandonTask(); a2.abandonTask();
@@ -983,6 +985,83 @@ SIM.ACCIDENT = savedAcc;   // 还原概率（后续长跑保持真实节奏）
   hsA.dead = true; ctlA.dead = true; child.dead = true;
   world.hotsprings.pop();
   setTile(hx, hy, origT);
+}
+
+// ===== 31. v0.17.0 四时节俗、海市蜃楼、四海奇珍市集与千秋史诗长卷 =====
+{
+  // ① 春耕花朝祭农田 ×1.15 增益
+  const fA = { x: world.store.x + 1, y: world.store.y + 1, grow: 0, crop: null, irrigated: true, waterCd: 1e9 };
+  const fB = { x: world.store.x + 1, y: world.store.y + 1, grow: 0, crop: null, irrigated: true, waterCd: 1e9 };
+  const savedFest = world.festival;
+  world.festival = null;
+  world.farms.push(fA); farmTick(2.0); world.farms.pop();
+  world.festival = { t0: world.time, dur: 25, kind: "spring", name: "春耕花朝祭", city: "主城", x: world.store.x, y: world.store.y };
+  world.farms.push(fB); farmTick(2.0); world.farms.pop();
+  world.festival = savedFest;
+  assert(Math.abs(fB.grow / fA.grow - 1.15) < 0.02,
+    "v0.17.0 春耕花朝祭：庆典期间农田生长速率 ×1.15（" + fB.grow.toFixed(3) + " vs " + fA.grow.toFixed(3) + "）");
+
+  // ② 冬至围炉岁宴精力消耗 ×0.82 减缓 + 白昼海市蜃楼抚慰居民与航海船员
+  const wU = spawnAgent(world.store.x + 2, world.store.y + 2, false);
+  const cU = spawnAgent(world.store.x + 2, world.store.y + 2, false);
+  world.timeOfDay = 0.50;
+  for (const u of [wU, cU]) {
+    u.state = "idle"; u.task = null; u.thinkCd = 500; u.bloomCd = 99;
+    u.hunger = 95; u.thirst = 95; u.energy = 90; u.mood = 55;
+    u.bonfireNear = false; u.hotspringNear = false; u.coffeeT = 0;
+  }
+  world.festival = null;
+  cU.update(0.5);
+  const dEnPlain = 90 - cU.energy;
+  cU.energy = 90; cU.bloomCd = 99;
+  world.festival = { t0: world.time, dur: 25, kind: "winter", name: "冬至围炉岁宴", city: "主城", x: world.store.x, y: world.store.y };
+  cU.update(0.5);
+  const dEnWin = 90 - cU.energy;
+  world.festival = savedFest;
+  assert(Math.abs(dEnWin / dEnPlain - 0.82) < 0.03,
+    "v0.17.0 冬至围炉岁宴：寒冬庆典期间居民精力消耗 ×0.82（" + dEnWin.toFixed(3) + " vs " + dEnPlain.toFixed(3) + "）");
+
+  world.timeOfDay = 0.50;
+  const savedMir = world.mirage;
+  world.mirage = { t0: world.time, dur: 30 };
+  const sailor = spawnAgent(world.store.x, world.store.y, false);
+  sailor.state = "voyage"; sailor.voyaging = true; sailor.mood = 50;
+  const baseRate = SIM.MOOD_LIKED_JOY * (sailor.joyProfile.explore || 1);
+  sailor.update(2.0);
+  const mirSailGain = sailor.mood - 50 - baseRate * 2.0;
+  cU.bloomCd = 0; cU.update(0.01); cU.mood = 55;
+  const mPre = cU.mood;
+  cU.bloomCd = 0;
+  cU.update(1.0);
+  const dMirWake = cU.mood - mPre;
+  world.mirage = null;
+  const mPre2 = cU.mood;
+  cU.bloomCd = 0;
+  cU.update(1.0);
+  const dNoMir = cU.mood - mPre2;
+  world.mirage = savedMir;
+  assert(Math.abs(mirSailGain - (SIM.MIRAGE_MOOD || 0.32) * 2) < 0.05 && dMirWake > dNoMir + 0.2,
+    "v0.17.0 海市蜃楼：白昼蜃楼同时抚慰航海船员与陆上清醒居民（船员净增 +" + mirSailGain.toFixed(2) + "）");
+
+  // ③ 四海奇珍市集（T.MARKET）建造完工、赶集游玩采买点心与千秋史诗去重铭刻
+  const mx = world.store.x + 4, my = world.store.y + 2;
+  const origM = tileAt(mx, my);
+  const mTask = tasksAdd({ type: "MARKET", x: mx, y: my, cityName: world.settlements[0].name });
+  tasksFinish(mTask, wU);
+  const marketBuilt = tileAt(mx, my) === T.MARKET && world.markets.some(k => k.x === mx && k.y === my);
+  const epicBefore = world.epics.length;
+  recordEpic("first_market", "🏮", "重复测试", "不应重复入卷", mx, my);
+  const epicDedup = world.epics.some(e => e.key === "first_market") && world.epics.length === epicBefore;
+  ensureStock(world.settlements[0]).food = 50;
+  wU.pack = new Array(10).fill(null);
+  wU.mood = 50; wU.state = "play"; wU.playKind = "market"; wU.playWait = 0.05;
+  wU.update(0.1);
+  const gotSnack = packCount(wU.pack, "food", false) >= 1 && wU.mood >= 70;
+  setTile(mx, my, origM);
+  world.markets = world.markets.filter(k => !(k.x === mx && k.y === my));
+  wU.dead = true; cU.dead = true; sailor.dead = true;
+  assert(marketBuilt && gotSnack && epicDedup,
+    "v0.17.0 四海奇珍市集与千秋史诗：市集落成登记、居民赶集获点心欢愉且史诗条目幂等去重");
 }
 
 console.log("---- mood.js 断言结束 ----");

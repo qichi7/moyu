@@ -283,3 +283,8 @@ open index.html          # 人工验收（agent 每次修改完成后必须自�
 ### v0.16.0 补充契约（古迹寻踪 · 上古遗迹、考古奇遇与文明藏品阁）
 - `T.RUIN = 44`（3 变体 16×26 建筑精灵）与 `T.MUSEUM = 45`（16×28 鎏金重檐藏品阁）均由 `hash2` 零 `rand()` 确定性选址/生成；`RELIC_CATALOG` 共 12 件传世藏品，入阁（`r.housed && world.museums.length > 0`）后通过 `hasHousedRelic(bonusKey)` 激活被动加成。
 - `genWorld` 必须重置 `world.ruins / world.museums / world.relics / world.surveyCount`，`save.js` 已全量覆盖往返序列化。
+
+### v0.17.0 补充契约（四时风华 · 四季节俗河灯、海市蜃楼、奇珍市集与千秋史诗）
+- `T.MARKET = 46`（`walk:false`，16×26 朱金条纹华盖市集精灵）：`era >= 2`、`pop >= 16` 在 `level >= 2` 城镇由 `wonderSpot` 零 `rand()` 规划，提升海贸 `TRADE_BATCH` `+25%` 并产出跨城商贸红利；邻近增益 `marketNear`、节俗御寒系数与 `world.mirage` 心情抬升一律受 `this.thinkCd < 1000` 门控隔离冻结样本。
+- `world.festival` 覆盖四时（1月 `spring` 花朝 `×1.15` 农田提速、5月 `summer` 河灯在 `T.WATER` 绘制粉金莲花河灯、9月 `autumn` 庙会天灯、12月 `winter` 围炉 `×0.82` 精力减耗）；`world.mirage` 与河灯渲染全部使用 `ctx.fillRect`（零 `arc`/渐变，保持 `pixel.js` 差分契约），`mcy = ch * 0.185` 避开顶栏 HUD。
+- `world.epics` 通过 `recordEpic(key, icon, title, desc, x, y)` 按 `key` 严格去重，连同 `markets`、`mirage`、`mirageNext` 随 `saveExport`/`saveImport` 完整往返；`DEMO_TOPICS` 现为 23 个主题。

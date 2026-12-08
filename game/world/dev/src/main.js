@@ -288,10 +288,10 @@
 
   // 纪事分类判定（纯观察层派生，不触碰 world.logs 数据结构）
   const _LOG_CAT_RE = {
-    city: /粮仓|新居|农田|咖啡田|木桥|大桥|合龙|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|学堂|纪功碑|纪念碑|丰碑|温泉|山麓温泉|灯会|天灯|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席|抛石|筑浅|疏浚|航槽/,
-    explore: /探险|探索|未知|命名|渡海|航海|扬帆|靠岸|救援船|渔船|商船|边疆|原住民|河流|新地|远洋深处/,
-    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|青龙|麒麟|鲲鹏|九尾灵狐|玄武|食铁兽|丹顶鹤|羊驼|水獭|瑞气|紫气东来|祥云缭绕|北冥|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|雨霁云开|双彩虹|极光|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临|潮汐|泥沙沉积|冲刷海床/,
-    life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|泡了山麓温泉|转职|挨饿|饥荒|挚友|启蒙|百工技艺/,
+    city: /粮仓|新居|农田|咖啡田|木桥|大桥|合龙|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|学堂|纪功碑|纪念碑|丰碑|温泉|山麓温泉|藏品阁|奇珍市集|花朝|河灯|庙会|围炉|岁宴|灯会|天灯|商船|红利|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席|抛石|筑浅|疏浚|航槽/,
+    explore: /探险|探索|未知|命名|渡海|航海|扬帆|靠岸|救援船|渔船|商船|边疆|原住民|河流|新地|远洋深处|遗迹|秘境|出土|考古/,
+    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|青龙|麒麟|鲲鹏|九尾灵狐|玄武|食铁兽|丹顶鹤|羊驼|水獭|瑞气|紫气东来|祥云缭绕|北冥|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|雨霁云开|双彩虹|极光|蜃楼|海市蜃楼|蓬莱|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临|潮汐|泥沙沉积|冲刷海床/,
+    life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|逛了奇珍市集|泡了山麓温泉|转职|挨饿|饥荒|挚友|启蒙|百工技艺|师徒/,
   };
   function matchLogCat(text, cat) {
     if (cat === "all" || !_LOG_CAT_RE[cat]) return true;
@@ -391,10 +391,15 @@
     }
     if (hud.weather) {
       if (world.storm) { hud.weather.textContent = "🌀 台风"; hud.weather.style.color = "#8fb4ff"; }
-      else if (world.festival) { hud.weather.textContent = "🏮 灯会"; hud.weather.style.color = "#ffc868"; }
+      else if (world.festival) {
+        const fk = world.festival.kind;
+        hud.weather.textContent = fk === "spring" ? "🌸 花朝" : fk === "summer" ? "🪷 河灯" : fk === "winter" ? "🔥 围炉" : "🏮 庙会";
+        hud.weather.style.color = fk === "spring" ? "#ffb6cf" : fk === "summer" ? "#ffcf86" : fk === "winter" ? "#ffa86a" : "#ffc868";
+      }
       else if (world.rain) { hud.weather.textContent = "🌧 甘霖"; hud.weather.style.color = "#7fd2f5"; }
       else if (world.aurora && !isDaytime()) { hud.weather.textContent = "🌌 极光"; hud.weather.style.color = "#6ef0c8"; }
       else if (world.rainbow && isDaytime()) { hud.weather.textContent = "🌈 双虹"; hud.weather.style.color = "#f6c89f"; }
+      else if (world.mirage && isDaytime()) { hud.weather.textContent = "🏯 蜃楼"; hud.weather.style.color = "#9cf0fc"; }
       else if (world.meteor) { hud.weather.textContent = "🌠 流星"; hud.weather.style.color = "#ffe898"; }
       else if (isDaytime()) { hud.weather.textContent = "☀ 晴朗"; hud.weather.style.color = "#e8d9a0"; }
       else { hud.weather.textContent = "☾ 晴夜"; hud.weather.style.color = "#a8b8d8"; }
@@ -489,7 +494,7 @@
     };
   };
 
-  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", SHOAL: "抛石筑浅", DREDGE: "疏浚航道", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑", HOTSPRING: "开辟山麓温泉", SURVEY: "考古勘探", MUSEUM: "兴建文明藏品阁" };
+  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", SHOAL: "抛石筑浅", DREDGE: "疏浚航道", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑", HOTSPRING: "开辟山麓温泉", SURVEY: "考古勘探", MUSEUM: "兴建文明藏品阁", MARKET: "兴建奇珍市集" };
   const STATE_CN = { walk: "赶路中", eat: "进食", sleep: "酣睡", work: "干活", idle: "闲逛", voyage: "航海中", drink: "喝水", play: "游玩中" };
   const SETTLE_CN = ["定居点", "村庄", "城镇", "城市"];
   const SHIP_STATE_CN = { sailing: "远航开拓中", return: "调头返航中", stranded: "补给耗尽 · 待援", rescue: "驰援送粮中", fishing: "近海捕捞中", fishingReturn: "满舱归港中", trading: "跨海商贸航行中", docked: "停泊休整" };
@@ -519,6 +524,7 @@
     if (world.hotsprings) for (const hs of world.hotsprings) if (Math.abs(hs.x - s.x) + Math.abs(hs.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += 4;
     if (world.observatories) for (const ob of world.observatories) if (Math.abs(ob.x - s.x) + Math.abs(ob.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
     if (world.museums) for (const mu of world.museums) if (Math.abs(mu.x - s.x) + Math.abs(mu.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += (typeof hasHousedRelic === "function" && hasHousedRelic("prosper") ? 16 : 6);
+    if (world.markets) for (const mk of world.markets) if (Math.abs(mk.x - s.x) + Math.abs(mk.y - s.y) <= SIM.SETTLEMENT_RADIUS + 2) score += 5;
     return score;
   }
 
@@ -739,6 +745,10 @@
       if (housed.length) {
         lines.push("镇馆之宝：" + housed.slice(0, 4).map(r => r.icon + escHtml(r.name)).join("、") + (housed.length > 4 ? ` 等${housed.length}件` : ""));
       }
+    } else if (t === T.MARKET) {
+      lines.push(`商贸地标 · 聚落繁荣 +5`);
+      lines.push(`四海通商：跨海商船单次载货量 +25% · 多城互通时每分钟结出商贸红利（粮 +3 · 佳酿 +1）`);
+      lines.push(`市井烟火：${SIM.MARKET_R || 7} 格内心情 +0.20/s · 居民赶集采买点心欢愉 +${PLAY_MOOD.market || 22}`);
     } else if (t === T.HOTSPRING) {
       lines.push(`疗愈地标 · 聚落繁荣 +4`);
       lines.push(`氤氲暖汤：${SIM.HOTSPRING_R} 格内精力 +${SIM.HOTSPRING_ENERGY}/s · 心情 +${SIM.HOTSPRING_MOOD}/s（凛冬 ×1.35）· 消融抑郁`);
@@ -866,6 +876,7 @@
       a.monumentNear ? "丰碑荣光" : "",
       a.hotspringNear ? "温泉氤氲" : "",
       a.museumNear ? "藏品阁熏陶" : "",
+      a.marketNear ? "市集烟火" : "",
       (a.mythicNear && CREATURE_META[a.mythicNear]) ? (CREATURE_META[a.mythicNear].name + "祥瑞") : "",
       a.rescuing && a.rescuing.carriedBy === a ? (CREATURE_META[a.rescuing.type] ? "搬运" + CREATURE_META[a.rescuing.type].name : "搬运动物") : "",
       a.mount ? "骑乘中" : "",
@@ -1674,6 +1685,7 @@
         cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">🌉 跨海大桥（未立项）</div><div class="ac-desc">城邦时代（L2 城镇）邻近已命名岛屿（中心距 ≤68）自动选线架设</div></div></div>`);
       }
       addW(world.museums, "文明藏品阁", "城邦时代（人口 ≥18）或出土上古文物后自动兴建", "🏛");
+      addW(world.markets, "四海奇珍市集", "城邦时代（L2 城镇）且人口 ≥16 自动开市", "🏮");
       addW(world.observatories, "星象台奇观", "文明时代（L3 城市）且人口 ≥28 自动规划", "🔭");
       addW(world.monuments, "文明纪功碑", "城邦时代（L2 城镇）且人口 ≥24 自动树立", "🏛");
       addW(world.academies, "弦歌学堂", "城邦时代（L1 村庄以上）且人口 ≥14 自动兴建", "📜");
@@ -1753,6 +1765,18 @@
       }
       if (!clans.length) {
         cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">尚无在世宗族</div><div class="ac-desc">先民繁衍生息后，各姓氏宗族将在此开枝散叶</div></div></div>`);
+      }
+    } else if (atlasTab === "epics") {
+      const eps = Array.isArray(world.epics) ? world.epics : [];
+      for (let ei = eps.length - 1; ei >= 0; ei--) {
+        const ep = eps[ei];
+        const sk = typeof seasonOf === "function" ? seasonOf(ep.t || 0) : "spring";
+        const sName = (typeof SEASON_NAMES !== "undefined" && SEASON_NAMES[sk]) || "春";
+        const hasLoc = Number.isFinite(ep.x) && Number.isFinite(ep.y);
+        cards.push(`<div class="atlas-card${hasLoc ? " clickable" : ""}"${hasLoc ? ` data-atile="1" data-fx="${ep.x}" data-fy="${ep.y}"` : ""}><div><div class="ac-title" style="color:#f4d488">${escHtml(ep.icon || "📜")} 第 ${ei + 1} 章 · ${escHtml(ep.title || "文明大事")} <span style="font-size:11px;color:#8fa6c6">${formatSimDate(ep.t || 0)} · ${sName}</span></div><div class="ac-desc">${escHtml(ep.desc || "")}${hasLoc ? ` · (${ep.x}, ${ep.y})` : ""}</div></div>${hasLoc ? `<span class="ac-go">追忆 ⌖</span>` : ""}</div>`);
+      }
+      if (!cards.length) {
+        cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">史诗长卷尚待书写</div><div class="ac-desc">随时代跃迁、奇观落成、文物出土与天象奇遇，重大文明里程碑将永久镌刻于此</div></div></div>`);
       }
     } else {
       const masters = alive.filter(a => (a.skill || 0) >= 0.55).sort((a, b) => (b.skill || 0) - (a.skill || 0)).slice(0, 4);
@@ -1884,7 +1908,7 @@
       }
     }
     for (const sh of world.ships) if (sh.state !== "docked") spots.push({ kind: "ship", ref: sh });
-    for (const arr of [world.observatories, world.monuments, world.academies, world.hotsprings, world.parks, world.lighthouses]) {
+    for (const arr of [world.museums, world.markets, world.observatories, world.monuments, world.academies, world.hotsprings, world.parks, world.lighthouses]) {
       if (arr) for (const w of arr) spots.push({ kind: "tile", x: w.x, y: w.y });
     }
     for (const a of agents) {

@@ -1046,5 +1046,62 @@ assert(v0160Render.ok && v0160Render.sprOk,
   "古迹寻踪美术升级（v0.16.0）：上古遗迹三变体与鎏金重檐文明藏品阁烘焙非空互异、昼夜灵韵渲染无异常" +
   (v0160Render.err ? "（" + v0160Render.err + "）" : ""));
 
+const v0170Render = vm.runInContext(`
+  (() => {
+    const mk = sprStats(buildingSprite(T.MARKET, 0));
+    const sx = world.store.x, sy = world.store.y;
+    const mx = sx + 2, my = sy + 1;
+    const wx = sx + 3, wy = sy + 2;
+    const oldM = tileAt(mx, my), oldW = tileAt(wx, wy);
+    setTile(mx, my, T.MARKET);
+    setTile(wx, wy, T.WATER);
+    let ok = true, err = "", mirageRectDelta = 0, summerKeyDiff = false;
+    try {
+      camera.zoom = 3; camera.x = sx; camera.y = sy;
+      const cBase = __freshCtx();
+      let r0 = 0, r1 = 0;
+      const oRect0 = cBase.fillRect;
+      cBase.fillRect = function(...a) { r0++; return oRect0.apply(this, a); };
+      world.mirage = null; world.festival = null;
+      drawScene(cBase, 1280, 800, agents[0], null, 0.50, 2.5);
+      const baseKey = __keyLast();
+
+      const cMir = __freshCtx();
+      const oRect1 = cMir.fillRect;
+      cMir.fillRect = function(...a) { r1++; return oRect1.apply(this, a); };
+      world.mirage = { t0: world.time - 5, dur: 30 };
+      drawScene(cMir, 1280, 800, agents[0], null, 0.50, 2.5);
+      mirageRectDelta = r1 - r0;
+      world.mirage = null;
+
+      const cSum = __freshCtx();
+      world.festival = { t0: world.time - 4, dur: 25, kind: "summer", name: "夏至流光河灯节", city: "主城", x: sx, y: sy };
+      drawScene(cSum, 1280, 800, agents[0], null, 0.90, 3.6);
+      const sumKey = __keyLast();
+      world.festival = null;
+      const cNight = __freshCtx();
+      drawScene(cNight, 1280, 800, agents[0], null, 0.90, 3.6);
+      summerKeyDiff = sumKey !== __keyLast();
+
+      // 春耕花朝祭与冬至围炉岁宴粒子帧无异常
+      const cSpr = __freshCtx();
+      world.festival = { t0: world.time - 4, dur: 25, kind: "spring", city: "主城", x: sx, y: sy };
+      drawScene(cSpr, 1280, 800, agents[0], null, 0.45, 2.1);
+      const cWin = __freshCtx();
+      world.festival = { t0: world.time - 4, dur: 25, kind: "winter", city: "主城", x: sx, y: sy };
+      drawScene(cWin, 1280, 800, agents[0], null, 0.94, 4.2);
+      world.festival = null;
+      void baseKey;
+    } catch (e) { ok = false; err = e.message; }
+    world.mirage = null; world.festival = null;
+    setTile(mx, my, oldM);
+    setTile(wx, wy, oldW);
+    return { ok, err, mkPx: mk.opaque, mkCol: mk.colors, mirageRectDelta, summerKeyDiff };
+  })()
+`, ctx);
+assert(v0170Render.ok && v0170Render.mkPx >= 120 && v0170Render.mkCol >= 6 && v0170Render.mirageRectDelta >= 30 && v0170Render.summerKeyDiff,
+  "四时风华美术升级（v0.17.0）：四海奇珍市集精灵非空（" + v0170Render.mkPx + "px/" + v0170Render.mkCol + "色）、海市蜃楼折光仙阙（rect +" + v0170Render.mirageRectDelta + "）与四季节俗/夏夜河灯渲染无异常" +
+  (v0170Render.err ? "（" + v0170Render.err + "）" : ""));
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

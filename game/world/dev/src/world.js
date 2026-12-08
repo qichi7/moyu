@@ -48,6 +48,10 @@ const world = {
   museums: [],          // [{x,y,city,builtAt}] 文明藏品阁（v0.16.0）
   relics: [],           // [{id,name,icon,eraTag,bonusKey,lore,blessing,finder,ruinName,foundAt,housed,museumCity}] 出土传世藏品（v0.16.0）
   surveyCount: 0,       // 累计完成考古勘探奇遇次数（v0.16.0）
+  markets: [],          // [{x,y,city,builtAt}] 四海奇珍市集（v0.17.0）
+  mirage: null,         // 海市蜃楼（v0.17.0）：{ t0, dur }，null = 无
+  mirageNext: 90,
+  epics: [],            // [{key,t,icon,title,desc,x,y}] 千秋史诗里程碑长卷（v0.17.0）
   tradeCount: 0,        // 累计完成城际海贸航次（v0.9.0）
   festivalCount: 0,     // 累计举办岁时庆典次数（v0.10.0）
   maxGen: 1,            // 文明最高延续世代（v0.14.0）
@@ -298,6 +302,32 @@ function monumentNear(x, y, rad) {
     if (dx * dx + dy * dy <= r2) return true;
   }
   return false;
+}
+function marketNear(x, y, rad) {
+  const list = world.markets;
+  if (!list || !list.length) return false;
+  const r = rad || SIM.MARKET_R || 7, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function recordEpic(key, icon, title, desc, x, y) {
+  if (!world.epics) world.epics = [];
+  for (let i = 0; i < world.epics.length; i++) {
+    if (world.epics[i].key === key) return;
+  }
+  world.epics.push({
+    key,
+    t: world.time || 0,
+    icon: icon || "📜",
+    title,
+    desc: desc || "",
+    x: Math.round(x || 0),
+    y: Math.round(y || 0),
+  });
+  if (world.epics.length > 64) world.epics.shift();
 }
 function museumNear(x, y, rad) {
   const list = world.museums;
@@ -1251,6 +1281,10 @@ function genWorld(seed) {
   world.museums = [];
   world.relics = [];
   world.surveyCount = 0;
+  world.markets = [];
+  world.mirage = null;
+  world.mirageNext = 90;
+  world.epics = [];
   world.tradeCount = 0;
   world.festivalCount = 0;
   world.maxGen = 1;
@@ -1308,6 +1342,7 @@ function genWorld(seed) {
     if (s) { setTile(s.x, s.y, T.HOUSE); world.houses.push({ x: s.x, y: s.y }); }
   }
   logMsg(`先民在世界原点「${world.settlements[0].name}」登陆定居，粮仓落成。`);
+  recordEpic("founding", "🏝", "先民登陆立基", `十二名先民在原点「${world.settlements[0].name}」筑起首座粮仓与茅舍。`, sc.x, sc.y);
 }
 
 const _NAME1 = ["临", "青", "沧", "月", "枫", "云", "石", "南", "白", "金", "岚", "汀"];

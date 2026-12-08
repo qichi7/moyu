@@ -339,6 +339,18 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
     html.includes("data-atab=\"relics\"") && html.includes("上古秘境与藏品") &&
     html.includes("v0.16.0") && html.includes("古迹寻踪"),
     "v0.16.0 古迹寻踪（第 22 主题古迹考古演示、12 传世藏品目录、图鉴上古秘境与藏品分页及更新日志）校验通过");
+
+  const v17Info = vm.runInContext(`({
+    nTopics: DEMO_TOPICS.length,
+    hasFestivals: DEMO_TOPICS.some(t => t.id === "festivals"),
+    epicsN: Array.isArray(world.epics) ? world.epics.length : 0,
+    hasFounding: Array.isArray(world.epics) && world.epics.some(e => e.key === "founding"),
+  })`, entryCtx);
+  const v17Ok = verParts[0] > 0 || verParts[1] >= 17;
+  assert(v17Ok && v17Info.nTopics >= 23 && v17Info.hasFestivals && v17Info.epicsN >= 1 && v17Info.hasFounding &&
+    html.includes("data-atab=\"epics\"") && html.includes("千秋史诗") &&
+    html.includes("v0.17.0") && html.includes("四时风华"),
+    "v0.17.0 四时风华（第 23 主题四时节俗与奇珍市集演示、千秋史诗长卷开邦铭刻及更新日志）校验通过");
 }
 
 process.exitCode = failed ? 1 : 0;

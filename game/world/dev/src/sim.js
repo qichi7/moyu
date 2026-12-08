@@ -733,6 +733,14 @@ function plannerTick() {
         const b = expandSpot(g, 1, 8, T.GRASS, busyL);
         if (b) { tasksAdd({ type: "MONUMENT", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
       }
+      // ⑤c 四海奇珍市集（v0.17.0：era≥2·镇级以上·pop≥16，每城一座）：海贸货量 +25%、定期市集红利与逛集市游乐
+      if (world.era >= 2 && (s.level || 0) >= 2 && pop >= (SIM.MARKET_POP_MIN || 16) &&
+          !settlementFacility(s, T.MARKET) &&
+          !(world.markets || []).some(mk => ownerSettle(mk.x, mk.y) === s) &&
+          !hasPendingIn("MARKET", s) && tasksPending("MARKET", true).length < 1) {
+        const b = expandSpot(g, 1, 8, T.GRASS, busyL);
+        if (b) { tasksAdd({ type: "MARKET", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
       // ⑤b 山麓温泉（v0.14.0：era≥2·村镇以上·pop≥16，每城依山临崖辟一座）：泡汤解乏、回甘并消解抑郁苗头
       if (world.era >= 2 && (s.level || 0) >= 1 && pop >= (SIM.HOTSPRING_POP_MIN || 16) &&
           !settlementFacility(s, T.HOTSPRING) &&
@@ -797,7 +805,7 @@ function plannerTick() {
         const item = items[ii];
         const surp = (SIM.TRADE_SURPLUS && SIM.TRADE_SURPLUS[item]) || 50;
         const defc = (SIM.TRADE_DEFICIT && SIM.TRADE_DEFICIT[item]) !== undefined ? SIM.TRADE_DEFICIT[item] : 10;
-        const batch = (SIM.TRADE_BATCH && SIM.TRADE_BATCH[item]) || 10;
+        const baseBatch = (SIM.TRADE_BATCH && SIM.TRADE_BATCH[item]) || 10;
         let src = null, srcAmt = -1, dst = null, dstAmt = 1e9;
         for (const s of world.settlements) {
           const v = ensureStock(s)[item] || 0;
@@ -814,6 +822,8 @@ function plannerTick() {
         const wFrom = coastalWaterNear(src.x, src.y, 22);
         const wTo = coastalWaterNear(dst.x, dst.y, 22);
         if (wFrom && wTo) {
+          const hasMkt = (world.markets || []).some(mk => Math.hypot(mk.x - src.x, mk.y - src.y) <= 16 || Math.hypot(mk.x - dst.x, mk.y - dst.y) <= 16);
+          const batch = hasMkt ? Math.ceil(baseBatch * 1.25) : baseBatch;
           const amt = Math.min(batch, Math.floor((ensureStock(src)[item] || 0) - defc));
           if (amt > 0) {
             ensureStock(src)[item] -= amt;
@@ -968,7 +978,7 @@ function plannerTick() {
     if (near && birthCity && ensureStock(birthCity).food < 12) { /* 出生城市存粮不足：暂缓生育 */ }
     else if (near) {
       const babyGen = Math.max((mother && mother.gen) || 1, (father && father.gen) || 1) + ((mother || father) ? 1 : 0);
-      if (babyGen > (world.maxGen || 1)) world.maxGen = babyGen;
+      if (babyGen > (world.maxGen || 1)) { world.maxGen = babyGen; if (babyGen >= 3 && typeof recordEpic === "function") recordEpic("gen_" + babyGen, "🏮", `文明延续至第 ${babyGen} 代`, `${sn || "先民"}氏新丁降生，群岛血脉绵延至第 ${babyGen} 代。`, near.x, near.y); }
       const baby = spawnAgent(near.x, near.y, false, {
         surname: sn,
         father: father && father.name,
@@ -1002,7 +1012,7 @@ function plannerTick() {
         t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
         t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA" ||
         t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY" ||
-        t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING" || t.type === "MUSEUM")) {
+        t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING" || t.type === "MUSEUM" || t.type === "MARKET")) {
       for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
       if (t.type === "FILL") {
         if (tileAt(t.x, t.y) === T.SITE) setTile(t.x, t.y, T.WATER);
@@ -1149,6 +1159,7 @@ function eraCheck(pop) {
   if (target > world.era) {
     world.era = target;
     logMsg(`文明迈入新的纪元——${ERAS[target].name}！`);
+    if (typeof recordEpic === "function") recordEpic("era_" + target, "👑", `迈入${ERAS[target].name}`, `群岛聚落欣欣向荣，正式跨入${ERAS[target].name}。`, world.store.x, world.store.y);
     emit("era-up");
   }
 }
@@ -1210,7 +1221,8 @@ function farmTick(dt) {
     const sMul = (SIM.SEASON_FARM && SIM.SEASON_FARM[seasonOf()]) || 1;
     const wm = windmillNear(f.x, f.y);
     const wMul = wm ? (SIM.WINDMILL_FARM_FAST || 1.2) : 1;
-    const rMul = (raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1) * (dragonBless ? (SIM.DRAGON_FARM_FAST || 1.25) : 1) * (typeof hasHousedRelic === "function" && hasHousedRelic("farm") ? 1.08 : 1);
+    const festSpringMul = (world.festival && world.festival.kind === "spring") ? 1.15 : 1;
+    const rMul = festSpringMul * (raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1) * (dragonBless ? (SIM.DRAGON_FARM_FAST || 1.25) : 1) * (typeof hasHousedRelic === "function" && hasHousedRelic("farm") ? 1.08 : 1);
     f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1) * sMul * wMul * rMul;
     // 咖啡田走独立成熟周期与产出：产咖啡豆（不产粮，不进粮食产能口径）
     if (f.grow >= (f.crop === "coffee" ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY)) {
@@ -1340,7 +1352,22 @@ function weatherTick(dt) {
     logMsg("冬夜澄澈无云，翡翠与紫罗兰色的极光在群岛夜空静静流淌。");
     emit("aurora-start");
   }
-  // 岁时祈福灯会（v0.10.0：每年岁首正月/金秋九月在最繁荣聚落举办，放飞孔明灯、全城欢欣鼓舞）
+  // 海市蜃楼（v0.17.0：晴朗白昼海天折射仙阙奇景，零 rand 确定性触发）
+  if (world.mirage && (world.time > world.mirage.t0 + world.mirage.dur || isNightNow || world.storm || world.rain)) {
+    world.mirage = null;
+  } else if (!world.mirage && !isNightNow && curSeason !== "winter" && !world.storm && !world.rain &&
+             world.timeOfDay >= 0.25 && world.timeOfDay <= 0.74 &&
+             world.time >= (world.mirageNext || 0) &&
+             hash2(sec, (world.seed || 1) + 4219) < (SIM.MIRAGE_CHANCE || 0.0065)) {
+    const mdur = Math.round((SIM.MIRAGE_DUR_MIN || 24) +
+      hash2(sec, 4223) * ((SIM.MIRAGE_DUR_MAX || 38) - (SIM.MIRAGE_DUR_MIN || 24)));
+    world.mirage = { t0: world.time, dur: mdur };
+    world.mirageNext = world.time + 145 + hash2(sec, 4229) * 90;
+    logMsg("海天奇观！晴昼暖风在远洋海面折射出缥缈的「海市蜃楼」，琼楼仙屿隐现云波之间！");
+    if (typeof recordEpic === "function") recordEpic("first_mirage", "🏯", "沧海初现海市蜃楼", "晴空海面折射出蓬莱仙阙般的缥缈蜃景，水手与居民叹为观止。", world.store.x, world.store.y);
+    emit("mirage-start");
+  }
+  // 四时传统节俗盛景（v0.10.0 祈福灯会 → v0.17.0 升级全四季节俗：春耕花朝祭 / 夏至流光河灯节 / 金秋丰年庙会 / 冬至围炉岁宴）
   if (world.festival && world.time > world.festival.t0 + world.festival.dur) {
     world.festival = null;
   }
@@ -1348,7 +1375,8 @@ function weatherTick(dt) {
     const yr = Math.floor(curMonth / SIM.YEAR_DAYS) + 1;
     const mo = (curMonth % SIM.YEAR_DAYS) + 1;
     const fTag = yr + "-" + mo;
-    if (!world.festival && ((mo === 1 && yr >= 2) || (mo === 9 && yr >= 1)) &&
+    const isFestMonth = (mo === 1 && yr >= 2) || (mo === 5 && yr >= 1) || (mo === 9 && yr >= 1) || (mo === 12 && yr >= 2);
+    if (!world.festival && isFestMonth &&
         world.festivalTag !== fTag && world.era >= 1 &&
         agents.length >= (SIM.FESTIVAL_POP_MIN || 14) &&
         totalFood() > 50 + agents.length * 2 && world.settlements.length > 0) {
@@ -1358,11 +1386,16 @@ function weatherTick(dt) {
       }
       world.festivalTag = fTag;
       world.festivalCount = (world.festivalCount || 0) + 1;
-      const kind = mo === 1 ? "spring" : "autumn";
+      const kind = mo === 1 ? "spring" : mo === 5 ? "summer" : mo === 9 ? "autumn" : "winter";
       world.festival = { t0: world.time, dur: SIM.FESTIVAL_DUR || 25, kind, city: host.name, x: host.x, y: host.y };
-      logMsg(mo === 1
-        ? `岁首迎春！「${host.name}」燃起万家灯火、放飞祈福天灯，欢庆第 ${yr} 年到来。`
-        : `金秋佳节！「${host.name}」举行丰年灯会，祈愿岁岁风调雨顺。`);
+      const festMsg = kind === "spring"
+        ? `春耕花朝！「${host.name}」张灯结彩、祈愿春种生机勃发（第 ${yr} 年迎春盛典）。`
+        : kind === "summer"
+        ? `夏至河灯！「${host.name}」在河湾与港畔放流千盏莲花河灯，流光映波、祈愿舟楫平安。`
+        : kind === "autumn"
+        ? `金秋庙会！「${host.name}」举行丰年祈福灯会，天灯升空、市集欢腾。`
+        : `冬至围炉！「${host.name}」燃起岁末暖炉、温酒共叙，全城驱寒迎新。`;
+      logMsg(festMsg);
       emit("festival", world.festival);
     }
   }
@@ -1416,6 +1449,17 @@ function simUpdate(dt) {
   spawnWhaleOccasionally();
   if (typeof mythicEcologyTick === "function") mythicEcologyTick();
   quarryTick();
+  if (world.markets && world.markets.length > 0 && world.settlements.length >= 2 && (world.time % 60 <= dt)) {
+    for (const mk of world.markets) {
+      const ms = ownerSettle(mk.x, mk.y) || nearestSettlement(mk.x, mk.y);
+      if (ms) {
+        const st = ensureStock(ms);
+        st.food += 3;
+        const bev = (seasonOf() === "autumn" || seasonOf() === "winter") ? "beer" : "juice";
+        st[bev] = (st[bev] || 0) + 1;
+      }
+    }
+  }
 
   _seaMorphCd -= dt;
   if (_seaMorphCd <= 0) {
@@ -1431,7 +1475,7 @@ const _BUILDER_TASK_TYPES = new Set([
   "BUILD", "BRIDGE", "FILL", "SHOAL", "DREDGE", "EXCAV", "PASTURE", "DOCK", "QUARRY", "SANDPIT",
   "PLANT", "PLANT_BERRY", "WELL", "BREWERY", "PRESS", "ROASTERY",
   "GAZEBO", "THEATER", "ARENA", "PARK", "FERRIS", "CAROUSEL", "COASTER",
-  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT", "HOTSPRING", "MUSEUM",
+  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT", "HOTSPRING", "MUSEUM", "MARKET",
 ]);
 
 // 劳动力市场：职业随需求平滑流转——零待办的职业逐渐转出，最缺工的职业逐渐补入

@@ -1,6 +1,6 @@
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.16.0";
+const BUILD_ID = "v0.17.0";
 
 // tile 类型
 const T = {
@@ -17,6 +17,7 @@ const T = {
   ACADEMY: 41, MONUMENT: 42,                                        // v0.10.0 文化与传承：学堂/纪功碑
   HOTSPRING: 43,                                                    // v0.14.0 疗愈地标：山麓温泉
   RUIN: 44, MUSEUM: 45,                                             // v0.16.0 古迹寻踪：上古遗迹秘境/文明藏品阁
+  MARKET: 46,                                                       // v0.17.0 四时风华：四海奇珍市集
 };
 
 const TILE_META = {
@@ -66,6 +67,7 @@ const TILE_META = {
   [T.HOTSPRING]:{ name: "山麓温泉", color: "#5cb8ba", walk: false, h: 0 },
   [T.RUIN]:     { name: "上古遗迹", color: "#6d8778", walk: false, h: 0 },
   [T.MUSEUM]:   { name: "文明藏品阁", color: "#a86838", walk: false, h: 0 },
+  [T.MARKET]:   { name: "奇珍市集", color: "#c95b3c", walk: false, h: 0 },
 };
 
 const WORLD_W = 240, WORLD_H = 180;   // 仅作语义参考：无限地图时代初始生成以主岛原点为中心（genWorld），无固定区域
@@ -179,8 +181,8 @@ const SIM = {
   THEATER_POP_MIN: 10,        // 戏台/斗兽场人口门槛（era≥2，每城各一座）
   PARK_POP_MIN: 16,           // 游乐园人口门槛（era≥3，全域唯一）
   PARK_SIZE: 3,               // 游乐园边长（3×3）
-  PLAY_MOOD: { gazebo: 12, theater: 18, arena: 20, hotspring: 24, museum: 26, park: 35 },   // 各设施游玩心情回复
-  PLAY_TIME: { gazebo: 3, theater: 5, arena: 6, hotspring: 5, museum: 5, park: 8 },        // 游玩驻留秒数
+  PLAY_MOOD: { gazebo: 12, theater: 18, arena: 20, hotspring: 24, market: 22, museum: 26, park: 35 },   // 各设施游玩心情回复
+  PLAY_TIME: { gazebo: 3, theater: 5, arena: 6, hotspring: 5, market: 4, museum: 5, park: 8 },        // 游玩驻留秒数
   PLAY_SEEK: 70,              // 心情低于此会想去玩（<45 必去；45~70 看心情掷骰）
   PLAY_CD: 120,               // 玩过一次的冷却（防一直赖在游乐设施里）
   CHEER_TIME: 300,            // 尽兴而归：游乐园余韵时长（期间心情衰减 ×CHEER）
@@ -304,6 +306,13 @@ const SIM = {
   MUSEUM_MOOD: 0.36,          // 藏品阁光环每秒心情回复
   MENTOR_SKILL_MIN: 0.72,     // 百工师徒传艺导师熟练度门槛
   MENTOR_GAIN: 0.0045,        // 师徒传艺每秒额外技艺成长
+  // ---- 四时节俗盛景、海市蜃楼、四海奇珍市集与千秋史诗（v0.17.0：全 hash2 确定性，零 rand 消耗）----
+  MARKET_POP_MIN: 16,         // 奇珍市集人口门槛（era≥2，每座 L2+ 城镇一座）
+  MARKET_R: 7,                // 市集烟火繁华半径（格）：圈内心情微回、海贸装货加成
+  MIRAGE_CHANCE: 0.0065,      // 晴日白昼海面浮现海市蜃楼概率（hash2，零 rand）
+  MIRAGE_DUR_MIN: 24,         // 海市蜃楼最短持续秒数
+  MIRAGE_DUR_MAX: 38,         // 海市蜃楼最长持续秒数
+  MIRAGE_MOOD: 0.32,          // 远眺海市蜃楼时清醒居民/水手每秒心情回甘
 };
 
 // 上古文明十二传世藏品名录（v0.16.0：确定性出土、入藏文明藏品阁后赋予全境/城邦被动加成）

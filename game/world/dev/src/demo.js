@@ -16,12 +16,12 @@ const STAGE_TILES = {
   b: T.BERRY, "!": T.SITE,
   m: T.MOUNTAIN, f: T.FRUIT, n: T.MOONBLOOM,   // v0.6.13：小写字符扩充（山/果树/月光花）
   "1": T.BONFIRE, "2": T.LIGHTHOUSE, "3": T.WINDMILL, "4": T.OBSERVATORY, // v0.9.0 地标奇观
-  "5": T.ACADEMY, "6": T.MONUMENT, "7": T.HOTSPRING, "8": T.RUIN, "9": T.MUSEUM, // v0.10.0~v0.14.0 学堂/纪功碑/山麓温泉
+  "5": T.ACADEMY, "6": T.MONUMENT, "7": T.HOTSPRING, "8": T.RUIN, "9": T.MUSEUM, "a": T.MARKET, // v0.10.0~v0.14.0 学堂/纪功碑/山麓温泉
 };
 // 底锚建筑（16×24~28 向上探出）走 buildingSprite/houseSprite；其余走 tileSprite；水走 waterSprite 动画
 const STAGE_BUILDINGS = new Set([T.HOUSE, T.WELL, T.BREWERY, T.PRESS, T.ROASTERY,
   T.PAVILION, T.THEATER, T.ARENA, T.PARK_GATE, T.FERRIS, T.CAROUSEL, T.COASTER,
-  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY, T.ACADEMY, T.MONUMENT, T.HOTSPRING, T.RUIN, T.MUSEUM]);
+  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY, T.ACADEMY, T.MONUMENT, T.HOTSPRING, T.RUIN, T.MUSEUM, T.MARKET]);
 
 // ---- 绘制小工具 ----
 function dBar2(g, x, y, w, h, ratio, color, label) {
@@ -1384,6 +1384,78 @@ const DEMO_TOPICS = [
       { type: "label", t0: 9.6, t1: 13.2, at: [8.5, 2.0], text: "🏛 入藏文明藏品阁 · 全境探险视野 +2", color: "#ffe699" },
       { type: "label", t0: 13.0, t1: 15.8, at: [12.8, 3.0], text: "★ 百工宗师师徒传艺 · 匠心传承", color: "#9bf2c8" },
     ],
+  },
+  {
+    id: "festivals", name: "四时节俗与奇珍市集", desc: "花朝河灯庙会围炉 / 海市蜃楼 / 奇珍市集与史诗长卷", dur: 16,
+    stage: {
+      rows: [
+        "DDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "DDDDWWWWWWWWWWWWWWWWWWDDDD",
+        "DDWWWWSSSSSSSSSSSSSSWWWWDD",
+        "DWWSSGGGGGGGGGGGGGGGGSSWWD",
+        "DWSGGHGGaGGGG9GGGG5GGHGSWD",
+        "DWSGGYYYYYYYYYYYYYYYYGGSWD",
+        "DWSGGFFFGYGG1GGYGFFFGGGSWD",
+        "DWSGGGGGGYWWWWWYGGGGGGGSWD",
+        "DWSSGGGGKSWWWWWKSGGGGSSWWD",
+        "DDWWWWWWWWWWWWWWWWWWWWWWDD",
+        "DDDDWWWWWWWWWWWWWWWWWWDDDD",
+        "DDDDDDWWWWWWWWWWWWWWDDDDDD",
+        "DDDDDDDDDDDDDDDDDDDDDDDDDD"
+      ]
+    },
+    steps: [
+      { t: 0, text: "岁时庆典升级为春夏秋冬四时节俗：正月「春耕花朝祭」落樱缤纷，庆典期间全境农田生长额外 ×1.15。" },
+      { t: 4.0, text: "五月「夏至流光河灯节」：盏盏粉金莲花河灯在河湾、池塘与港湾顺流漂浮，映照暖金水影抚慰民心。" },
+      { t: 8.5, text: "晴朗白昼海天之际偶现「海市蜃楼」（🏯 蜃楼）：热浪折射出蓬莱仙阙与水天虚像，令居民与水手心旷神怡。" },
+      { t: 12.5, text: "城镇开市「四海奇珍市集」（跨海商船载货 +25% · 多城商贸红利），重大文明节点自动镌刻入「千秋史诗」长卷。" }
+    ],
+    actors: [
+      { kind: "man", look: 4, sex: "f", age: 24, moves: [
+        { t0: 0, t1: 4.2, from: [6.0, 5.2], to: [8.2, 5.0] },
+        { t0: 4.2, t1: 9.0, from: [8.2, 5.0], to: [11.5, 6.8], anim: "cheer" },
+        { t0: 9.0, t1: 16, from: [11.5, 6.8], to: [8.4, 4.8], anim: "cheer" }
+      ] },
+      { kind: "man", look: 11, age: 34, moves: [
+        { t0: 0, t1: 5.0, from: [18.5, 5.2], to: [13.5, 6.8] },
+        { t0: 5.0, t1: 12.0, from: [13.5, 6.8], to: [8.8, 5.2] },
+        { t0: 12.0, t1: 16, from: [8.8, 5.2], to: [8.8, 5.2], anim: "cheer" }
+      ] },
+      { kind: "ship", trade: true, moves: [
+        { t0: 8.0, t1: 16, from: [4.5, 9.8], to: [19.5, 9.8] }
+      ] }
+    ],
+    fx: [
+      { type: "label", t0: 0.3, t1: 4.0, at: [8.0, 3.2], text: "🌸 正月春耕花朝祭：落樱漫舞 · 农田 ×1.15", color: "#ffb6cf" },
+      { type: "label", t0: 4.0, t1: 8.5, at: [12.0, 7.2], text: "🪷 五月夏至河灯节：流光莲花河灯顺波漂浮", color: "#ffd28a" },
+      { type: "label", t0: 8.5, t1: 12.5, at: [13.0, 1.8], text: "🏯 白昼海市蜃楼：蓬莱仙阙折光现世", color: "#9cf0fc" },
+      { type: "label", t0: 12.5, t1: 15.8, at: [8.5, 3.2], text: "🏮 四海奇珍市集：商船载货 +25% · 千秋史诗铭刻", color: "#ffe28a" }
+    ],
+    hud(g, W, H, t) {
+      if (t < 4.0) {
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 47 + t * 28) % W), py = ((i * 31 + t * 36) % (H * 0.75));
+          g.fillStyle = i % 2 === 0 ? "rgba(255,172,202,0.75)" : "rgba(255,228,238,0.75)";
+          g.fillRect(px, py, 3.2, 2.4);
+        }
+      } else if (t >= 4.0 && t < 8.5) {
+        for (let i = 0; i < 7; i++) {
+          const lx = W * (0.36 + (i % 4) * 0.08) + Math.sin(t * 1.6 + i) * 6;
+          const ly = H * (0.58 + Math.floor(i / 4) * 0.09);
+          g.fillStyle = "rgba(255,196,120,0.42)"; g.fillRect(lx - 5, ly + 3, 10, 2);
+          g.fillStyle = "rgba(244,112,148,0.92)"; g.fillRect(lx - 4, ly - 1, 8, 3);
+          g.fillStyle = "rgba(255,244,172,0.98)"; g.fillRect(lx - 1.5, ly - 2, 3, 3);
+        }
+      } else if (t >= 8.5 && t < 12.5) {
+        const mcx = W * 0.52, mcy = 34;
+        g.fillStyle = "rgba(164,240,252,0.16)"; g.fillRect(mcx - 110, mcy - 2, 220, 8);
+        for (const [dx, w, h] of [[0, 44, 22], [-52, 26, 16], [54, 26, 15]]) {
+          const sh = Math.sin(t * 2.5 + dx) * 2.5;
+          g.fillStyle = "rgba(132,226,242,0.28)"; g.fillRect(mcx + dx - w / 2 + sh, mcy - h, w, h);
+          g.fillStyle = "rgba(255,228,152,0.34)"; g.fillRect(mcx + dx - w / 2 - 4 + sh, mcy - h, w + 8, 3);
+        }
+      }
+    }
   }
 ];
 

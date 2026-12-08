@@ -399,31 +399,102 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
       }
     }
-    // 岁时祈福孔明灯（v0.10.0）：主城上空冉冉升起暖金天灯群，昼夜皆明
+    // 海市蜃楼（v0.17.0）：白昼晴朗海天之际浮现蓬莱仙阙与倒影折光，纯 fillRect 零 ctx.arc
+    const mg = world.mirage;
+    if (mg && night < 0.35) {
+      const mgk = mg.dur > 0 ? (t - (mg.t0 || 0)) / mg.dur : 0.5;
+      const mgFade = (mgk < 0.15 ? Math.max(0, mgk / 0.15) : mgk > 0.80 ? Math.max(0, (1 - mgk) / 0.20) : 1) * Math.max(0, 1 - night * 2.5);
+      if (mgFade > 0.02) {
+        const hSeed = hash2(((mg.t0 || 1) * 7) | 0, 991);
+        const mcx = cw * (0.46 + hSeed * 0.24);
+        const mcy = ch * 0.185;
+        const u = Math.max(2.4, Math.min(5.2, cw * 0.0036));
+        for (let mi = -3; mi <= 3; mi++) {
+          const mw = u * (76 - Math.abs(mi) * 9);
+          const shf = Math.sin(waveT * 1.6 + mi * 0.9) * u * 1.4;
+          ctx.fillStyle = mi <= 0
+            ? `rgba(176,246,255,${(0.16 * mgFade).toFixed(3)})`
+            : `rgba(255,236,182,${(0.13 * mgFade).toFixed(3)})`;
+          ctx.fillRect(mcx - mw * 0.5 + shf, mcy + mi * u * 1.3, mw, u * 1.35);
+        }
+        const towers = [
+          { dx: 0, w: 18, h: 12, roof: true },
+          { dx: -20, w: 10, h: 9, roof: true },
+          { dx: 21, w: 10, h: 8, roof: true },
+          { dx: -10, w: 8, h: 4, roof: false },
+          { dx: 11, w: 8, h: 4, roof: false }
+        ];
+        for (let ti = 0; ti < towers.length; ti++) {
+          const tw = towers[ti];
+          for (let ry = 0; ry < tw.h; ry++) {
+            const refr = Math.sin(waveT * 2.3 + ry * 0.65 + ti) * u * 0.65;
+            const isEave = tw.roof && (ry === tw.h - 1 || ry === Math.floor(tw.h * 0.55));
+            const rw = (tw.w - Math.floor(ry * 0.55) + (isEave ? 4 : 0)) * u;
+            const rx = mcx + tw.dx * u - rw * 0.5 + refr;
+            const ryUp = mcy - (ry + 1) * u * 1.05;
+            const al = (0.30 + (isEave ? 0.18 : 0.06)) * mgFade;
+            ctx.fillStyle = isEave
+              ? `rgba(255,228,152,${al.toFixed(3)})`
+              : `rgba(132,226,242,${al.toFixed(3)})`;
+            ctx.fillRect(rx, ryUp, rw, u * 1.02);
+            if (ry < 7) {
+              const ryDn = mcy + (ry + 1.5) * u * 0.85;
+              ctx.fillStyle = `rgba(148,234,248,${(al * 0.48 * (1 - ry / 8)).toFixed(3)})`;
+              ctx.fillRect(rx - refr * 1.4, ryDn, rw * 0.94, u * 0.72);
+            }
+          }
+        }
+      }
+    }
+    // 四时节俗盛景（v0.10.0 孔明灯 → v0.17.0 扩展春花朝/夏河灯流萤/秋庙会天灯/冬围炉暖焰）
     const fv = world.festival;
     if (fv) {
       const fk = fv.dur > 0 ? (t - (fv.t0 || 0)) / fv.dur : 0.5;
       const fFade = fk < 0.1 ? Math.max(0, fk / 0.1) : fk > 0.85 ? Math.max(0, (1 - fk) / 0.15) : 1;
       const fcx = ox + ((fv.x || 0) + 0.5) * s, fcy = oy + ((fv.y || 0) + 0.5) * s;
       const spanR = Math.max(48, s * 9);
-      if (fFade > 0.02 && fcx + spanR * 1.5 >= 0 && fcx - spanR * 1.5 <= cw && fcy + spanR >= 0 && fcy - spanR * 2.2 <= ch) {
-        for (let i = 0; i < 14; i++) {
-          const hA = hash2(i + 401, 971), hB = hash2(i + 401, 972), hC = hash2(i + 401, 973);
-          const cyc = (waveT * (0.14 + hB * 0.1) + hC) % 1;
-          const lx2 = fcx + (hA - 0.5) * spanR * 1.5 + Math.sin(waveT * 1.1 + i * 1.7) * Math.max(4, s * 0.35);
-          const ly2 = fcy + (hB - 0.35) * spanR * 0.6 - cyc * spanR * 1.45;
-          const lAl = Math.sin(cyc * Math.PI) * fFade;
-          if (lAl < 0.05) continue;
-          const lw = Math.max(3.2, Math.min(8.5, s * 0.32)), lh = lw * 1.25;
-          const lg = ctx.createRadialGradient(lx2, ly2, lw * 0.1, lx2, ly2, lw * 2.3);
-          lg.addColorStop(0, `rgba(255,198,92,${(0.42 * lAl).toFixed(3)})`);
-          lg.addColorStop(1, "rgba(255,160,60,0)");
-          ctx.fillStyle = lg;
-          ctx.beginPath(); ctx.arc(lx2, ly2, lw * 2.3, 0, 7); ctx.fill();
-          ctx.fillStyle = fv.kind === "spring" ? `rgba(232,84,58,${(0.92 * lAl).toFixed(3)})` : `rgba(242,158,56,${(0.92 * lAl).toFixed(3)})`;
-          ctx.fillRect(lx2 - lw * 0.5, ly2 - lh * 0.5, lw, lh);
-          ctx.fillStyle = `rgba(255,244,186,${(0.96 * lAl).toFixed(3)})`;
-          ctx.fillRect(lx2 - lw * 0.24, ly2 - lh * 0.1, lw * 0.48, lh * 0.46);
+      if (fFade > 0.02 && fcx + spanR * 1.6 >= 0 && fcx - spanR * 1.6 <= cw && fcy + spanR * 1.2 >= 0 && fcy - spanR * 2.2 <= ch) {
+        if (fv.kind === "spring" || fv.kind === "autumn") {
+          for (let i = 0; i < 14; i++) {
+            const hA = hash2(i + 401, 971), hB = hash2(i + 401, 972), hC = hash2(i + 401, 973);
+            const cyc = (waveT * (0.14 + hB * 0.1) + hC) % 1;
+            const lx2 = fcx + (hA - 0.5) * spanR * 1.5 + Math.sin(waveT * 1.1 + i * 1.7) * Math.max(4, s * 0.35);
+            const ly2 = fcy + (hB - 0.35) * spanR * 0.6 - cyc * spanR * 1.45;
+            const lAl = Math.sin(cyc * Math.PI) * fFade;
+            if (lAl < 0.05) continue;
+            const lw = Math.max(3.2, Math.min(8.5, s * 0.32)), lh = lw * 1.25;
+            ctx.fillStyle = `rgba(255,198,92,${(0.24 * lAl).toFixed(3)})`;
+            ctx.fillRect(lx2 - lw * 0.9, ly2 - lh * 0.85, lw * 1.8, lh * 1.7);
+            ctx.fillStyle = fv.kind === "spring" ? `rgba(236,96,118,${(0.92 * lAl).toFixed(3)})` : `rgba(242,158,56,${(0.92 * lAl).toFixed(3)})`;
+            ctx.fillRect(lx2 - lw * 0.5, ly2 - lh * 0.5, lw, lh);
+            ctx.fillStyle = `rgba(255,244,186,${(0.96 * lAl).toFixed(3)})`;
+            ctx.fillRect(lx2 - lw * 0.24, ly2 - lh * 0.1, lw * 0.48, lh * 0.46);
+          }
+          if (fv.kind === "spring") {
+            for (let pi = 0; pi < 18; pi++) {
+              const hA = hash2(pi + 431, 974), hB = hash2(pi + 431, 975);
+              const cyc = (waveT * (0.22 + hB * 0.15) + hA) % 1;
+              const px2 = fcx + (hA - 0.5) * spanR * 1.8 + Math.sin(waveT * 2.1 + pi) * s * 0.5;
+              const py2 = fcy - spanR * 0.7 + cyc * spanR * 1.5;
+              const pAl = Math.sin(cyc * Math.PI) * 0.78 * fFade;
+              if (pAl < 0.05) continue;
+              const psz = Math.max(2, Math.min(4.2, s * 0.16));
+              ctx.fillStyle = pi % 2 === 0 ? `rgba(255,168,198,${pAl.toFixed(3)})` : `rgba(255,226,236,${pAl.toFixed(3)})`;
+              ctx.fillRect(px2, py2, psz, psz * 0.8);
+            }
+          }
+        } else if (fv.kind === "winter") {
+          for (let i = 0; i < 18; i++) {
+            const hA = hash2(i + 461, 976), hB = hash2(i + 461, 977), hC = hash2(i + 461, 978);
+            const cyc = (waveT * (0.28 + hB * 0.16) + hC) % 1;
+            const ex = fcx + (hA - 0.5) * spanR * 1.35 + Math.sin(waveT * 2.4 + i * 1.3) * Math.max(3, s * 0.22);
+            const ey = fcy + (hB - 0.3) * spanR * 0.8 - cyc * spanR * 0.95;
+            const eAl = Math.sin(cyc * Math.PI) * 0.88 * fFade;
+            if (eAl < 0.05) continue;
+            const esz = Math.max(2.0, Math.min(4.8, s * 0.18));
+            ctx.fillStyle = i % 3 === 0 ? `rgba(255,238,164,${eAl.toFixed(3)})` : `rgba(255,156,68,${eAl.toFixed(3)})`;
+            ctx.fillRect(ex, ey, esz, esz);
+          }
         }
       }
     }
@@ -543,7 +614,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
                  tile === T.PAVILION || tile === T.THEATER || tile === T.ARENA ||
                  tile === T.PARK_GATE || tile === T.FERRIS || tile === T.CAROUSEL || tile === T.COASTER ||
                  tile === T.BONFIRE || tile === T.LIGHTHOUSE || tile === T.WINDMILL || tile === T.OBSERVATORY ||
-                 tile === T.ACADEMY || tile === T.MONUMENT || tile === T.HOTSPRING || tile === T.RUIN || tile === T.MUSEUM) {
+                 tile === T.ACADEMY || tile === T.MONUMENT || tile === T.HOTSPRING || tile === T.RUIN || tile === T.MUSEUM || tile === T.MARKET) {
         let onWater = false;
         const parks = world.parks;
         if (parks && parks.length) {
@@ -664,6 +735,13 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           const mSz = Math.max(1.5, s * 0.10);
           ctx.fillStyle = `rgba(255,242,168,${gl.toFixed(2)})`;
           ctx.fillRect(px + s * 0.5 - mSz * 0.5, py - s * 0.62 - mSz * 0.5, mSz, mSz);
+        } else if (tile === T.MARKET && s >= 8) {
+          // 四海奇珍市集檐角双宫灯暖辉与金幌流光（v0.17.0：纯 fillRect 零 arc）
+          const gl = 0.44 + 0.36 * Math.sin(waveT * 2.6 + h * 13);
+          const mSz = Math.max(1.4, s * 0.095);
+          ctx.fillStyle = `rgba(255,224,132,${gl.toFixed(2)})`;
+          ctx.fillRect(px + s * 0.10, py - s * 0.22, mSz, mSz);
+          ctx.fillRect(px + s * 0.84, py - s * 0.22, mSz, mSz);
         } else if (tile === T.HOTSPRING && s >= 8) {
           // 山麓温泉氤氲水汽与碧波微光（v0.14.0：冬季蒸汽更浓）
           const steamMul = curSeason === "winter" ? 1.45 : 1;
@@ -702,6 +780,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           else if (tile === T.HOTSPRING) _nightGlows.push(px + s * 0.5, py + s * 0.42, s * 1.6, 0);
           else if (tile === T.RUIN) _nightGlows.push(px + s * 0.5, py + s * 0.25, s * 1.75, 1);
           else if (tile === T.MUSEUM) _nightGlows.push(px + s * 0.5, py + s * 0.22, s * 2.05, 0);
+          else if (tile === T.MARKET) _nightGlows.push(px + s * 0.5, py + s * 0.28, s * 1.95, 0);
           else _nightGlows.push(px + s * 0.5, py + s * 0.4, s * 1.3, 0);
         }
       } else {
@@ -765,6 +844,31 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
               ? `rgba(206,228,255,${Math.min(0.65, gAl).toFixed(2)})`
               : `rgba(255,244,192,${Math.min(0.7, gAl).toFixed(2)})`;
             ctx.fillRect(px + s * (0.22 + (h * 5 % 0.55)), py + s * (0.25 + ((h * 11) % 0.5)), gSz, gSz * 0.75);
+          }
+        }
+        // 夏至流光莲花河灯（v0.17.0）：河灯节期间在聚落周畔河湾、池塘与浅海港湾顺流漂浮，纯 fillRect 零 arc
+        if (tile === T.WATER && s >= 7 && world.festival && world.festival.kind === "summer") {
+          const fvx = world.festival.x || 0, fvy = world.festival.y || 0;
+          if (Math.abs(x - fvx) <= 24 && Math.abs(y - fvy) <= 20 && hash2(x * 31 + 9, y * 53 + 17) < 0.34) {
+            const fk2 = world.festival.dur > 0 ? (t - (world.festival.t0 || 0)) / world.festival.dur : 0.5;
+            const lFade = fk2 < 0.1 ? Math.max(0, fk2 / 0.1) : fk2 > 0.86 ? Math.max(0, (1 - fk2) / 0.14) : 1;
+            if (lFade > 0.04) {
+              const driftX = Math.sin(waveT * 1.15 + h * 12.5) * s * 0.18;
+              const driftY = Math.cos(waveT * 0.95 + h * 9.3) * s * 0.12;
+              const lx = px + s * (0.30 + (h * 7 % 0.40)) + driftX;
+              const ly = py + s * (0.34 + (h * 13 % 0.34)) + driftY;
+              const u = Math.max(1.2, s * 0.09);
+              ctx.fillStyle = `rgba(255,196,124,${(0.38 * lFade).toFixed(2)})`;
+              ctx.fillRect(lx - u * 1.5, ly + u * 1.15, u * 3.0, u * 0.75);
+              ctx.fillStyle = `rgba(74,168,102,${(0.86 * lFade).toFixed(2)})`;
+              ctx.fillRect(lx - u * 1.6, ly + u * 0.55, u * 3.2, u * 0.65);
+              ctx.fillStyle = `rgba(244,112,148,${(0.92 * lFade).toFixed(2)})`;
+              ctx.fillRect(lx - u * 1.3, ly - u * 0.25, u * 2.6, u * 0.95);
+              ctx.fillStyle = `rgba(255,166,192,${(0.95 * lFade).toFixed(2)})`;
+              ctx.fillRect(lx - u * 0.85, ly - u * 0.65, u * 1.7, u * 0.85);
+              ctx.fillStyle = `rgba(255,244,172,${(0.98 * lFade).toFixed(2)})`;
+              ctx.fillRect(lx - u * 0.45, ly - u * 0.55, u * 0.9, u * 0.9);
+            }
           }
         }
 
@@ -1405,6 +1509,10 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         ctx.fillStyle = "rgba(134,236,232,0.88)";
         ctx.fillRect(mx, my, u * 1.2, u * 1.2);
         ctx.fillRect(mx + u * 0.8, my - u * 0.9, u * 0.9, u * 0.9);
+      } else if (a.marketNear) {
+        ctx.fillStyle = "rgba(255,206,104,0.88)";
+        ctx.fillRect(mx, my, u * 1.2, u * 1.2);
+        ctx.fillRect(mx + u * 0.85, my - u * 0.75, u * 0.9, u * 0.9);
       }
     }
   }

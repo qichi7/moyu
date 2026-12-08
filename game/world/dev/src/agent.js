@@ -281,6 +281,7 @@ class Agent {
     this.academyNear = false;
     this.monumentNear = false;
     this.museumNear = false;
+    this.marketNear = false;
     this.mentor = null;
     this.mentorId = null;
     this.relicsFound = 0;
@@ -311,7 +312,8 @@ class Agent {
     // 例外——航海喜悦（v0.5.0 起 explore 专属，v0.6.7 放开全民）：出海按各自探险乐事强度回甘
     // （必须在早退之前处理，否则远航心情永远冻结；voyage 早退期间 likedJoyOf 不会被调，无双重计分）
     if (this.state === "voyage") {
-      this.mood = Math.min(100, this.mood + SIM.MOOD_LIKED_JOY * (this.joyProfile.explore || 1) * dt);
+      const mirAdd = world.mirage ? (SIM.MIRAGE_MOOD || 0.32) : 0;
+      this.mood = Math.min(100, this.mood + (SIM.MOOD_LIKED_JOY * (this.joyProfile.explore || 1) + mirAdd) * dt);
       return;
     }
 
@@ -517,7 +519,8 @@ class Agent {
     const stMul = tbl => (tbl[stKey] !== undefined ? tbl[stKey] : tbl.idle);
     // 饮品效果：醉酒时饥饿衰减放缓（酒液充饥）；咖啡因生效时精力衰减放缓（提神）；夜晚篝火旁暖身省力（v0.9.0）
     this.hunger -= SIM.HUNGER_DECAY * stMul(SIM.STATE_HUNGER) * (this.drunkT > 0 ? SIM.BEER_HUNGER_FACTOR : 1) * dt;
-    const bfEnergyMul = ((!isDaytime() && this.bonfireNear && this.thinkCd < 1000) ? (SIM.BONFIRE_ENERGY_FACTOR || 0.78) : 1) * ((!isDaytime() && this.thinkCd < 1000 && typeof hasHousedRelic === "function" && hasHousedRelic("nightEnergy")) ? 0.90 : 1);
+    const winFestMul = (world.festival && world.festival.kind === "winter" && this.thinkCd < 1000) ? 0.82 : 1;
+    const bfEnergyMul = winFestMul * ((!isDaytime() && this.bonfireNear && this.thinkCd < 1000) ? (SIM.BONFIRE_ENERGY_FACTOR || 0.78) : 1) * ((!isDaytime() && this.thinkCd < 1000 && typeof hasHousedRelic === "function" && hasHousedRelic("nightEnergy")) ? 0.90 : 1);
     if (this.state !== "sleep") this.energy -= SIM.ENERGY_DECAY * stMul(SIM.STATE_ENERGY) * (this.coffeeT > 0 ? SIM.COFFEE_ENERGY_FACTOR : 1) * bfEnergyMul * dt;
     this.thirst = Math.max(0, this.thirst - SIM.THIRST_DECAY * stMul(SIM.STATE_THIRST) * dt);
     if (world.rain && this.thinkCd < 1000 && this.state !== "sleep") {
@@ -621,8 +624,18 @@ class Agent {
           if (world.aurora && !isDaytime()) {
             this.mood = Math.min(100, this.mood + (SIM.AURORA_MOOD || 0.25));
           }
+          if (world.mirage && isDaytime()) {
+            this.mood = Math.min(100, this.mood + (SIM.MIRAGE_MOOD || 0.32));
+          }
         }
         // 文明藏品阁人文光环、上古遗迹首见播报与百工师徒传艺（v0.16.0：1s 节流，零 rand 消耗）
+        this.marketNear = false;
+        if (typeof marketNear === "function" && world.markets && world.markets.length) {
+          this.marketNear = !!marketNear(this.x, this.y, SIM.MARKET_R || 7);
+          if (this.marketNear && this.state !== "sleep") {
+            this.mood = Math.min(100, this.mood + 0.20);
+          }
+        }
         this.museumNear = false;
         if (typeof museumNear === "function" && world.museums && world.museums.length) {
           this.museumNear = !!museumNear(this.x, this.y, SIM.MUSEUM_R || 10);
@@ -811,6 +824,10 @@ class Agent {
           if (this.playKind === "park") {
             this.cheerT = SIM.CHEER_TIME;
             logThrottled(`${this.name} 在游乐园玩了个痛快，尽兴而归。`, 30);
+          } else if (this.playKind === "market") {
+            const mCity = ownerSettle(this.x, this.y);
+            if (mCity && ensureStock(mCity).food > 5 && this.pack) packAdd(this.pack, "food", 1, false);
+            logThrottled(`${this.name} 在奇珍市集逛庙会淘货，尝了鲜食、满载欢喜而归。`, 30);
           } else if (this.playKind === "museum") {
             this.skill = Math.min(1, (this.skill || 0) + 0.015);
             this.depressT = 0;
@@ -938,6 +955,7 @@ class Agent {
         else if (t === T.ARENA) kind = "arena";
         else if (t === T.HOTSPRING) kind = "hotspring";
         else if (t === T.MUSEUM) kind = "museum";
+        else if (t === T.MARKET) kind = "market";
         if (!kind) continue;
         bestD2 = d2;
         best = { x: cx + dx, y: cy + dy, kind };

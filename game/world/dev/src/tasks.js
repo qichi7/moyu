@@ -17,7 +17,7 @@ const TASK_DEFAULT_NEED = { BUILD: 10, FARM: 9, GATHER: 4, HUNT: 6, PASTURE: 16,
   SHOAL: 7, DREDGE: 8,
   WELL: 12, BREWERY: 18, PRESS: 14, ROASTERY: 16, FETCH_WATER: 4, PRESS_JUICE: 6, BREW_BEER: 8, BREW_COFFEE: 7,
   GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20,
-  BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28, ACADEMY: 20, MONUMENT: 24, HOTSPRING: 18, SURVEY: 14, MUSEUM: 24 };
+  BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28, ACADEMY: 20, MONUMENT: 24, HOTSPRING: 18, SURVEY: 14, MUSEUM: 24, MARKET: 18 };
 // 工程资源消耗：架桥耗木材、造陆耗沙土、筑浅耗石材（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
 // 制作型任务耗水/粮/豆（非联合库存：完工时从所属城市库存扣除，tasksTake 领取时同步过滤——不足跳过省工）
 const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 }, SHOAL: { stone: 1 },
@@ -32,7 +32,7 @@ function tasksAdd(t) {
   if (t.type === "BUILD" || t.type === "FARM" || t.type === "PASTURE" ||
       t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
       t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY" ||
-      t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING" || t.type === "MUSEUM") {
+      t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING" || t.type === "MUSEUM" || t.type === "MARKET") {
     t._origTile = tileAt(t.x, t.y);
     setTile(t.x, t.y, T.SITE); // 立项即圈地（记录原地面供冻结放弃还原，如沙滩灯塔工地）
   }
@@ -70,7 +70,7 @@ function taskJobPref(t) {
     case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
     case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
-    case "ACADEMY": case "MONUMENT": case "HOTSPRING": case "MUSEUM": case "MUSEUM": return "BUILD";
+    case "ACADEMY": case "MONUMENT": case "HOTSPRING": case "MUSEUM": case "MARKET": case "MUSEUM": return "BUILD";
     case "SURVEY": return "EXPLORE";
     case "CAPTURE": return t.creature && t.creature.type === "fish" ? "FISH" : "HUNT";
     case "HUNT": return "HUNT";
@@ -238,6 +238,7 @@ function syncBridgeProgress(bridgeKey, reachedEnd) {
     br.built = Math.max(br.built, br.total || built);
     br.builtAt = br.builtAt || world.time;
     logMsg(`长虹卧波！「${br.fromName || "此岸"}」与「${br.toName || "彼岸"}」跨海大桥全线合龙贯通，两岛自此陆路相连！`);
+    if (typeof recordEpic === "function") recordEpic("first_bridge", "🌉", "首座跨海大桥合龙", `「${br.fromName || "此岸"}」与「${br.toName || "彼岸"}」飞桥贯通沧海。`, br.fromX, br.fromY);
     emit("build-done");
   }
 }
@@ -585,6 +586,7 @@ function tasksFinish(t, agent, was) {
       setTile(t.x, t.y, T.OBSERVATORY);
       if (!world.observatories.some(b => b.x === t.x && b.y === t.y)) world.observatories.push({ x: t.x, y: t.y });
       logMsg(`奇观「星象台」落成！居民仰望群星，探险视野与观星喜悦迈入新境界。`);
+      if (typeof recordEpic === "function") recordEpic("first_obs", "🔭", "奇观星象台落成", "群岛仰望星空，探险视野与天象感悟迈入新境。", t.x, t.y);
       emit("build-done");
       break;
     }
@@ -612,6 +614,19 @@ function tasksFinish(t, agent, was) {
       emit("build-done");
       break;
     }
+    case "MARKET": {
+      setTile(t.x, t.y, T.MARKET);
+      if (!world.markets) world.markets = [];
+      const sc = ownerSettle(t.x, t.y);
+      const cname = sc ? sc.name : "城镇";
+      if (!world.markets.some(m => m.x === t.x && m.y === t.y)) {
+        world.markets.push({ x: t.x, y: t.y, city: cname, builtAt: world.time });
+      }
+      logMsg(`市列珠玑！「${cname}」建成四海奇珍市集，商贾云集、百货互通有无！`);
+      if (typeof recordEpic === "function") recordEpic("first_market", "🏮", "四海奇珍市集开市", `「${cname}」建立首座奇珍市集，城际商贸愈发繁盛。`, t.x, t.y);
+      emit("build-done");
+      break;
+    }
     case "MUSEUM": {
       setTile(t.x, t.y, T.MUSEUM);
       if (!world.museums) world.museums = [];
@@ -627,6 +642,7 @@ function tasksFinish(t, agent, was) {
       logMsg(newlyHoused > 0
         ? `鎏金飞檐！「${cname}」建成文明藏品阁，先期出土的 ${newlyHoused} 件上古奇珍正式入阁奉藏，福祉泽被全境！`
         : `鎏金飞檐！「${cname}」落成文明藏品阁，静候探险家自远洋与深山迎回上古遗珍。`);
+      if (typeof recordEpic === "function") recordEpic("first_museum", "🏛", "文明藏品阁落成", `「${cname}」立起鎏金重檐藏品阁，奉藏千古遗珍。`, t.x, t.y);
       emit("build-done");
       break;
     }
@@ -668,6 +684,7 @@ function tasksFinish(t, agent, was) {
           agent.skill = Math.min(1, (agent.skill || 0) + 0.18);
         }
         logMsg(`考古奇遇！${aname} 在${ruin.origin}「${ruin.name}」发掘出${meta.eraTag}至宝【${meta.icon}${meta.name}】${housed ? `，已迎入「${museumCity}」文明藏品阁奉藏` : "，待文明藏品阁建成后即可入阁陈列"}！`);
+        if (typeof recordEpic === "function") recordEpic("relic_" + meta.id, meta.icon, "出土至宝「" + meta.name + "」", `${aname} 在「${ruin.name}」发掘出${meta.eraTag}奇珍。`, ruin.x, ruin.y);
         emit("relic-found", rec);
       } else {
         ruin.surveyed = true;

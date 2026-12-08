@@ -298,6 +298,19 @@ assert(world.logSeq === snap.logSeq && JSON.stringify(world.logs) === JSON.strin
       world.surveyCount === 3 && agents[0].mentor === "鲁班" && agents[0].relicsFound === 2,
       "v0.16.0：上古遗迹、文明藏品阁、十二传世文物与师徒传艺谱系往返无损还原");
   }
+  {
+    world.markets = [{ x: world.store.x + 3, y: world.store.y - 1, city: "主城", builtAt: 140 }];
+    world.mirage = { t0: 150, dur: 32 };
+    world.mirageNext = 420;
+    recordEpic("test_epic_17", "🏯", "蜃楼初现", "海天浮现蓬莱仙阙", 12, -8);
+    const snap17 = saveExport();
+    world.markets = []; world.mirage = null; world.mirageNext = 0; world.epics = [];
+    const ok17 = saveImport(snap17);
+    assert(ok17 && world.markets.length === 1 && world.markets[0].city === "主城" &&
+      !!world.mirage && world.mirage.dur === 32 && world.mirageNext === 420 &&
+      Array.isArray(world.epics) && world.epics.some(e => e.key === "test_epic_17" && e.title === "蜃楼初现"),
+      "v0.17.0：四海奇珍市集、海市蜃楼天象与千秋史诗长卷存档往返无损还原");
+  }
   console.log("---- save.js 断言结束 ----");
   __done();
 

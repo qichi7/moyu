@@ -315,6 +315,14 @@ function bakeTileArt(tile, v, bright) {
       rectF(g, 7, 10, 2, 5, shade("#b84332", bright));
       return cv;
     }
+    case T.MARKET: {
+      const { cv, g } = groundCopy(v, bright, "#589c4e", "#45823e", "#76bc62");
+      rectF(g, 1, 2, 14, 13, shade("#c4b293", bright));
+      rectF(g, 2, 3, 12, 11, shade("#dfd0b4", bright));
+      rectF(g, 6, 4, 4, 10, shade("#c94c38", bright));
+      pxF(g, 7, 6, shade("#f2ca68", bright)); pxF(g, 8, 11, shade("#f2ca68", bright));
+      return cv;
+    }
     case T.PATH: {
       const { cv, g } = sprCtx(SPR, SPR);
       rectF(g, 0, 0, 16, 16, shade("#9f8e73", bright));
@@ -1793,7 +1801,7 @@ function riverSprite(v, frame) {
 // 工坊/娱乐/奇观地标建筑：16×24~28 画布，底部 16 行锚定 tile、上部向上探出；v=hash 变体（0-3）
 function buildingSprite(tile, v) {
   return sprGet(`bd${tile}_${v}`, () => {
-    const H = (tile === T.LIGHTHOUSE || tile === T.MUSEUM) ? 28 : (tile === T.WINDMILL || tile === T.OBSERVATORY || tile === T.ACADEMY || tile === T.MONUMENT || tile === T.RUIN) ? 26 : 24;
+    const H = (tile === T.LIGHTHOUSE || tile === T.MUSEUM) ? 28 : (tile === T.WINDMILL || tile === T.OBSERVATORY || tile === T.ACADEMY || tile === T.MONUMENT || tile === T.RUIN || tile === T.MARKET) ? 26 : 24;
     const { cv, g } = sprCtx(SPR, H);
     const y0 = H - 16;   // tile 顶对应画布 y=y0
     if (tile === T.WELL) {   // 青瓦井亭 + 苔石圆井 + 辘轳木桶
@@ -2083,6 +2091,38 @@ function buildingSprite(tile, v) {
       pxF(g, 1, y0 - 5, "#ffe28a"); pxF(g, 14, y0 - 5, "#ffe28a");
       rectF(g, 7, y0 - 10, 2, 2, "#fff2a8");
       pxF(g, 7, y0 - 11, "#ffffff");
+    } else if (tile === T.MARKET) {   // 四海奇珍市集（v0.17.0）：16×26 朱栏锦棚商肆 + 红金条纹天幕 + 青花瓷/香料箱/宫灯幌子
+      rectF(g, 1, y0 + 12, 14, 4, "#baa88c");
+      rectF(g, 1, y0 + 15, 14, 1, "#8c7c63");
+      rectF(g, 6, y0 + 11, 4, 5, "#c84636");
+      pxF(g, 7, y0 + 13, "#f4cc6a"); pxF(g, 8, y0 + 14, "#f4cc6a");
+      // 左右雕木货台与奇珍陈列
+      rectF(g, 2, y0 + 8, 4, 5, "#8c5a32"); rectF(g, 2, y0 + 8, 4, 1, "#b67b48");
+      rectF(g, 10, y0 + 8, 4, 5, "#8c5a32"); rectF(g, 10, y0 + 8, 4, 1, "#b67b48");
+      // 青花瓷瓶、翡翠玉匣与异域香料坛
+      rectF(g, 3, y0 + 6, 2, 2, "#edf4fc"); pxF(g, 3, y0 + 7, "#3a72b8"); pxF(g, 4, y0 + 6, "#3a72b8");
+      pxF(g, 5, y0 + 7, "#4cd4b0");
+      rectF(g, 11, y0 + 6, 2, 2, "#e49b3c"); pxF(g, 11, y0 + 6, "#ffe27a");
+      pxF(g, 13, y0 + 7, "#d94e6a");
+      // 四根朱漆立柱
+      for (const px2 of [2, 6, 9, 13]) rectF(g, px2, y0 + 1, 1, 8, "#a63429");
+      // 双层红白金锦缎遮阳天幕（y = y0-5 .. y0+1）
+      for (let ry = 0; ry < 6; ry++) {
+        const yy = y0 + 1 - ry;
+        const half = 8 - (ry >= 4 ? (ry - 3) * 2 : ry >= 2 ? 1 : 0);
+        for (let sx = 8 - half; sx < 8 + half; sx++) {
+          const stripe = ((sx + ry) >> 1) % 3;
+          const col = stripe === 0 ? "#d64535" : stripe === 1 ? "#fbf2df" : "#e8b246";
+          pxF(g, sx, yy, col);
+        }
+      }
+      rectF(g, 1, y0 + 2, 14, 1, "#f2c55c");
+      // 檐下双红宫灯与招财金幌
+      rectF(g, 1, y0 + 3, 2, 2, "#ee4b38"); pxF(g, 1, y0 + 4, "#ffe888");
+      rectF(g, 13, y0 + 3, 2, 2, "#ee4b38"); pxF(g, 14, y0 + 4, "#ffe888");
+      rectF(g, 14, y0 - 7, 1, 8, "#6e4826");
+      rectF(g, 12, y0 - 7, 2, 3, "#f0be4e"); pxF(g, 12, y0 - 6, "#c83e30");
+      rectF(g, 7, y0 - 6, 2, 2, "#ffd86b");
     } else if (tile === T.HOTSPRING) {   // 山麓温泉（v0.14.0）：16×24 苔岩山石 + 竹笕引泉 + 翡翠暖汤池 + 桧木汤桶与红枫石灯
       // 后景山麓叠石与青苔（探出 tile 顶部 y0-3 .. y0+6）
       fillEllipseF(g, 6, y0 + 3, 5, 4.5, "#636c75");

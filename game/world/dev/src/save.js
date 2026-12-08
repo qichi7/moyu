@@ -216,6 +216,7 @@ function saveExport() {
     meteor: w.meteor, meteorNext: w.meteorNext || 0, storm: w.storm,
     rain: w.rain || null, rainNext: w.rainNext || 0,
     rainbow: w.rainbow || null, aurora: w.aurora || null, auroraNext: w.auroraNext || 0,
+    mirage: w.mirage || null, mirageNext: w.mirageNext || 0,
     festival: w.festival ? dumpPlain(w.festival) : null, festivalTag: w.festivalTag || "",
     lastBridgeHead: w.lastBridgeHead, lastBridgeDir: w.lastBridgeDir,
     rivers: w.rivers ? [...w.rivers] : null,
@@ -243,6 +244,8 @@ function saveExport() {
     museums: (w.museums || []).map(dumpPlain),
     relics: (w.relics || []).map(dumpPlain),
     surveyCount: w.surveyCount || 0,
+    markets: (w.markets || []).map(dumpPlain),
+    epics: (w.epics || []).slice(-64).map(dumpPlain),
     bridges: (w.bridges || []).map(b => Object.assign(dumpPlain(b), { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) })),
     tradeCount: w.tradeCount || 0,
     festivalCount: w.festivalCount || 0,
@@ -312,7 +315,7 @@ const _AGENT_DEFAULTS = {
   age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null,
   fatherId: null, motherId: null, gen: 1, mount: null,
   friend: null, friendId: null, bonfireNear: false, friendNear: false,
-  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false, museumNear: false, mythicNear: null,
+  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false, museumNear: false, marketNear: false, mythicNear: null,
   mentor: null, mentorId: null, relicsFound: 0,
 };
 const _CREATURE_DEFAULTS = {
@@ -368,6 +371,8 @@ function saveImport(data) {
   w.rainbow = data.rainbow || null;
   w.aurora = data.aurora || null;
   w.auroraNext = data.auroraNext || 0;
+  w.mirage = data.mirage || null;
+  w.mirageNext = data.mirageNext || 0;
   w.festival = data.festival ? Object.assign({}, data.festival) : null;
   w.festivalTag = data.festivalTag || "";
   w.lastBridgeHead = data.lastBridgeHead || null;
@@ -422,6 +427,8 @@ function saveImport(data) {
   w.museums = (data.museums || []).map(o => Object.assign({}, o));
   w.relics = (data.relics || []).map(o => Object.assign({}, o));
   w.surveyCount = data.surveyCount || 0;
+  w.markets = (data.markets || []).map(o => Object.assign({}, o));
+  w.epics = (data.epics || []).map(o => Object.assign({}, o));
   w.bridges = (data.bridges || []).map(b => Object.assign({}, b, { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) }));
   // 旧档兼容兜底：若存档无奇观/文化建筑列表但地图已有对应地标 tile，则从已生成 chunk 扫描补齐
   if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories && !data.academies && !data.monuments && !data.hotsprings) {
