@@ -356,6 +356,24 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
   assert(v18Ok && html.includes("<title>小世界 · " + v9Info.build + "</title>") &&
     html.includes("v0.18.0") && html.includes("万象精绘"),
     "v0.18.0 万象精绘（HTML <title> 与 BUILD_ID 严格同步、全套精灵重绘与更新日志）校验通过");
+
+  const v19Info = vm.runInContext(`(() => {
+    const sx = Math.round(world.store.x) + 2, sy = Math.round(world.store.y) + 2;
+    const saved = [];
+    for (let dy = 0; dy <= 5; dy++) for (let dx = 0; dx <= 5; dx++) {
+      saved.push([sx + dx, sy + dy, tileAt(sx + dx, sy + dy)]);
+      setTile(sx + dx, sy + dy, T.GRASS);
+    }
+    const r = findPath(sx + 1, sy + 1, sx + 4, sy + 4);
+    for (const [qx, qy, qt] of saved) setTile(qx, qy, qt);
+    const hasDiag = !!(r && r.path && r.path.some(p => Math.abs(p.x - Math.round(p.x)) > 0.05 || Math.abs(p.y - Math.round(p.y)) > 0.05));
+    const endExact = !!(r && r.path && r.path.length && r.path[r.path.length - 1].x === sx + 4 && r.path[r.path.length - 1].y === sy + 4);
+    return { len: r && r.path ? r.path.length : 99, hasDiag, endExact };
+  })()`, entryCtx);
+  const v19Ok = verParts[0] > 0 || verParts[1] >= 19;
+  assert(v19Ok && v19Info.len <= 5 && v19Info.hasDiag && v19Info.endExact &&
+    html.includes("v0.19.0") && html.includes("曲水流觞"),
+    "v0.19.0 曲水流觞（Theta* 任意斜角平滑寻路 " + v19Info.len + " 步斜穿草坪、圆弧海岸与更新日志）校验通过");
 }
 
 process.exitCode = failed ? 1 : 0;

@@ -1192,5 +1192,50 @@ assert(v0180Render.bOk && v0180Render.aOk && v0180Render.riderOk && v0180Render.
   "万象精绘美术升级（v0.18.0）：5 大工坊与游乐园建筑、20 经典动物三朝向、24px 骏马骑士、9 行囊、摩天轮动态彩灯与开放脚手架（rect +" + v0180Render.scafRectDelta + "）全部通过" +
   (v0180Render.bBad || v0180Render.aBad || v0180Render.dynErr ? "（" + (v0180Render.bBad || v0180Render.aBad || v0180Render.dynErr) + "）" : ""));
 
+// 6k. v0.19.0 曲水流觞（Marching-Squares 圆弧海岸/河湾、八向圆角石板弯道与透明底亚格错落林木）
+const v0190Render = vm.runInContext(`
+  (() => {
+    const cornerKinds = ["cove_sand", "cove_grass", "cove_pond", "cove_shoal", "dune_grass", "head_water", "head_pond", "head_sand"];
+    let cOk = true;
+    for (const kd of cornerKinds) {
+      for (let ci = 0; ci < 4; ci++) {
+        if (sprStats(organicCornerSprite(kd, ci, 2, 0, 0)).opaque < 12) { cOk = false; break; }
+      }
+      if (!cOk) break;
+    }
+    const rElbow = roadOrganicSprite(1 | 8, 0, 2, 0);
+    const rDiag = roadOrganicSprite(0, 1 | 8, 2, 0);
+    const rCross = roadOrganicSprite(15, 0, 2, 0);
+    const roadOk = sprStats(rElbow).opaque === 256 && sprStats(rDiag).opaque === 256 &&
+                   __differs(rElbow, rDiag) && __differs(rElbow, rCross);
+
+    let floraOk = true;
+    for (const tl of [T.TREE, T.FRUIT, T.BAMBOO, T.BERRY, T.MUSHROOM, T.MOONBLOOM]) {
+      const st = sprStats(floraPropSprite(tl, 0, 2));
+      if (st.opaque < 18 || st.opaque >= 260 || st.colors < 3) { floraOk = false; break; }
+    }
+
+    const sx = Math.round(world.store.x), sy = Math.round(world.store.y);
+    const edits = [
+      [sx + 2, sy, T.PATH], [sx + 3, sy, T.PATH], [sx + 4, sy + 1, T.PATH],
+      [sx + 5, sy, T.WATER], [sx + 5, sy - 1, T.SAND], [sx + 4, sy, T.SAND],
+      [sx + 2, sy + 1, T.TREE], [sx + 3, sy + 1, T.BAMBOO],
+    ];
+    const saved = edits.map(([qx, qy]) => [qx, qy, tileAt(qx, qy)]);
+    let sceneOk = true, sceneErr = "";
+    try {
+      for (const [qx, qy, qt] of edits) setTile(qx, qy, qt);
+      camera.x = sx + 3; camera.y = sy; camera.zoom = 2.4;
+      const c = __freshCtx();
+      drawScene(c, 1280, 800, agents[0], null, 0.52, 2.0);
+    } catch (e) { sceneOk = false; sceneErr = e.message; }
+    for (const [qx, qy, qt] of saved) setTile(qx, qy, qt);
+    return { cOk, roadOk, floraOk, sceneOk, sceneErr };
+  })()
+`, ctx);
+assert(v0190Render.cOk && v0190Render.roadOk && v0190Render.floraOk && v0190Render.sceneOk,
+  "曲水流觞去方块化渲染（v0.19.0）：8 类圆弧海岸/河湾转角、圆角与斜向石板路、透明底亚格错落林木全部通过" +
+  (v0190Render.sceneErr ? "（" + v0190Render.sceneErr + "）" : ""));
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

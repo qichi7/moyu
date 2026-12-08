@@ -818,30 +818,51 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           else _nightGlows.push(px + s * 0.5, py + s * 0.4, s * 1.3, 0);
         }
       } else {
-        let spr;
+        let spr = null;
         let fi = null;
         let isPlainSea = false;
+        let inPond = false, inRiver = false;
+        const wFrame = ((wFrameBase + h * 4) | 0) % 4;
+        const isFlora = (tile === T.TREE || tile === T.FRUIT || tile === T.BAMBOO ||
+                         tile === T.BERRY || tile === T.MUSHROOM || tile === T.MOONBLOOM) &&
+                        typeof floraPropSprite === "function";
+        let floraJx = 0, floraJy = 0, floraSc = 1;
+        const tN = tileAt(x, y - 1), tS = tileAt(x, y + 1), tW = tileAt(x - 1, y), tE = tileAt(x + 1, y);
+
         if (tile === T.WATER || tile === T.DEEP) {
-          const wFrame = ((wFrameBase + h * 4) | 0) % 4;
           const wk = (hasPonds || hasRivers) && tile === T.WATER ? (x + "," + y) : null;
-          const inPond = !!(wk && hasPonds && world.ponds.has(wk));
-          const inRiver = !!(wk && !inPond && hasRivers && world.rivers.has(wk));
+          inPond = !!(wk && hasPonds && world.ponds.has(wk));
+          inRiver = !!(wk && !inPond && hasRivers && world.rivers.has(wk));
           isPlainSea = tile === T.WATER && !inPond && !inRiver;
           spr = inPond ? pondSprite(v, wFrame)
             : inRiver ? riverSprite(v, wFrame)
             : waterSprite(tile, eTier, v, wFrame);
         } else if (tile === T.BRIDGE && typeof bridgeSprite === "function") {
-          const wFrame = ((wFrameBase + h * 4) | 0) % 4;
           const deepSea = eTier <= 1;
           ctx.drawImage(waterSprite(deepSea ? T.DEEP : T.WATER, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
           const bc = nt => nt !== T.VOID && nt !== T.WATER && nt !== T.DEEP && nt !== T.CLIFF;
-          const bm = (bc(tileAt(x, y - 1)) ? 1 : 0) | (bc(tileAt(x, y + 1)) ? 2 : 0) |
-                     (bc(tileAt(x - 1, y)) ? 4 : 0) | (bc(tileAt(x + 1, y)) ? 8 : 0);
+          const bm = (bc(tN) ? 1 : 0) | (bc(tS) ? 2 : 0) | (bc(tW) ? 4 : 0) | (bc(tE) ? 8 : 0);
           const hasLamp = ((x + y) & 3) === 0 && bm > 0;
           spr = bridgeSprite(bm, deepSea, hasLamp, night > 0.25);
           if (collectGlow && hasLamp && _nightGlows.length < 220) {
             _nightGlows.push(px + s * 0.5, py + s * 0.35, s * 1.15, 0);
           }
+        } else if (tile === T.PATH && typeof roadOrganicSprite === "function") {
+          const rc = nt => nt === T.PATH || nt === T.BRIDGE || nt === T.GATE || nt === T.DOCK ||
+                           nt === T.HOUSE || nt === T.MARKET || nt === T.MUSEUM || nt === T.PARK_GATE;
+          const om = (rc(tN) ? 1 : 0) | (rc(tS) ? 2 : 0) | (rc(tW) ? 4 : 0) | (rc(tE) ? 8 : 0);
+          let dm = 0;
+          if (!(om & 1) && !(om & 4) && rc(tileAt(x - 1, y - 1))) dm |= 1;
+          if (!(om & 1) && !(om & 8) && rc(tileAt(x + 1, y - 1))) dm |= 2;
+          if (!(om & 2) && !(om & 4) && rc(tileAt(x - 1, y + 1))) dm |= 4;
+          if (!(om & 2) && !(om & 8) && rc(tileAt(x + 1, y + 1))) dm |= 8;
+          spr = roadOrganicSprite(om, dm, eTier, v);
+        } else if (isFlora) {
+          // 底层先铺连续草甸，再将树冠/灌丛/奇花按亚格微偏移绘制，彻底消除森林与花丛的行列网格感
+          spr = tileSprite(T.GRASS, eTier, v);
+          floraJx = (hash2(x * 31 + 7, y * 17 + 3) - 0.5) * 0.30 * s;
+          floraJy = (hash2(x * 19 + 11, y * 41 + 5) - 0.5) * 0.24 * s;
+          floraSc = 0.94 + hash2(x * 23 + 13, y * 29 + 9) * 0.14;
         } else if (tile === T.BERRY || tile === T.FRUIT) {
           spr = propSprite(tile === T.BERRY ? "berry" : "fruit", eTier, v, world.berryStock.get(x + "," + y) || 0);
         } else if (tile === T.FARM) {
@@ -853,12 +874,53 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
         ctx.drawImage(spr, px, py, s + 0.5, s + 0.5);
 
-        // 树木与山峰昼间斜影（v0.9.0：林海与山脊立体感）
+        // v0.19.0 陆地岬角与沙草交界有机圆弧削角（在树冠叠加前先削圆底层半岛陆角）
+        if (s >= 7 && typeof organicCornerSprite === "function" &&
+            (tile === T.SAND || tile === T.GRASS || isFlora)) {
+          const isW = nt => nt === T.WATER || nt === T.DEEP;
+          const wN = isW(tN), wS = isW(tS), wW = isW(tW), wE = isW(tE);
+          if ((wN || wS) && (wW || wE)) {
+            const isInlandW = (wx2, wy2) => {
+              if (tileAt(wx2, wy2) !== T.WATER) return false;
+              const k2 = wx2 + "," + wy2;
+              return (hasPonds && world.ponds.has(k2)) || (hasRivers && world.rivers.has(k2));
+            };
+            if (wN && wW) ctx.drawImage(organicCornerSprite(isInlandW(x, y - 1) && isInlandW(x - 1, y) ? "head_pond" : "head_water", 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (wN && wE) ctx.drawImage(organicCornerSprite(isInlandW(x, y - 1) && isInlandW(x + 1, y) ? "head_pond" : "head_water", 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (wS && wW) ctx.drawImage(organicCornerSprite(isInlandW(x, y + 1) && isInlandW(x - 1, y) ? "head_pond" : "head_water", 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (wS && wE) ctx.drawImage(organicCornerSprite(isInlandW(x, y + 1) && isInlandW(x + 1, y) ? "head_pond" : "head_water", 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+          }
+          if (tile === T.SAND) {
+            const isGr = nt => nt === T.GRASS || nt === T.TREE || nt === T.FRUIT || nt === T.BAMBOO || nt === T.BERRY || nt === T.PATH;
+            const gN = isGr(tN), gS = isGr(tS), gW = isGr(tW), gE = isGr(tE);
+            if (gN && gW) ctx.drawImage(organicCornerSprite("dune_grass", 0, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (gN && gE) ctx.drawImage(organicCornerSprite("dune_grass", 1, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (gS && gW) ctx.drawImage(organicCornerSprite("dune_grass", 2, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (gS && gE) ctx.drawImage(organicCornerSprite("dune_grass", 3, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+          } else {
+            const sN = tN === T.SAND, sS = tS === T.SAND, sW = tW === T.SAND, sE = tE === T.SAND;
+            if (sN && sW) ctx.drawImage(organicCornerSprite("head_sand", 0, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (sN && sE) ctx.drawImage(organicCornerSprite("head_sand", 1, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (sS && sW) ctx.drawImage(organicCornerSprite("head_sand", 2, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (sS && sE) ctx.drawImage(organicCornerSprite("head_sand", 3, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+          }
+        }
+
+        // 树木与山峰昼间斜影（v0.9.0；v0.19.0 随林木亚格偏移同步移动）
         if (castSunShadow && (tile === T.TREE || tile === T.FRUIT || tile === T.MOUNTAIN)) {
           ctx.fillStyle = sunShadowCol;
           const syOff = tile === T.MOUNTAIN ? 0.76 : 0.72;
-          ctx.fillRect(px + s * 0.2 + sunShiftX, py + s * syOff, s * 0.62, s * 0.2);
+          ctx.fillRect(px + floraJx + s * 0.2 + sunShiftX, py + floraJy + s * syOff, s * 0.62, s * 0.2);
         }
+        // v0.19.0 叠加透明底错落植被精灵（16×18 树冠/果树/竹林/浆果/双菌/月光莲）
+        if (isFlora) {
+          const st = (tile === T.BERRY || tile === T.FRUIT) ? (world.berryStock.get(x + "," + y) || 0) : 0;
+          const fspr = floraPropSprite(tile, v, st);
+          const fw = (s + 0.5) * floraSc;
+          const fh = fw * (18 / 16);
+          ctx.drawImage(fspr, px + (s - fw) * 0.5 + floraJx, py + s - fh + floraJy, fw, fh);
+        }
+
         // 跨海木桥水下桥影与倒影（v0.9.0）
         if (tile === T.BRIDGE && s >= 8) {
           ctx.fillStyle = "rgba(10,26,46,0.28)";
@@ -913,7 +975,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         } else if (curSeason === "autumn") {
           if ((tile === T.TREE || tile === T.FRUIT) && s >= 6 &&
               typeof autumnCapSprite === "function" && hash2(x * 53 + 19, y * 97 + 5) < 0.68) {
-            ctx.drawImage(autumnCapSprite((v + ((x + y) & 1)) % 3), px, py, s + 0.5, s + 0.5);
+            ctx.drawImage(autumnCapSprite((v + ((x + y) & 1)) % 3), px + floraJx, py + floraJy, s + 0.5, s + 0.5);
           } else if (tile === T.FARM && (!fi || fi.crop !== "coffee")) {
             ctx.fillStyle = "rgba(236,178,62,0.18)";
             ctx.fillRect(px + s * 0.06, py + s * 0.06, s * 0.88, s * 0.88);
@@ -940,15 +1002,16 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
         // 月光花夜间幽蓝荧光与码头港湾夜航灯火登记（v0.18.0）
         if (collectGlow && _nightGlows.length < 220) {
-          if (tile === T.MOONBLOOM) _nightGlows.push(px + s * 0.5, py + s * 0.5, s * 1.25, 1);
+          if (tile === T.MOONBLOOM) _nightGlows.push(px + floraJx + s * 0.5, py + floraJy + s * 0.5, s * 1.25, 1);
           else if (tile === T.DOCK) _nightGlows.push(px + s * 0.5, py + s * 0.42, s * 1.35, 0);
         }
 
-        // 2.5D 立体沙盘海岸浅滩礁架与海岸浪花（v0.11.0：北岸水下台阶暗影 + 碧青浅湾透光 + 拍岸浪沫；v0.18.0 复用 landMask&1 省 4 次 tileAt）
+        // 2.5D 立体沙盘海岸浅滩礁架、拍岸浪沫与 Marching-Squares 有机圆弧内湾（v0.11.0 → v0.19.0）
         if ((tile === T.WATER || tile === T.DEEP) && s >= 6) {
+          const nbs4 = [tN, tS, tW, tE];
           let landMask = 0;
           for (let d = 0; d < 4; d++) {
-            const nb = neighborTile(x, y, d);
+            const nb = nbs4[d];
             if (nb !== T.VOID && nb !== T.WATER && nb !== T.DEEP && nb !== T.BRIDGE) {
               landMask |= (1 << d);
             }
@@ -965,33 +1028,36 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
             for (let d = 0; d < 4; d++) {
               if (landMask & (1 << d)) ctx.drawImage(foamSprite(d), px, py, s + 0.5, s + 0.5);
             }
+            if (s >= 7 && typeof organicCornerSprite === "function") {
+              const coveKind = (a, b) => (inPond || inRiver) ? "cove_pond"
+                : (a === T.SAND || b === T.SAND) ? "cove_sand" : "cove_grass";
+              if ((landMask & 1) && (landMask & 4)) ctx.drawImage(organicCornerSprite(coveKind(tN, tW), 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              if ((landMask & 1) && (landMask & 8)) ctx.drawImage(organicCornerSprite(coveKind(tN, tE), 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              if ((landMask & 2) && (landMask & 4)) ctx.drawImage(organicCornerSprite(coveKind(tS, tW), 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              if ((landMask & 2) && (landMask & 8)) ctx.drawImage(organicCornerSprite(coveKind(tS, tE), 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            }
+          } else if (tile === T.DEEP && s >= 7 && typeof organicCornerSprite === "function") {
+            if (tN === T.WATER && tW === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tN === T.WATER && tE === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tS === T.WATER && tW === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tS === T.WATER && tE === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
           }
         }
-        // 石板大道四邻自动收边路缘石（v0.11.0：相邻道路无缝融为长街，非道路侧描立体路肩）
-        if (tile === T.PATH && s >= 9) {
-          const isRd = nt => nt === T.PATH || nt === T.BRIDGE;
-          const bSz = Math.max(1, s * 0.08);
-          if (!isRd(tileAt(x, y - 1))) { ctx.fillStyle = "rgba(248,238,216,0.34)"; ctx.fillRect(px, py, s + 0.5, bSz); }
-          if (!isRd(tileAt(x, y + 1))) { ctx.fillStyle = "rgba(78,64,46,0.34)"; ctx.fillRect(px, py + s - bSz, s + 0.5, bSz); }
-          if (!isRd(tileAt(x - 1, y))) { ctx.fillStyle = "rgba(248,238,216,0.24)"; ctx.fillRect(px, py, bSz, s + 0.5); }
-          if (!isRd(tileAt(x + 1, y))) { ctx.fillStyle = "rgba(78,64,46,0.28)"; ctx.fillRect(px + s - bSz, py, bSz, s + 0.5); }
-        }
         // 悬崖山脚环境光遮蔽（AO 投影）
-        if (s >= 8 && tile !== T.CLIFF && tile !== T.MOUNTAIN && tileAt(x, y - 1) === T.CLIFF) {
+        if (s >= 8 && tile !== T.CLIFF && tile !== T.MOUNTAIN && tN === T.CLIFF) {
           ctx.fillStyle = "rgba(14,20,34,0.24)";
           ctx.fillRect(px, py, s + 0.5, Math.max(1.5, s * 0.2));
         }
         // 草地→沙滩抖动过渡
         if (tile === T.SAND && s >= 8) {
+          const nbs4 = [tN, tS, tW, tE];
           for (let d = 0; d < 4; d++) {
-            if (neighborTile(x, y, d) === T.GRASS) ctx.drawImage(ditherSprite(d), px, py, s + 0.5, s + 0.5);
+            if (nbs4[d] === T.GRASS) ctx.drawImage(ditherSprite(d), px, py, s + 0.5, s + 0.5);
           }
         }
         // 瀑布：水域紧邻悬崖时画流动水帘
         if ((tile === T.WATER || tile === T.DEEP) && s >= 8) {
-          let nearCliff = false;
-          for (let d = 0; d < 4; d++) if (neighborTile(x, y, d) === T.CLIFF) { nearCliff = true; break; }
-          if (nearCliff) {
+          if (tN === T.CLIFF || tS === T.CLIFF || tW === T.CLIFF || tE === T.CLIFF) {
             const ph2 = (t * 2.2 + h * 5) % 1;
             ctx.fillStyle = `rgba(240,248,255,${0.58 - ph2 * 0.3})`;
             for (let i = 0; i < 3; i++) {
@@ -1022,8 +1088,11 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
               ctx.drawImage(iceSprite(dv), px + s * 0.3, py + s * 0.3, s * 0.4, s * 0.4);
             else if (tile === T.GRASS && roll < gate * (SIM.CLIMATE.SNOW_P || 0.28))
               ctx.drawImage(snowPatchSprite(dv), px + s * 0.28, py + s * 0.28, s * 0.44, s * 0.44);
-            else if ((tile === T.MOUNTAIN || tile === T.TREE) && roll < gate * (SIM.CLIMATE.SNOW_P || 0.28))
-              ctx.drawImage(snowCapSprite(dv), px + s * 0.2, py + s * 0.04, s * 0.6, s * 0.42);
+            else if ((tile === T.MOUNTAIN || tile === T.TREE) && roll < gate * (SIM.CLIMATE.SNOW_P || 0.28)) {
+              const sjx = tile === T.TREE ? (hash2(x * 31 + 7, y * 17 + 3) - 0.5) * 0.30 * s : 0;
+              const sjy = tile === T.TREE ? (hash2(x * 19 + 11, y * 41 + 5) - 0.5) * 0.24 * s : 0;
+              ctx.drawImage(snowCapSprite(dv), px + sjx + s * 0.2, py + sjy + s * 0.04, s * 0.6, s * 0.42);
+            }
           } else if (cl === "drought" && (tile === T.GRASS || tile === T.SAND) &&
                      roll < gate * (SIM.CLIMATE.DRY_P || 0.3) * (tile === T.SAND ? 0.5 : 1)) {
             const dv = (hash2(x * 73 + 47, y * 151) * 3) | 0;

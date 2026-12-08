@@ -292,3 +292,7 @@ open index.html          # 人工验收（agent 每次修改完成后必须自�
 ### v0.18.0 补充契约（万象精绘 · 全套早期精灵重绘、动态彩灯脚手架与热路径优化）
 - 建筑精灵画布高度契约：`T.FERRIS = 28`（轮心锚定 `py`）、`T.PARK_GATE / T.CAROUSEL / T.COASTER = 26`、`T.ROASTERY = 24`；摩天轮动态旋转彩灯与木马跑马灯串均使用纯 `ctx.fillRect` 与 `#rrggbb`/`rgba(...)` 颜色（禁用 `ctx.arc` 与额外径向渐变）。
 - `sim.js` `plannerTick` 第 8 节聚落升级繁荣度与 `main.js` `settlementScoreOf` 严格对齐（含 `world.museums` `+6/+16` 与 `world.markets` `+5`）；`assignHomes()` 与 `Agent.prototype.migrate()` 预计算空房粮距与占用映射，零 `rand()` 扰动。
+
+### v0.19.0 补充契约（曲水流觞 · 方案 A 去方块化渲染与任意角度平滑寻路）
+- `findPath` 输出的 `path` 中间路点现为 ~1.0 欧氏步距重采样的连续浮点坐标 `{x, y}`（终点严格保持整数目标格 `{tx, ty}`，木桥 `T.BRIDGE` 与牧门 `T.GATE` 严格保留整数轴向步进不斜切），全程零 `rand()` 消耗。
+- `organicCornerSprite` 须对 `TILE_META[...].color`（6 位 `#rrggbb`）调用 `shadeHex`，勿对 `TILE_ELEV_VARIANTS`（返回 `rgb(...)` 字符串）调用 `shadeHex`。

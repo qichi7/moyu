@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>小世界 · v0.18.0</title>
+<title>小世界 · v0.19.0</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #07090e; overscroll-behavior: none; }
@@ -693,6 +693,7 @@
       <div class="cl-line"><b>v0.16.0 古迹寻踪 · 上古遗迹秘境、探险家考古奇遇与文明藏品阁</b>——在远洋未知岛屿与深山幽谷新增「上古遗迹秘境」（星陨观星祭坛、沧海古石神龛、山海摩崖石窟三类古迹变体与悬浮符文灵光）；探险家与向往远方的居民自动执镐前往勘探发掘，触发「考古奇遇」：发掘出青铜璇玑星盘、沧海夜明珠、神农青玉耜、鲁班玄铁矩、东皇鎏金钟等十二件上古传世奇珍，或在深层文化层破译百工碑铭顿悟、饮千年灵泉甘露、开启古国窖藏、引山海瑞兽共鸣；城邦新增鎏金重檐奇观「文明藏品阁」，出土文物入阁奉藏后永久激活全境探险视野、船速省粮、农田增产、建造提速等文明福祉，居民亦可入阁瞻仰开阔眼界；同步新增「百工师徒传艺」（宗师倾囊指点后辈并记入师承谱系）、世界图鉴「上古秘境与藏品」专栏及第 22 主题机制演示</div>
       <div class="cl-line"><b>v0.17.0 四时风华 · 四季节俗盛景、夏夜流光河灯、海市蜃楼天象、四海奇珍市集与千秋史诗长卷</b>——岁时庆典升级为春夏秋冬四时节俗：正月「春耕花朝祭」（落樱漫舞、农田生长 ×1.15）、五月「夏至流光河灯节」（粉金莲花河灯在聚落河湾、池塘与浅海港湾顺波漂浮映照水影）、九月「金秋丰年庙会」（祈福孔明灯冉冉升空）、腊月「冬至围炉岁宴」（万家升腾暖金炉火星辉、寒冬精力消耗 ×0.82）；新增白昼海洋奇景「海市蜃楼」（晴朗海天浮现热浪折光的蓬莱仙阙与水天倒影，抚慰全境居民与水手心境）；城邦新增商贸地标「四海奇珍市集」（红白金锦棚商肆，繁荣 +5、跨海商船单次载货量 +25%、多城互通每分钟产出商贸红利，并供居民赶集采买点心欢聚）；世界图鉴新增「千秋史诗」里程碑长卷（自动铭刻开邦、时代演进、首座奇观落成、上古文物出土、宗族世代传承与天象初现，支持一键飞往追忆）及第 23 主题机制演示</div>
       <div class="cl-line"><b>v0.18.0 万象精绘 · 全套早期建筑动物生态重绘、动态游乐园彩灯、开放施工脚手架与高倍速引擎提速</b>——全面重绘全部早期遗留像素精灵：五大工坊与游乐园建筑升级高画幅立体构图（红砖铜釜烘焙坊、童话双塔游乐园大门、28px 钢架八彩吊舱摩天轮与动态旋转彩灯、金顶红白华盖旋转木马与跑马灯串、木桁架双轨红金列车过山车）；全 21 种经典陆海空动物、骏马鞍辔披风骑士及三朝向正背面特征（牛羊弯角、梅花鹿斑与分叉茸角、野猪獠牙、银胸苍狼、赤金铃铛柴犬、白额栗马、雪兔、赤狐、棕熊、墨绿纹海龟、沟纹蓝鲸、海豚、灰白鲨、帝企鹅、金钳海蟹、三色锦鲤、冰蓝月光鱼与海燕）彻底重绘，根治早期三足缺腿与色块生硬问题；重绘地基工地、分轨栅栏门、青苜蓿水槽牧场、筛沙场、四竿竹丛、苔木双菌、冰蓝月光莲、红果白花咖啡园与全 9 种行囊背袋，并将工地不透明遮挡框升级为随进度攀升的开放式杉木脚手架；修复聚落升级繁荣度漏计藏品阁与市集问题，补齐小地图与自动巡礼的遗迹/藏品阁/市集/山海神兽导览，并消除住房分配与迁居 O(N²) 热路径开销</div>
+      <div class="cl-line"><b>v0.19.0 曲水流觞 · 去方块化有机圆弧海岸河湾、八向蜿蜒石板路、错落自然林海与 360° 任意角度平滑行走</b>——全面消除棋盘方块锯齿感（方案 A）：引入 Marching-Squares 有机地形转角圆弧贴片，将岛屿海岸线、深浅海礁架、沙草交界、内陆池塘与蜿蜒河湾全部柔化为自然圆润的新月海湾与圆角岬角；将整格方砖道路升级为露出绿茵草肩、90° 拐角圆弧平滑、支持 45° 斜向贯通与十字圆广场拓宽的八向蜿蜒卵石小径；森林、果林、竹丛、浆果、苔木双菌与月光莲脱离整格网格，升级为亚格自由微偏移与自然尺度起伏的错落林海；寻路引擎新增严格无切角超覆盖视线拉直（Theta* / Supercover String-Pulling），居民彻底告别 90° 直角折线行走，沿任意 360° 斜线顺畅穿梭于草甸与街巷之间（地面足迹引导同步呈现平滑斜线轨迹）</div>
     </div>
   </div>
 </div>
@@ -837,7 +838,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.18.0";
+const BUILD_ID = "v0.19.0";
 
 // tile 类型
 const T = {
@@ -1300,8 +1301,9 @@ function hash2(x, y) {
 
 
 "use strict";
-// ============ BFS 寻路（窗口制，支持无限地图/负坐标） ============
-// 窗口：以起点为中心 160×160；目标出窗视为不可达（走廊工程会逐步推进，无需跨窗寻路）
+// ============ 寻路引擎：窗口 BFS + 严格超覆盖视线拉直任意角度平滑（v0.19.0 方案 A） ============
+// 窗口：以起点为中心 160×160；先由零分配 4 向 BFS 求连通最短拓扑路径，再经无切角超覆盖视线检测
+// （Supercover LOS）拉直为任意角度连续折线，并按 ~1 格步距重采样浮点路点（保留木桥/牧门锚点与整数终点）。
 
 const PF_W = 160, PF_H = 160;
 const _pfPrev = new Int32Array(PF_W * PF_H);
@@ -1311,6 +1313,96 @@ const _PF_DX = [1, -1, 0, 0];
 const _PF_DY = [0, 0, 1, -1];
 const _pfChunks = new Array(49);   // 160×160 窗口至多跨 6×6 个 32×32 chunk，预留 7×7 局部网格直接寻址
 let _pfGen = 0;
+
+function _pfTileFast(wx, wy, cxBase, cyBase) {
+  const tiles = _pfChunks[((wy >> 5) - cyBase) * 7 + ((wx >> 5) - cxBase)];
+  return tiles ? tiles[(wy & 31) * 32 + (wx & 31)] : 0;
+}
+
+// 严格无切角超覆盖视线检测：确保线段 (x0+0.5,y0+0.5)→(x1+0.5,y1+0.5) 经过及擦过的全部格皆可通行，
+// 且不把木桥/牧门窄通道拉偏到水角或围栏角上，亦不越出已点亮边界旁虚空。
+function _pfHasLOS(x0, y0, x1, y1, cxBase, cyBase) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const adx = Math.abs(dx), ady = Math.abs(dy);
+  if (adx + ady <= 1) return true;
+  const n = Math.max(adx, ady) * 4;
+  let prevGx = x0, prevGy = y0;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const fx = x0 + 0.5 + dx * t;
+    const fy = y0 + 0.5 + dy * t;
+    const gx = Math.floor(fx), gy = Math.floor(fy);
+    const tl = _pfTileFast(gx, gy, cxBase, cyBase);
+    if (_WALK_LUT[tl] === 0) return false;
+    // 禁止把单格宽木桥或牧门斜拉切角
+    if ((tl === T.BRIDGE || tl === T.GATE) && adx > 0 && ady > 0) return false;
+    if (gx !== prevGx && gy !== prevGy) {
+      // 对角跨格时两侧正交肩格均须可通行（彻底杜绝贴水岸/山崖/围栏斜切穿模）
+      if (_WALK_LUT[_pfTileFast(prevGx, gy, cxBase, cyBase)] === 0) return false;
+      if (_WALK_LUT[_pfTileFast(gx, prevGy, cxBase, cyBase)] === 0) return false;
+    }
+    // 距格边过近时同步核验邻格，保证圆滑行走视觉留有安全路肩
+    const rx = fx - gx, ry = fy - gy;
+    if (rx < 0.18 && _WALK_LUT[_pfTileFast(gx - 1, gy, cxBase, cyBase)] === 0) return false;
+    if (rx > 0.82 && _WALK_LUT[_pfTileFast(gx + 1, gy, cxBase, cyBase)] === 0) return false;
+    if (ry < 0.18 && _WALK_LUT[_pfTileFast(gx, gy - 1, cxBase, cyBase)] === 0) return false;
+    if (ry > 0.82 && _WALK_LUT[_pfTileFast(gx, gy + 1, cxBase, cyBase)] === 0) return false;
+    prevGx = gx; prevGy = gy;
+  }
+  return true;
+}
+
+function _smoothAnyAnglePath(sx, sy, raw, cxBase, cyBase) {
+  const n = raw.length;
+  if (n < 2) return raw;
+  // 1. 贪心视线拉直（String-Pulling）：提取无遮挡可见折点序列
+  const knotsX = [sx], knotsY = [sy];
+  let anchorX = sx, anchorY = sy;
+  let idx = 0;
+  while (idx < n - 1) {
+    const curTl = _pfTileFast(raw[idx].x, raw[idx].y, cxBase, cyBase);
+    if (curTl === T.BRIDGE || curTl === T.GATE) {
+      knotsX.push(raw[idx].x); knotsY.push(raw[idx].y);
+      anchorX = raw[idx].x; anchorY = raw[idx].y;
+      idx++;
+      continue;
+    }
+    // 先尝试较远跳距再二分收敛，控制长路径拉直为 O(N)
+    let farthest = idx;
+    const maxLook = Math.min(n - 1, idx + 36);
+    for (let probe = idx + 1; probe <= maxLook; probe++) {
+      const p = raw[probe];
+      const pTl = _pfTileFast(p.x, p.y, cxBase, cyBase);
+      if (!_pfHasLOS(anchorX, anchorY, p.x, p.y, cxBase, cyBase)) break;
+      farthest = probe;
+      if (pTl === T.BRIDGE || pTl === T.GATE) break;
+    }
+    const chosen = raw[farthest];
+    knotsX.push(chosen.x); knotsY.push(chosen.y);
+    anchorX = chosen.x; anchorY = chosen.y;
+    idx = farthest === idx ? idx + 1 : farthest;
+  }
+  if (knotsX[knotsX.length - 1] !== raw[n - 1].x || knotsY[knotsY.length - 1] !== raw[n - 1].y) {
+    knotsX.push(raw[n - 1].x); knotsY.push(raw[n - 1].y);
+  }
+
+  // 2. 按 ~1.0 单位欧氏步长重采样浮点路点：既让小人沿 360° 任意斜角顺滑行进，
+  //    又保持 path.length 与真实路程一致（兼容骑马距离门控与地面圆润足迹点列），终点保持精确整数格
+  const out = [];
+  for (let k = 0; k < knotsX.length - 1; k++) {
+    const ax = knotsX[k], ay = knotsY[k];
+    const bx = knotsX[k + 1], by = knotsY[k + 1];
+    const dx = bx - ax, dy = by - ay;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.round(dist));
+    for (let s = 1; s < steps; s++) {
+      const r = s / steps;
+      out.push({ x: ax + dx * r, y: ay + dy * r });
+    }
+    out.push({ x: bx, y: by });
+  }
+  return out;
+}
 
 // 返回 { path, blocked, compBig }
 // blocked = 搜到过离起点最近的不可通行格（山/水/树），用于触发改造
@@ -1363,7 +1455,6 @@ function findPath(sx, sy, tx, ty, maxNodes) {
   while (qh < qt && nodes < maxNodes) {
     const cur = _pfQueue[qh++];
     const cr = (cur / PF_W) | 0, cc = cur - cr * PF_W;
-    const cx = wx0 + cc, cy = wy0 + cr;
     nodes++;
 
     for (let k = 0; k < 4; k++) {
@@ -1391,15 +1482,16 @@ function findPath(sx, sy, tx, ty, maxNodes) {
   }
   if (!found) return { path: null, blocked, compBig: qt > 41 };
 
-  const path = [];
+  const rawPath = [];
   let cur = tr * PF_W + tc;
   while (cur !== -1) {
     const cr = (cur / PF_W) | 0;
-    path.push({ x: wx0 + (cur - cr * PF_W), y: wy0 + cr });
+    rawPath.push({ x: wx0 + (cur - cr * PF_W), y: wy0 + cr });
     cur = _pfPrev[cur];
   }
-  path.pop(); // 起点不要
-  path.reverse();
+  rawPath.pop(); // 起点不要
+  rawPath.reverse();
+  const path = _smoothAnyAnglePath(sx, sy, rawPath, cxBase, cyBase);
   return { path, blocked, compBig: true };
 }
 
@@ -8490,19 +8582,13 @@ function _relocateWildFish(x, y) {
 }
 
 // 自然作用（零 rand 确定性 hash2）：沿岸泥沙淤积（DEEP→WATER）与外海洋流/台风冲刷加深（WATER→DEEP）
-let _seaChunkKeys = null, _seaChunkRef = null, _seaChunkSize = -1;
 function seaMorphTick() {
-  if (!_seaChunkKeys || world.chunks !== _seaChunkRef || world.chunks.size !== _seaChunkSize) {
-    _seaChunkKeys = [...world.chunks.keys()];
-    _seaChunkRef = world.chunks;
-    _seaChunkSize = world.chunks.size;
-  }
-  const keys = _seaChunkKeys;
+  const keys = [...world.chunks.keys()];
   if (!keys.length) return;
   const slot = Math.max(1, Math.floor(world.time / (SIM.SEA_MORPH_INTERVAL || 6)));
   let morphed = 0;
   const tryCell = (x, y, salt, stormBias) => {
-    if (morphed >= 3) return;
+    if (morphed >= 6) return;
     const t = tileAt(x, y);
     if (t !== T.WATER && t !== T.DEEP) return;
     if (_seaTileProtected(x, y, false)) return;
@@ -8535,7 +8621,8 @@ function seaMorphTick() {
         if (typeof recordSeaFlash === "function") recordSeaFlash(x, y, "dredge");
         logThrottled("台风巨浪掏蚀海床，一片外缘浅滩被冲刷为深海。", 45);
         morphed++;
-      } else if (!inStorm && landN === 0 && (deepN >= 3 || (deepN >= 2 && waterN <= 1)) && roll < (SIM.SEA_SCOUR_CHANCE || 0.14)) {
+      } else if (!inStorm && landN === 0 && (deepN >= 3 || (deepN >= 2 && waterN <= 1)) &&
+                 roll < (deepN === 4 ? Math.max(0.32, SIM.SEA_SCOUR_CHANCE || 0.14) : (SIM.SEA_SCOUR_CHANCE || 0.14))) {
         _relocateWildFish(x, y);
         setTile(x, y, T.DEEP);
         world.seaScourCount = (world.seaScourCount || 0) + 1;
@@ -8553,19 +8640,23 @@ function seaMorphTick() {
       if (ox * ox + oy * oy <= sr * sr) tryCell(sx + ox, sy + oy, k + 90, true);
     }
   }
+  const maxM = 6;
   const nKeys = keys.length;
   const sampleChunks = Math.min(nKeys, 16);
-  for (let ci = 0; ci < sampleChunks && morphed < 3; ci++) {
+  for (let ci = 0; ci < sampleChunks && morphed < maxM; ci++) {
     const ck = keys[(slot * 5 + ci) % nKeys];
     const ch = world.chunks.get(ck);
     if (!ch || !ch.gen) continue;
     const p = ck.indexOf(",");
     const bx = (+ck.slice(0, p)) * CHUNK, by = (+ck.slice(p + 1)) * CHUNK;
-    for (let r = 0; r < 2 && morphed < 3; r++) {
+    let chunkMorphed = 0;
+    for (let r = 0; r < 2 && morphed < maxM && chunkMorphed < 2; r++) {
       const ly = (slot * 2 + ((slot / nKeys) | 0) * 3 + r) & (CHUNK - 1);
-      for (let c0 = 0; c0 < CHUNK && morphed < 3; c0++) {
+      for (let c0 = 0; c0 < CHUNK && morphed < maxM && chunkMorphed < 2; c0++) {
         const lx = (c0 * 7 + slot) & (CHUNK - 1);
+        const beforeM = morphed;
         tryCell(bx + lx, by + ly, ci * 64 + r * 32 + c0, false);
+        if (morphed > beforeM) chunkMorphed++;
       }
     }
   }
@@ -12106,6 +12197,216 @@ function bridgeSprite(mask, deep, lamp, lit) {
   });
 }
 
+// ============ v0.19.0 方案 A：Marching-Squares 有机圆弧海岸/河湾、八向蜿蜒石板路与透明植被树冠 ============
+
+// 点到线段最短欧氏距离（供八向有机弯道胶囊体光栅化使用）
+function _distToSeg(px, py, ax, ay, bx, by) {
+  const vx = bx - ax, vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  if (len2 < 1e-6) return Math.hypot(px - ax, py - ay);
+  let t = ((px - ax) * vx + (py - ay) * vy) / len2;
+  if (t < 0) t = 0; else if (t > 1) t = 1;
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
+
+// 有机地形转角圆弧贴片（cornerIdx: 0=NW, 1=NE, 2=SW, 3=SE）
+// 内凹湾（cove_*）填补水格/沙格的 90° 死角为圆润海湾/河湾；外凸岬角（head_*）削圆伸入水域的方块陆角
+function organicCornerSprite(kind, cornerIdx, eTier, v, wFrame) {
+  const wf = (wFrame || 0) & 3;
+  const et = eTier | 0, vv = (v || 0) & 3, ci = cornerIdx & 3;
+  return sprGet(`orgC:${kind}:${ci}:${et}:${vv}:${wf}`, () => {
+    const { cv, g } = sprCtx(16, 16);
+    const ef = (ELEV_TIERS[et] || 1.0) * [0.95, 0.98, 1.0, 1.03][vv];
+    const sandHex = TILE_META[T.SAND].color;
+    const sandBase = shadeHex(sandHex, ef);
+    const sandHi = shadeHex(sandHex, ef * 1.06);
+    const sandWet = shadeHex(sandHex, ef * 0.84);
+    const grassHex = TILE_META[T.GRASS].color;
+    const grassBase = shadeHex(grassHex, ef);
+    const grassHi = shadeHex(grassHex, ef * 1.08);
+    const grassDk = shadeHex(grassHex, ef * 0.85);
+    const seaCols = ["#1e6aa8", "#2373b4", "#1b629d", "#2679bc"];
+    const seaBase = seaCols[(wf + vv) & 3];
+
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const dx = (ci & 1) ? (15 - x) : x;
+        const dy = (ci & 2) ? (15 - y) : y;
+        if (dx > 9 || dy > 9) continue;
+        const wob = Math.sin((dx - dy) * 0.65 + vv * 1.5) * 0.45;
+
+        if (kind === "cove_sand") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 5.8) pxF(g, x, y, ((x + y) & 3) === 0 ? sandHi : sandBase);
+          else if (r <= 6.9) pxF(g, x, y, sandWet);
+          else if (r <= 8.1) pxF(g, x, y, ((dx + dy + wf) & 1) === 0 ? "#e8fbff" : "#4cc8c6");
+        } else if (kind === "cove_grass") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 5.2) pxF(g, x, y, ((x * 3 + y) & 3) === 0 ? grassHi : grassBase);
+          else if (r <= 6.5) pxF(g, x, y, sandWet);
+          else if (r <= 7.7) pxF(g, x, y, ((dx + dy + wf) & 1) === 0 ? "#e2f9ff" : "#48c2c0");
+        } else if (kind === "cove_pond") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 5.5) pxF(g, x, y, ((x + y) & 1) ? grassBase : grassHi);
+          else if (r <= 6.7) pxF(g, x, y, "#6e8b66");
+        } else if (kind === "cove_shoal") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 6.6) pxF(g, x, y, ((x + y + wf) & 3) === 0 ? "#2e88c8" : seaBase);
+        } else if (kind === "dune_grass") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 6.0) pxF(g, x, y, ((x * 5 + y) & 3) === 0 ? grassHi : ((x + y) & 3) === 1 ? grassDk : grassBase);
+          else if (r <= 7.0 && ((x + y) & 1) === 0) pxF(g, x, y, grassDk);
+        } else if (dx < 8 && dy < 8) {
+          // 外凸岬角削圆：以 (7.5, 7.5) 为圆心向角点 (0,0) 裁切圆弧
+          const cx = 7.5 - dx, cy = 7.5 - dy;
+          const dOut = Math.hypot(cx, cy) - wob * 0.8;
+          if (kind === "head_water") {
+            if (dOut > 8.3) pxF(g, x, y, ((x + y + wf) & 3) === 0 ? "#3088c8" : seaBase);
+            else if (dOut > 7.2) pxF(g, x, y, ((dx + dy + wf) & 1) === 0 ? "#eefcff" : "#4cc8c6");
+            else if (dOut > 6.3) pxF(g, x, y, sandWet);
+          } else if (kind === "head_pond") {
+            if (dOut > 7.9) pxF(g, x, y, ((x + y + wf) & 1) ? "#278386" : "#2f9496");
+            else if (dOut > 6.9) pxF(g, x, y, "#6e8b66");
+          } else if (kind === "head_sand") {
+            if (dOut > 7.2) pxF(g, x, y, ((x + y) & 3) === 0 ? sandHi : sandBase);
+          }
+        }
+      }
+    }
+    return cv;
+  });
+}
+
+// 八向自动曲率衔接的有机蜿蜒石板路（orthoMask: N=1,S=2,W=4,E=8; diagMask: NW=1,NE=2,SW=4,SE=8）
+function roadOrganicSprite(orthoMask, diagMask, eTier, v) {
+  const om = orthoMask & 15, dm = diagMask & 15, et = eTier | 0, vv = (v || 0) & 3;
+  return sprGet(`orgRd:${om}:${dm}:${et}:${vv}`, () => {
+    const { cv, g } = sprCtx(16, 16);
+    // 底层铺自然草甸，使路面两侧自然露出圆润草肩而非填满 16×16 方块
+    g.drawImage(tileSprite(T.GRASS, et, vv), 0, 0);
+
+    const n = (om & 1) !== 0, s = (om & 2) !== 0, w = (om & 4) !== 0, e = (om & 8) !== 0;
+    const nw = (dm & 1) !== 0, ne = (dm & 2) !== 0, sw = (dm & 4) !== 0, se = (dm & 8) !== 0;
+    const segs = [];
+    if (n) segs.push([7.5, 7.5, 7.5, -1.5]);
+    if (s) segs.push([7.5, 7.5, 7.5, 16.5]);
+    if (w) segs.push([7.5, 7.5, -1.5, 7.5]);
+    if (e) segs.push([7.5, 7.5, 16.5, 7.5]);
+    if (nw) segs.push([7.5, 7.5, -1.0, -1.0]);
+    if (ne) segs.push([7.5, 7.5, 16.0, -1.0]);
+    if (sw) segs.push([7.5, 7.5, -1.0, 16.0]);
+    if (se) segs.push([7.5, 7.5, 16.0, 16.0]);
+
+    // 90° 单弯道用圆弧切线柔化拐角（告别直角折棍）
+    const isElbow = segs.length === 2 && ((n && e) || (n && w) || (s && e) || (s && w));
+    let arcCx = 0, arcCy = 0;
+    if (isElbow) {
+      arcCx = e ? 15.5 : -0.5;
+      arcCy = s ? 15.5 : -0.5;
+    }
+
+    const deg = segs.length;
+    const baseHalfW = deg >= 3 ? 5.1 : deg === 0 ? 4.8 : 4.3;
+
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        let d = Math.hypot(x - 7.5, y - 7.5);
+        if (isElbow) {
+          const rArc = Math.hypot(x - arcCx, y - arcCy);
+          d = Math.abs(rArc - 8.0);
+        } else {
+          for (let i = 0; i < segs.length; i++) {
+            const sg = segs[i];
+            const ds = _distToSeg(x, y, sg[0], sg[1], sg[2], sg[3]);
+            if (ds < d) d = ds;
+          }
+        }
+        const edgeJitter = ((((x * 13 + y * 29 + vv * 7) & 7) - 3.5) * 0.09);
+        const hw = baseHalfW + edgeJitter;
+        if (d <= hw) {
+          const cob = ((x + ((y >> 1) * 3) + vv) % 5);
+          const mortar = (y % 3 === 0 && (x + y + vv) % 4 === 0) || (x % 4 === 1 && y % 3 === 2);
+          const col = mortar ? "#968468"
+            : cob === 0 ? "#dfd2b7"
+            : cob === 1 ? "#c6b596"
+            : cob === 2 ? "#d4c5a8"
+            : "#cbbba0";
+          pxF(g, x, y, col);
+        } else if (d <= hw + 1.15) {
+          pxF(g, x, y, (x + y < 15) ? "#ece0c6" : "#6f634c");
+        }
+      }
+    }
+    return cv;
+  });
+}
+
+// 透明底独立自然植被/林木精灵（v0.19.0：脱离整格草底，供亚格随机微偏移自由错落造景，彻底打破树林行列网格感）
+function floraPropSprite(tile, v, stock) {
+  const vv = (v || 0) & 3, st = (stock || 0) | 0;
+  return sprGet(`floraP:${tile}:${vv}:${st}`, () => {
+    const { cv, g } = sprCtx(16, 18);
+    const y0 = 2;
+    if (tile === T.TREE || tile === T.FRUIT) {
+      rectF(g, 6, y0 + 10, 4, 5, "#6b4829");
+      rectF(g, 8, y0 + 10, 2, 5, "#4c311a");
+      pxF(g, 5, y0 + 14, "#593b20"); pxF(g, 10, y0 + 14, "#4c311a");
+      fillEllipseF(g, 8, y0 + 7.2, 6.2, 5.4, "#2c5e2e");
+      fillEllipseF(g, 7.6, y0 + 6.3, 5.4, 4.6, "#3b7a3a");
+      fillEllipseF(g, 6.8, y0 + 5.2, 4.1, 3.5, "#4e9646");
+      fillEllipseF(g, 5.8, y0 + 4.0, 2.7, 2.2, "#6ab358");
+      pxF(g, 5, y0 + 3, "#8ad06e"); pxF(g, 6, y0 + 3, "#8ad06e");
+      if (tile === T.FRUIT && st > 0) {
+        const pts = [[5, y0 + 6], [10, y0 + 5], [7, y0 + 8], [11, y0 + 8], [4, y0 + 8]];
+        const cnt = Math.min(pts.length, st + 1);
+        for (let i = 0; i < cnt; i++) {
+          rectF(g, pts[i][0], pts[i][1], 2, 2, "#df3e32");
+          pxF(g, pts[i][0], pts[i][1], "#ff8870");
+        }
+      }
+    } else if (tile === T.BAMBOO) {
+      const xs = [3, 6, 9, 12];
+      for (let i = 0; i < 4; i++) {
+        const bx = xs[i], top = y0 + (i % 2 === 0 ? 1 : 2);
+        rectF(g, bx, top, 2, 14 - (top - y0), i % 2 ? "#478c44" : "#5ca653");
+        rectF(g, bx + 1, top, 1, 14 - (top - y0), "#356e34");
+        for (let ny = top + 3; ny < y0 + 13; ny += 4) rectF(g, bx, ny, 2, 1, "#8ed07c");
+      }
+      rectF(g, 2, y0 + 2, 3, 1, "#7cc46b"); rectF(g, 7, y0, 4, 1, "#8ed07c");
+      rectF(g, 11, y0 + 3, 3, 1, "#7cc46b");
+      rectF(g, 8, y0 + 12, 2, 3, "#c49a52"); pxF(g, 8, y0 + 11, "#dfc078");
+    } else if (tile === T.BERRY) {
+      fillEllipseF(g, 8, y0 + 9.5, 5.4, 4.0, "#2f6834");
+      fillEllipseF(g, 7.5, y0 + 8.6, 4.4, 3.2, "#438844");
+      fillEllipseF(g, 6.8, y0 + 7.6, 2.8, 2.0, "#5ea856");
+      if (st > 0) {
+        const bpts = [[5, y0 + 8], [9, y0 + 7], [7, y0 + 10], [11, y0 + 9], [4, y0 + 10]];
+        for (let i = 0; i < Math.min(bpts.length, st + 1); i++) {
+          pxF(g, bpts[i][0], bpts[i][1], i % 2 ? "#e84a5f" : "#ff6b81");
+        }
+      } else {
+        pxF(g, 6, y0 + 8, "#fff2c6"); pxF(g, 10, y0 + 9, "#fff2c6");
+      }
+    } else if (tile === T.MUSHROOM) {
+      rectF(g, 3, y0 + 11, 10, 3, "#6b4a2e"); rectF(g, 4, y0 + 11, 5, 1, "#558c46");
+      rectF(g, 5, y0 + 8, 2, 4, "#efe6d4");
+      fillEllipseF(g, 6, y0 + 7.5, 3.4, 2.0, "#d63b2f");
+      pxF(g, 5, y0 + 7, "#fff8ec"); pxF(g, 7, y0 + 7, "#fff8ec");
+      rectF(g, 10, y0 + 9, 2, 3, "#e8c266");
+      fillEllipseF(g, 11, y0 + 8.8, 2.2, 1.3, "#f4b43a");
+    } else if (tile === T.MOONBLOOM) {
+      fillEllipseF(g, 8, y0 + 11, 4.6, 2.4, "#2d6e5e");
+      pxF(g, 8, y0 + 6, "#b8f2ff");
+      rectF(g, 6, y0 + 7, 4, 3, "#7ce2ff");
+      pxF(g, 5, y0 + 8, "#a6eeff"); pxF(g, 10, y0 + 8, "#a6eeff");
+      pxF(g, 7, y0 + 9, "#a6eeff"); pxF(g, 8, y0 + 5, "#e4fbff");
+      rectF(g, 7, y0 + 7, 2, 2, "#ffe884");
+      pxF(g, 4, y0 + 5, "#bff6ff"); pxF(g, 11, y0 + 6, "#ffe884");
+    }
+    return cv;
+  });
+}
+
 
 "use strict";
 // ============ 渲染：像素 sprite 贴图 / 昼夜光影 / 视口裁剪 / 工程进度 ============
@@ -12927,30 +13228,51 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           else _nightGlows.push(px + s * 0.5, py + s * 0.4, s * 1.3, 0);
         }
       } else {
-        let spr;
+        let spr = null;
         let fi = null;
         let isPlainSea = false;
+        let inPond = false, inRiver = false;
+        const wFrame = ((wFrameBase + h * 4) | 0) % 4;
+        const isFlora = (tile === T.TREE || tile === T.FRUIT || tile === T.BAMBOO ||
+                         tile === T.BERRY || tile === T.MUSHROOM || tile === T.MOONBLOOM) &&
+                        typeof floraPropSprite === "function";
+        let floraJx = 0, floraJy = 0, floraSc = 1;
+        const tN = tileAt(x, y - 1), tS = tileAt(x, y + 1), tW = tileAt(x - 1, y), tE = tileAt(x + 1, y);
+
         if (tile === T.WATER || tile === T.DEEP) {
-          const wFrame = ((wFrameBase + h * 4) | 0) % 4;
           const wk = (hasPonds || hasRivers) && tile === T.WATER ? (x + "," + y) : null;
-          const inPond = !!(wk && hasPonds && world.ponds.has(wk));
-          const inRiver = !!(wk && !inPond && hasRivers && world.rivers.has(wk));
+          inPond = !!(wk && hasPonds && world.ponds.has(wk));
+          inRiver = !!(wk && !inPond && hasRivers && world.rivers.has(wk));
           isPlainSea = tile === T.WATER && !inPond && !inRiver;
           spr = inPond ? pondSprite(v, wFrame)
             : inRiver ? riverSprite(v, wFrame)
             : waterSprite(tile, eTier, v, wFrame);
         } else if (tile === T.BRIDGE && typeof bridgeSprite === "function") {
-          const wFrame = ((wFrameBase + h * 4) | 0) % 4;
           const deepSea = eTier <= 1;
           ctx.drawImage(waterSprite(deepSea ? T.DEEP : T.WATER, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
           const bc = nt => nt !== T.VOID && nt !== T.WATER && nt !== T.DEEP && nt !== T.CLIFF;
-          const bm = (bc(tileAt(x, y - 1)) ? 1 : 0) | (bc(tileAt(x, y + 1)) ? 2 : 0) |
-                     (bc(tileAt(x - 1, y)) ? 4 : 0) | (bc(tileAt(x + 1, y)) ? 8 : 0);
+          const bm = (bc(tN) ? 1 : 0) | (bc(tS) ? 2 : 0) | (bc(tW) ? 4 : 0) | (bc(tE) ? 8 : 0);
           const hasLamp = ((x + y) & 3) === 0 && bm > 0;
           spr = bridgeSprite(bm, deepSea, hasLamp, night > 0.25);
           if (collectGlow && hasLamp && _nightGlows.length < 220) {
             _nightGlows.push(px + s * 0.5, py + s * 0.35, s * 1.15, 0);
           }
+        } else if (tile === T.PATH && typeof roadOrganicSprite === "function") {
+          const rc = nt => nt === T.PATH || nt === T.BRIDGE || nt === T.GATE || nt === T.DOCK ||
+                           nt === T.HOUSE || nt === T.MARKET || nt === T.MUSEUM || nt === T.PARK_GATE;
+          const om = (rc(tN) ? 1 : 0) | (rc(tS) ? 2 : 0) | (rc(tW) ? 4 : 0) | (rc(tE) ? 8 : 0);
+          let dm = 0;
+          if (!(om & 1) && !(om & 4) && rc(tileAt(x - 1, y - 1))) dm |= 1;
+          if (!(om & 1) && !(om & 8) && rc(tileAt(x + 1, y - 1))) dm |= 2;
+          if (!(om & 2) && !(om & 4) && rc(tileAt(x - 1, y + 1))) dm |= 4;
+          if (!(om & 2) && !(om & 8) && rc(tileAt(x + 1, y + 1))) dm |= 8;
+          spr = roadOrganicSprite(om, dm, eTier, v);
+        } else if (isFlora) {
+          // 底层先铺连续草甸，再将树冠/灌丛/奇花按亚格微偏移绘制，彻底消除森林与花丛的行列网格感
+          spr = tileSprite(T.GRASS, eTier, v);
+          floraJx = (hash2(x * 31 + 7, y * 17 + 3) - 0.5) * 0.30 * s;
+          floraJy = (hash2(x * 19 + 11, y * 41 + 5) - 0.5) * 0.24 * s;
+          floraSc = 0.94 + hash2(x * 23 + 13, y * 29 + 9) * 0.14;
         } else if (tile === T.BERRY || tile === T.FRUIT) {
           spr = propSprite(tile === T.BERRY ? "berry" : "fruit", eTier, v, world.berryStock.get(x + "," + y) || 0);
         } else if (tile === T.FARM) {
@@ -12962,12 +13284,53 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
         ctx.drawImage(spr, px, py, s + 0.5, s + 0.5);
 
-        // 树木与山峰昼间斜影（v0.9.0：林海与山脊立体感）
+        // v0.19.0 陆地岬角与沙草交界有机圆弧削角（在树冠叠加前先削圆底层半岛陆角）
+        if (s >= 7 && typeof organicCornerSprite === "function" &&
+            (tile === T.SAND || tile === T.GRASS || isFlora)) {
+          const isW = nt => nt === T.WATER || nt === T.DEEP;
+          const wN = isW(tN), wS = isW(tS), wW = isW(tW), wE = isW(tE);
+          if ((wN || wS) && (wW || wE)) {
+            const isInlandW = (wx2, wy2) => {
+              if (tileAt(wx2, wy2) !== T.WATER) return false;
+              const k2 = wx2 + "," + wy2;
+              return (hasPonds && world.ponds.has(k2)) || (hasRivers && world.rivers.has(k2));
+            };
+            if (wN && wW) ctx.drawImage(organicCornerSprite(isInlandW(x, y - 1) && isInlandW(x - 1, y) ? "head_pond" : "head_water", 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (wN && wE) ctx.drawImage(organicCornerSprite(isInlandW(x, y - 1) && isInlandW(x + 1, y) ? "head_pond" : "head_water", 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (wS && wW) ctx.drawImage(organicCornerSprite(isInlandW(x, y + 1) && isInlandW(x - 1, y) ? "head_pond" : "head_water", 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (wS && wE) ctx.drawImage(organicCornerSprite(isInlandW(x, y + 1) && isInlandW(x + 1, y) ? "head_pond" : "head_water", 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+          }
+          if (tile === T.SAND) {
+            const isGr = nt => nt === T.GRASS || nt === T.TREE || nt === T.FRUIT || nt === T.BAMBOO || nt === T.BERRY || nt === T.PATH;
+            const gN = isGr(tN), gS = isGr(tS), gW = isGr(tW), gE = isGr(tE);
+            if (gN && gW) ctx.drawImage(organicCornerSprite("dune_grass", 0, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (gN && gE) ctx.drawImage(organicCornerSprite("dune_grass", 1, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (gS && gW) ctx.drawImage(organicCornerSprite("dune_grass", 2, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (gS && gE) ctx.drawImage(organicCornerSprite("dune_grass", 3, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+          } else {
+            const sN = tN === T.SAND, sS = tS === T.SAND, sW = tW === T.SAND, sE = tE === T.SAND;
+            if (sN && sW) ctx.drawImage(organicCornerSprite("head_sand", 0, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (sN && sE) ctx.drawImage(organicCornerSprite("head_sand", 1, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (sS && sW) ctx.drawImage(organicCornerSprite("head_sand", 2, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+            if (sS && sE) ctx.drawImage(organicCornerSprite("head_sand", 3, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+          }
+        }
+
+        // 树木与山峰昼间斜影（v0.9.0；v0.19.0 随林木亚格偏移同步移动）
         if (castSunShadow && (tile === T.TREE || tile === T.FRUIT || tile === T.MOUNTAIN)) {
           ctx.fillStyle = sunShadowCol;
           const syOff = tile === T.MOUNTAIN ? 0.76 : 0.72;
-          ctx.fillRect(px + s * 0.2 + sunShiftX, py + s * syOff, s * 0.62, s * 0.2);
+          ctx.fillRect(px + floraJx + s * 0.2 + sunShiftX, py + floraJy + s * syOff, s * 0.62, s * 0.2);
         }
+        // v0.19.0 叠加透明底错落植被精灵（16×18 树冠/果树/竹林/浆果/双菌/月光莲）
+        if (isFlora) {
+          const st = (tile === T.BERRY || tile === T.FRUIT) ? (world.berryStock.get(x + "," + y) || 0) : 0;
+          const fspr = floraPropSprite(tile, v, st);
+          const fw = (s + 0.5) * floraSc;
+          const fh = fw * (18 / 16);
+          ctx.drawImage(fspr, px + (s - fw) * 0.5 + floraJx, py + s - fh + floraJy, fw, fh);
+        }
+
         // 跨海木桥水下桥影与倒影（v0.9.0）
         if (tile === T.BRIDGE && s >= 8) {
           ctx.fillStyle = "rgba(10,26,46,0.28)";
@@ -13022,7 +13385,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         } else if (curSeason === "autumn") {
           if ((tile === T.TREE || tile === T.FRUIT) && s >= 6 &&
               typeof autumnCapSprite === "function" && hash2(x * 53 + 19, y * 97 + 5) < 0.68) {
-            ctx.drawImage(autumnCapSprite((v + ((x + y) & 1)) % 3), px, py, s + 0.5, s + 0.5);
+            ctx.drawImage(autumnCapSprite((v + ((x + y) & 1)) % 3), px + floraJx, py + floraJy, s + 0.5, s + 0.5);
           } else if (tile === T.FARM && (!fi || fi.crop !== "coffee")) {
             ctx.fillStyle = "rgba(236,178,62,0.18)";
             ctx.fillRect(px + s * 0.06, py + s * 0.06, s * 0.88, s * 0.88);
@@ -13049,15 +13412,16 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
         // 月光花夜间幽蓝荧光与码头港湾夜航灯火登记（v0.18.0）
         if (collectGlow && _nightGlows.length < 220) {
-          if (tile === T.MOONBLOOM) _nightGlows.push(px + s * 0.5, py + s * 0.5, s * 1.25, 1);
+          if (tile === T.MOONBLOOM) _nightGlows.push(px + floraJx + s * 0.5, py + floraJy + s * 0.5, s * 1.25, 1);
           else if (tile === T.DOCK) _nightGlows.push(px + s * 0.5, py + s * 0.42, s * 1.35, 0);
         }
 
-        // 2.5D 立体沙盘海岸浅滩礁架与海岸浪花（v0.11.0：北岸水下台阶暗影 + 碧青浅湾透光 + 拍岸浪沫；v0.18.0 复用 landMask&1 省 4 次 tileAt）
+        // 2.5D 立体沙盘海岸浅滩礁架、拍岸浪沫与 Marching-Squares 有机圆弧内湾（v0.11.0 → v0.19.0）
         if ((tile === T.WATER || tile === T.DEEP) && s >= 6) {
+          const nbs4 = [tN, tS, tW, tE];
           let landMask = 0;
           for (let d = 0; d < 4; d++) {
-            const nb = neighborTile(x, y, d);
+            const nb = nbs4[d];
             if (nb !== T.VOID && nb !== T.WATER && nb !== T.DEEP && nb !== T.BRIDGE) {
               landMask |= (1 << d);
             }
@@ -13074,33 +13438,36 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
             for (let d = 0; d < 4; d++) {
               if (landMask & (1 << d)) ctx.drawImage(foamSprite(d), px, py, s + 0.5, s + 0.5);
             }
+            if (s >= 7 && typeof organicCornerSprite === "function") {
+              const coveKind = (a, b) => (inPond || inRiver) ? "cove_pond"
+                : (a === T.SAND || b === T.SAND) ? "cove_sand" : "cove_grass";
+              if ((landMask & 1) && (landMask & 4)) ctx.drawImage(organicCornerSprite(coveKind(tN, tW), 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              if ((landMask & 1) && (landMask & 8)) ctx.drawImage(organicCornerSprite(coveKind(tN, tE), 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              if ((landMask & 2) && (landMask & 4)) ctx.drawImage(organicCornerSprite(coveKind(tS, tW), 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              if ((landMask & 2) && (landMask & 8)) ctx.drawImage(organicCornerSprite(coveKind(tS, tE), 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            }
+          } else if (tile === T.DEEP && s >= 7 && typeof organicCornerSprite === "function") {
+            if (tN === T.WATER && tW === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tN === T.WATER && tE === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tS === T.WATER && tW === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tS === T.WATER && tE === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
           }
         }
-        // 石板大道四邻自动收边路缘石（v0.11.0：相邻道路无缝融为长街，非道路侧描立体路肩）
-        if (tile === T.PATH && s >= 9) {
-          const isRd = nt => nt === T.PATH || nt === T.BRIDGE;
-          const bSz = Math.max(1, s * 0.08);
-          if (!isRd(tileAt(x, y - 1))) { ctx.fillStyle = "rgba(248,238,216,0.34)"; ctx.fillRect(px, py, s + 0.5, bSz); }
-          if (!isRd(tileAt(x, y + 1))) { ctx.fillStyle = "rgba(78,64,46,0.34)"; ctx.fillRect(px, py + s - bSz, s + 0.5, bSz); }
-          if (!isRd(tileAt(x - 1, y))) { ctx.fillStyle = "rgba(248,238,216,0.24)"; ctx.fillRect(px, py, bSz, s + 0.5); }
-          if (!isRd(tileAt(x + 1, y))) { ctx.fillStyle = "rgba(78,64,46,0.28)"; ctx.fillRect(px + s - bSz, py, bSz, s + 0.5); }
-        }
         // 悬崖山脚环境光遮蔽（AO 投影）
-        if (s >= 8 && tile !== T.CLIFF && tile !== T.MOUNTAIN && tileAt(x, y - 1) === T.CLIFF) {
+        if (s >= 8 && tile !== T.CLIFF && tile !== T.MOUNTAIN && tN === T.CLIFF) {
           ctx.fillStyle = "rgba(14,20,34,0.24)";
           ctx.fillRect(px, py, s + 0.5, Math.max(1.5, s * 0.2));
         }
         // 草地→沙滩抖动过渡
         if (tile === T.SAND && s >= 8) {
+          const nbs4 = [tN, tS, tW, tE];
           for (let d = 0; d < 4; d++) {
-            if (neighborTile(x, y, d) === T.GRASS) ctx.drawImage(ditherSprite(d), px, py, s + 0.5, s + 0.5);
+            if (nbs4[d] === T.GRASS) ctx.drawImage(ditherSprite(d), px, py, s + 0.5, s + 0.5);
           }
         }
         // 瀑布：水域紧邻悬崖时画流动水帘
         if ((tile === T.WATER || tile === T.DEEP) && s >= 8) {
-          let nearCliff = false;
-          for (let d = 0; d < 4; d++) if (neighborTile(x, y, d) === T.CLIFF) { nearCliff = true; break; }
-          if (nearCliff) {
+          if (tN === T.CLIFF || tS === T.CLIFF || tW === T.CLIFF || tE === T.CLIFF) {
             const ph2 = (t * 2.2 + h * 5) % 1;
             ctx.fillStyle = `rgba(240,248,255,${0.58 - ph2 * 0.3})`;
             for (let i = 0; i < 3; i++) {
@@ -13131,8 +13498,11 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
               ctx.drawImage(iceSprite(dv), px + s * 0.3, py + s * 0.3, s * 0.4, s * 0.4);
             else if (tile === T.GRASS && roll < gate * (SIM.CLIMATE.SNOW_P || 0.28))
               ctx.drawImage(snowPatchSprite(dv), px + s * 0.28, py + s * 0.28, s * 0.44, s * 0.44);
-            else if ((tile === T.MOUNTAIN || tile === T.TREE) && roll < gate * (SIM.CLIMATE.SNOW_P || 0.28))
-              ctx.drawImage(snowCapSprite(dv), px + s * 0.2, py + s * 0.04, s * 0.6, s * 0.42);
+            else if ((tile === T.MOUNTAIN || tile === T.TREE) && roll < gate * (SIM.CLIMATE.SNOW_P || 0.28)) {
+              const sjx = tile === T.TREE ? (hash2(x * 31 + 7, y * 17 + 3) - 0.5) * 0.30 * s : 0;
+              const sjy = tile === T.TREE ? (hash2(x * 19 + 11, y * 41 + 5) - 0.5) * 0.24 * s : 0;
+              ctx.drawImage(snowCapSprite(dv), px + sjx + s * 0.2, py + sjy + s * 0.04, s * 0.6, s * 0.42);
+            }
           } else if (cl === "drought" && (tile === T.GRASS || tile === T.SAND) &&
                      roll < gate * (SIM.CLIMATE.DRY_P || 0.3) * (tile === T.SAND ? 0.5 : 1)) {
             const dv = (hash2(x * 73 + 47, y * 151) * 3) | 0;

@@ -1832,19 +1832,13 @@ function _relocateWildFish(x, y) {
 }
 
 // 自然作用（零 rand 确定性 hash2）：沿岸泥沙淤积（DEEP→WATER）与外海洋流/台风冲刷加深（WATER→DEEP）
-let _seaChunkKeys = null, _seaChunkRef = null, _seaChunkSize = -1;
 function seaMorphTick() {
-  if (!_seaChunkKeys || world.chunks !== _seaChunkRef || world.chunks.size !== _seaChunkSize) {
-    _seaChunkKeys = [...world.chunks.keys()];
-    _seaChunkRef = world.chunks;
-    _seaChunkSize = world.chunks.size;
-  }
-  const keys = _seaChunkKeys;
+  const keys = [...world.chunks.keys()];
   if (!keys.length) return;
   const slot = Math.max(1, Math.floor(world.time / (SIM.SEA_MORPH_INTERVAL || 6)));
   let morphed = 0;
   const tryCell = (x, y, salt, stormBias) => {
-    if (morphed >= 3) return;
+    if (morphed >= 6) return;
     const t = tileAt(x, y);
     if (t !== T.WATER && t !== T.DEEP) return;
     if (_seaTileProtected(x, y, false)) return;
@@ -1877,7 +1871,8 @@ function seaMorphTick() {
         if (typeof recordSeaFlash === "function") recordSeaFlash(x, y, "dredge");
         logThrottled("台风巨浪掏蚀海床，一片外缘浅滩被冲刷为深海。", 45);
         morphed++;
-      } else if (!inStorm && landN === 0 && (deepN >= 3 || (deepN >= 2 && waterN <= 1)) && roll < (SIM.SEA_SCOUR_CHANCE || 0.14)) {
+      } else if (!inStorm && landN === 0 && (deepN >= 3 || (deepN >= 2 && waterN <= 1)) &&
+                 roll < (deepN === 4 ? Math.max(0.32, SIM.SEA_SCOUR_CHANCE || 0.14) : (SIM.SEA_SCOUR_CHANCE || 0.14))) {
         _relocateWildFish(x, y);
         setTile(x, y, T.DEEP);
         world.seaScourCount = (world.seaScourCount || 0) + 1;
@@ -1895,19 +1890,23 @@ function seaMorphTick() {
       if (ox * ox + oy * oy <= sr * sr) tryCell(sx + ox, sy + oy, k + 90, true);
     }
   }
+  const maxM = 6;
   const nKeys = keys.length;
   const sampleChunks = Math.min(nKeys, 16);
-  for (let ci = 0; ci < sampleChunks && morphed < 3; ci++) {
+  for (let ci = 0; ci < sampleChunks && morphed < maxM; ci++) {
     const ck = keys[(slot * 5 + ci) % nKeys];
     const ch = world.chunks.get(ck);
     if (!ch || !ch.gen) continue;
     const p = ck.indexOf(",");
     const bx = (+ck.slice(0, p)) * CHUNK, by = (+ck.slice(p + 1)) * CHUNK;
-    for (let r = 0; r < 2 && morphed < 3; r++) {
+    let chunkMorphed = 0;
+    for (let r = 0; r < 2 && morphed < maxM && chunkMorphed < 2; r++) {
       const ly = (slot * 2 + ((slot / nKeys) | 0) * 3 + r) & (CHUNK - 1);
-      for (let c0 = 0; c0 < CHUNK && morphed < 3; c0++) {
+      for (let c0 = 0; c0 < CHUNK && morphed < maxM && chunkMorphed < 2; c0++) {
         const lx = (c0 * 7 + slot) & (CHUNK - 1);
+        const beforeM = morphed;
         tryCell(bx + lx, by + ly, ci * 64 + r * 32 + c0, false);
+        if (morphed > beforeM) chunkMorphed++;
       }
     }
   }

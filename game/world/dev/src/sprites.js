@@ -2737,3 +2737,213 @@ function bridgeSprite(mask, deep, lamp, lit) {
     return cv;
   });
 }
+
+// ============ v0.19.0 方案 A：Marching-Squares 有机圆弧海岸/河湾、八向蜿蜒石板路与透明植被树冠 ============
+
+// 点到线段最短欧氏距离（供八向有机弯道胶囊体光栅化使用）
+function _distToSeg(px, py, ax, ay, bx, by) {
+  const vx = bx - ax, vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  if (len2 < 1e-6) return Math.hypot(px - ax, py - ay);
+  let t = ((px - ax) * vx + (py - ay) * vy) / len2;
+  if (t < 0) t = 0; else if (t > 1) t = 1;
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
+
+// 有机地形转角圆弧贴片（cornerIdx: 0=NW, 1=NE, 2=SW, 3=SE）
+// 内凹湾（cove_*）填补水格/沙格的 90° 死角为圆润海湾/河湾；外凸岬角（head_*）削圆伸入水域的方块陆角
+function organicCornerSprite(kind, cornerIdx, eTier, v, wFrame) {
+  const wf = (wFrame || 0) & 3;
+  const et = eTier | 0, vv = (v || 0) & 3, ci = cornerIdx & 3;
+  return sprGet(`orgC:${kind}:${ci}:${et}:${vv}:${wf}`, () => {
+    const { cv, g } = sprCtx(16, 16);
+    const ef = (ELEV_TIERS[et] || 1.0) * [0.95, 0.98, 1.0, 1.03][vv];
+    const sandHex = TILE_META[T.SAND].color;
+    const sandBase = shadeHex(sandHex, ef);
+    const sandHi = shadeHex(sandHex, ef * 1.06);
+    const sandWet = shadeHex(sandHex, ef * 0.84);
+    const grassHex = TILE_META[T.GRASS].color;
+    const grassBase = shadeHex(grassHex, ef);
+    const grassHi = shadeHex(grassHex, ef * 1.08);
+    const grassDk = shadeHex(grassHex, ef * 0.85);
+    const seaCols = ["#1e6aa8", "#2373b4", "#1b629d", "#2679bc"];
+    const seaBase = seaCols[(wf + vv) & 3];
+
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const dx = (ci & 1) ? (15 - x) : x;
+        const dy = (ci & 2) ? (15 - y) : y;
+        if (dx > 9 || dy > 9) continue;
+        const wob = Math.sin((dx - dy) * 0.65 + vv * 1.5) * 0.45;
+
+        if (kind === "cove_sand") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 5.8) pxF(g, x, y, ((x + y) & 3) === 0 ? sandHi : sandBase);
+          else if (r <= 6.9) pxF(g, x, y, sandWet);
+          else if (r <= 8.1) pxF(g, x, y, ((dx + dy + wf) & 1) === 0 ? "#e8fbff" : "#4cc8c6");
+        } else if (kind === "cove_grass") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 5.2) pxF(g, x, y, ((x * 3 + y) & 3) === 0 ? grassHi : grassBase);
+          else if (r <= 6.5) pxF(g, x, y, sandWet);
+          else if (r <= 7.7) pxF(g, x, y, ((dx + dy + wf) & 1) === 0 ? "#e2f9ff" : "#48c2c0");
+        } else if (kind === "cove_pond") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 5.5) pxF(g, x, y, ((x + y) & 1) ? grassBase : grassHi);
+          else if (r <= 6.7) pxF(g, x, y, "#6e8b66");
+        } else if (kind === "cove_shoal") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 6.6) pxF(g, x, y, ((x + y + wf) & 3) === 0 ? "#2e88c8" : seaBase);
+        } else if (kind === "dune_grass") {
+          const r = Math.hypot(dx, dy) + wob;
+          if (r <= 6.0) pxF(g, x, y, ((x * 5 + y) & 3) === 0 ? grassHi : ((x + y) & 3) === 1 ? grassDk : grassBase);
+          else if (r <= 7.0 && ((x + y) & 1) === 0) pxF(g, x, y, grassDk);
+        } else if (dx < 8 && dy < 8) {
+          // 外凸岬角削圆：以 (7.5, 7.5) 为圆心向角点 (0,0) 裁切圆弧
+          const cx = 7.5 - dx, cy = 7.5 - dy;
+          const dOut = Math.hypot(cx, cy) - wob * 0.8;
+          if (kind === "head_water") {
+            if (dOut > 8.3) pxF(g, x, y, ((x + y + wf) & 3) === 0 ? "#3088c8" : seaBase);
+            else if (dOut > 7.2) pxF(g, x, y, ((dx + dy + wf) & 1) === 0 ? "#eefcff" : "#4cc8c6");
+            else if (dOut > 6.3) pxF(g, x, y, sandWet);
+          } else if (kind === "head_pond") {
+            if (dOut > 7.9) pxF(g, x, y, ((x + y + wf) & 1) ? "#278386" : "#2f9496");
+            else if (dOut > 6.9) pxF(g, x, y, "#6e8b66");
+          } else if (kind === "head_sand") {
+            if (dOut > 7.2) pxF(g, x, y, ((x + y) & 3) === 0 ? sandHi : sandBase);
+          }
+        }
+      }
+    }
+    return cv;
+  });
+}
+
+// 八向自动曲率衔接的有机蜿蜒石板路（orthoMask: N=1,S=2,W=4,E=8; diagMask: NW=1,NE=2,SW=4,SE=8）
+function roadOrganicSprite(orthoMask, diagMask, eTier, v) {
+  const om = orthoMask & 15, dm = diagMask & 15, et = eTier | 0, vv = (v || 0) & 3;
+  return sprGet(`orgRd:${om}:${dm}:${et}:${vv}`, () => {
+    const { cv, g } = sprCtx(16, 16);
+    // 底层铺自然草甸，使路面两侧自然露出圆润草肩而非填满 16×16 方块
+    g.drawImage(tileSprite(T.GRASS, et, vv), 0, 0);
+
+    const n = (om & 1) !== 0, s = (om & 2) !== 0, w = (om & 4) !== 0, e = (om & 8) !== 0;
+    const nw = (dm & 1) !== 0, ne = (dm & 2) !== 0, sw = (dm & 4) !== 0, se = (dm & 8) !== 0;
+    const segs = [];
+    if (n) segs.push([7.5, 7.5, 7.5, -1.5]);
+    if (s) segs.push([7.5, 7.5, 7.5, 16.5]);
+    if (w) segs.push([7.5, 7.5, -1.5, 7.5]);
+    if (e) segs.push([7.5, 7.5, 16.5, 7.5]);
+    if (nw) segs.push([7.5, 7.5, -1.0, -1.0]);
+    if (ne) segs.push([7.5, 7.5, 16.0, -1.0]);
+    if (sw) segs.push([7.5, 7.5, -1.0, 16.0]);
+    if (se) segs.push([7.5, 7.5, 16.0, 16.0]);
+
+    // 90° 单弯道用圆弧切线柔化拐角（告别直角折棍）
+    const isElbow = segs.length === 2 && ((n && e) || (n && w) || (s && e) || (s && w));
+    let arcCx = 0, arcCy = 0;
+    if (isElbow) {
+      arcCx = e ? 15.5 : -0.5;
+      arcCy = s ? 15.5 : -0.5;
+    }
+
+    const deg = segs.length;
+    const baseHalfW = deg >= 3 ? 5.1 : deg === 0 ? 4.8 : 4.3;
+
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        let d = Math.hypot(x - 7.5, y - 7.5);
+        if (isElbow) {
+          const rArc = Math.hypot(x - arcCx, y - arcCy);
+          d = Math.abs(rArc - 8.0);
+        } else {
+          for (let i = 0; i < segs.length; i++) {
+            const sg = segs[i];
+            const ds = _distToSeg(x, y, sg[0], sg[1], sg[2], sg[3]);
+            if (ds < d) d = ds;
+          }
+        }
+        const edgeJitter = ((((x * 13 + y * 29 + vv * 7) & 7) - 3.5) * 0.09);
+        const hw = baseHalfW + edgeJitter;
+        if (d <= hw) {
+          const cob = ((x + ((y >> 1) * 3) + vv) % 5);
+          const mortar = (y % 3 === 0 && (x + y + vv) % 4 === 0) || (x % 4 === 1 && y % 3 === 2);
+          const col = mortar ? "#968468"
+            : cob === 0 ? "#dfd2b7"
+            : cob === 1 ? "#c6b596"
+            : cob === 2 ? "#d4c5a8"
+            : "#cbbba0";
+          pxF(g, x, y, col);
+        } else if (d <= hw + 1.15) {
+          pxF(g, x, y, (x + y < 15) ? "#ece0c6" : "#6f634c");
+        }
+      }
+    }
+    return cv;
+  });
+}
+
+// 透明底独立自然植被/林木精灵（v0.19.0：脱离整格草底，供亚格随机微偏移自由错落造景，彻底打破树林行列网格感）
+function floraPropSprite(tile, v, stock) {
+  const vv = (v || 0) & 3, st = (stock || 0) | 0;
+  return sprGet(`floraP:${tile}:${vv}:${st}`, () => {
+    const { cv, g } = sprCtx(16, 18);
+    const y0 = 2;
+    if (tile === T.TREE || tile === T.FRUIT) {
+      rectF(g, 6, y0 + 10, 4, 5, "#6b4829");
+      rectF(g, 8, y0 + 10, 2, 5, "#4c311a");
+      pxF(g, 5, y0 + 14, "#593b20"); pxF(g, 10, y0 + 14, "#4c311a");
+      fillEllipseF(g, 8, y0 + 7.2, 6.2, 5.4, "#2c5e2e");
+      fillEllipseF(g, 7.6, y0 + 6.3, 5.4, 4.6, "#3b7a3a");
+      fillEllipseF(g, 6.8, y0 + 5.2, 4.1, 3.5, "#4e9646");
+      fillEllipseF(g, 5.8, y0 + 4.0, 2.7, 2.2, "#6ab358");
+      pxF(g, 5, y0 + 3, "#8ad06e"); pxF(g, 6, y0 + 3, "#8ad06e");
+      if (tile === T.FRUIT && st > 0) {
+        const pts = [[5, y0 + 6], [10, y0 + 5], [7, y0 + 8], [11, y0 + 8], [4, y0 + 8]];
+        const cnt = Math.min(pts.length, st + 1);
+        for (let i = 0; i < cnt; i++) {
+          rectF(g, pts[i][0], pts[i][1], 2, 2, "#df3e32");
+          pxF(g, pts[i][0], pts[i][1], "#ff8870");
+        }
+      }
+    } else if (tile === T.BAMBOO) {
+      const xs = [3, 6, 9, 12];
+      for (let i = 0; i < 4; i++) {
+        const bx = xs[i], top = y0 + (i % 2 === 0 ? 1 : 2);
+        rectF(g, bx, top, 2, 14 - (top - y0), i % 2 ? "#478c44" : "#5ca653");
+        rectF(g, bx + 1, top, 1, 14 - (top - y0), "#356e34");
+        for (let ny = top + 3; ny < y0 + 13; ny += 4) rectF(g, bx, ny, 2, 1, "#8ed07c");
+      }
+      rectF(g, 2, y0 + 2, 3, 1, "#7cc46b"); rectF(g, 7, y0, 4, 1, "#8ed07c");
+      rectF(g, 11, y0 + 3, 3, 1, "#7cc46b");
+      rectF(g, 8, y0 + 12, 2, 3, "#c49a52"); pxF(g, 8, y0 + 11, "#dfc078");
+    } else if (tile === T.BERRY) {
+      fillEllipseF(g, 8, y0 + 9.5, 5.4, 4.0, "#2f6834");
+      fillEllipseF(g, 7.5, y0 + 8.6, 4.4, 3.2, "#438844");
+      fillEllipseF(g, 6.8, y0 + 7.6, 2.8, 2.0, "#5ea856");
+      if (st > 0) {
+        const bpts = [[5, y0 + 8], [9, y0 + 7], [7, y0 + 10], [11, y0 + 9], [4, y0 + 10]];
+        for (let i = 0; i < Math.min(bpts.length, st + 1); i++) {
+          pxF(g, bpts[i][0], bpts[i][1], i % 2 ? "#e84a5f" : "#ff6b81");
+        }
+      } else {
+        pxF(g, 6, y0 + 8, "#fff2c6"); pxF(g, 10, y0 + 9, "#fff2c6");
+      }
+    } else if (tile === T.MUSHROOM) {
+      rectF(g, 3, y0 + 11, 10, 3, "#6b4a2e"); rectF(g, 4, y0 + 11, 5, 1, "#558c46");
+      rectF(g, 5, y0 + 8, 2, 4, "#efe6d4");
+      fillEllipseF(g, 6, y0 + 7.5, 3.4, 2.0, "#d63b2f");
+      pxF(g, 5, y0 + 7, "#fff8ec"); pxF(g, 7, y0 + 7, "#fff8ec");
+      rectF(g, 10, y0 + 9, 2, 3, "#e8c266");
+      fillEllipseF(g, 11, y0 + 8.8, 2.2, 1.3, "#f4b43a");
+    } else if (tile === T.MOONBLOOM) {
+      fillEllipseF(g, 8, y0 + 11, 4.6, 2.4, "#2d6e5e");
+      pxF(g, 8, y0 + 6, "#b8f2ff");
+      rectF(g, 6, y0 + 7, 4, 3, "#7ce2ff");
+      pxF(g, 5, y0 + 8, "#a6eeff"); pxF(g, 10, y0 + 8, "#a6eeff");
+      pxF(g, 7, y0 + 9, "#a6eeff"); pxF(g, 8, y0 + 5, "#e4fbff");
+      rectF(g, 7, y0 + 7, 2, 2, "#ffe884");
+      pxF(g, 4, y0 + 5, "#bff6ff"); pxF(g, 11, y0 + 6, "#ffe884");
+    }
+    return cv;
+  });
+}

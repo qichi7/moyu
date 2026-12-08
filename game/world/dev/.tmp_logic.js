@@ -16,7 +16,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.18.0";
+const BUILD_ID = "v0.19.0";
 
 // tile 类型
 const T = {
@@ -479,8 +479,9 @@ function hash2(x, y) {
 
 
 "use strict";
-// ============ BFS 寻路（窗口制，支持无限地图/负坐标） ============
-// 窗口：以起点为中心 160×160；目标出窗视为不可达（走廊工程会逐步推进，无需跨窗寻路）
+// ============ 寻路引擎：窗口 BFS + 严格超覆盖视线拉直任意角度平滑（v0.19.0 方案 A） ============
+// 窗口：以起点为中心 160×160；先由零分配 4 向 BFS 求连通最短拓扑路径，再经无切角超覆盖视线检测
+// （Supercover LOS）拉直为任意角度连续折线，并按 ~1 格步距重采样浮点路点（保留木桥/牧门锚点与整数终点）。
 
 const PF_W = 160, PF_H = 160;
 const _pfPrev = new Int32Array(PF_W * PF_H);
@@ -490,6 +491,96 @@ const _PF_DX = [1, -1, 0, 0];
 const _PF_DY = [0, 0, 1, -1];
 const _pfChunks = new Array(49);   // 160×160 窗口至多跨 6×6 个 32×32 chunk，预留 7×7 局部网格直接寻址
 let _pfGen = 0;
+
+function _pfTileFast(wx, wy, cxBase, cyBase) {
+  const tiles = _pfChunks[((wy >> 5) - cyBase) * 7 + ((wx >> 5) - cxBase)];
+  return tiles ? tiles[(wy & 31) * 32 + (wx & 31)] : 0;
+}
+
+// 严格无切角超覆盖视线检测：确保线段 (x0+0.5,y0+0.5)→(x1+0.5,y1+0.5) 经过及擦过的全部格皆可通行，
+// 且不把木桥/牧门窄通道拉偏到水角或围栏角上，亦不越出已点亮边界旁虚空。
+function _pfHasLOS(x0, y0, x1, y1, cxBase, cyBase) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const adx = Math.abs(dx), ady = Math.abs(dy);
+  if (adx + ady <= 1) return true;
+  const n = Math.max(adx, ady) * 4;
+  let prevGx = x0, prevGy = y0;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const fx = x0 + 0.5 + dx * t;
+    const fy = y0 + 0.5 + dy * t;
+    const gx = Math.floor(fx), gy = Math.floor(fy);
+    const tl = _pfTileFast(gx, gy, cxBase, cyBase);
+    if (_WALK_LUT[tl] === 0) return false;
+    // 禁止把单格宽木桥或牧门斜拉切角
+    if ((tl === T.BRIDGE || tl === T.GATE) && adx > 0 && ady > 0) return false;
+    if (gx !== prevGx && gy !== prevGy) {
+      // 对角跨格时两侧正交肩格均须可通行（彻底杜绝贴水岸/山崖/围栏斜切穿模）
+      if (_WALK_LUT[_pfTileFast(prevGx, gy, cxBase, cyBase)] === 0) return false;
+      if (_WALK_LUT[_pfTileFast(gx, prevGy, cxBase, cyBase)] === 0) return false;
+    }
+    // 距格边过近时同步核验邻格，保证圆滑行走视觉留有安全路肩
+    const rx = fx - gx, ry = fy - gy;
+    if (rx < 0.18 && _WALK_LUT[_pfTileFast(gx - 1, gy, cxBase, cyBase)] === 0) return false;
+    if (rx > 0.82 && _WALK_LUT[_pfTileFast(gx + 1, gy, cxBase, cyBase)] === 0) return false;
+    if (ry < 0.18 && _WALK_LUT[_pfTileFast(gx, gy - 1, cxBase, cyBase)] === 0) return false;
+    if (ry > 0.82 && _WALK_LUT[_pfTileFast(gx, gy + 1, cxBase, cyBase)] === 0) return false;
+    prevGx = gx; prevGy = gy;
+  }
+  return true;
+}
+
+function _smoothAnyAnglePath(sx, sy, raw, cxBase, cyBase) {
+  const n = raw.length;
+  if (n < 2) return raw;
+  // 1. 贪心视线拉直（String-Pulling）：提取无遮挡可见折点序列
+  const knotsX = [sx], knotsY = [sy];
+  let anchorX = sx, anchorY = sy;
+  let idx = 0;
+  while (idx < n - 1) {
+    const curTl = _pfTileFast(raw[idx].x, raw[idx].y, cxBase, cyBase);
+    if (curTl === T.BRIDGE || curTl === T.GATE) {
+      knotsX.push(raw[idx].x); knotsY.push(raw[idx].y);
+      anchorX = raw[idx].x; anchorY = raw[idx].y;
+      idx++;
+      continue;
+    }
+    // 先尝试较远跳距再二分收敛，控制长路径拉直为 O(N)
+    let farthest = idx;
+    const maxLook = Math.min(n - 1, idx + 36);
+    for (let probe = idx + 1; probe <= maxLook; probe++) {
+      const p = raw[probe];
+      const pTl = _pfTileFast(p.x, p.y, cxBase, cyBase);
+      if (!_pfHasLOS(anchorX, anchorY, p.x, p.y, cxBase, cyBase)) break;
+      farthest = probe;
+      if (pTl === T.BRIDGE || pTl === T.GATE) break;
+    }
+    const chosen = raw[farthest];
+    knotsX.push(chosen.x); knotsY.push(chosen.y);
+    anchorX = chosen.x; anchorY = chosen.y;
+    idx = farthest === idx ? idx + 1 : farthest;
+  }
+  if (knotsX[knotsX.length - 1] !== raw[n - 1].x || knotsY[knotsY.length - 1] !== raw[n - 1].y) {
+    knotsX.push(raw[n - 1].x); knotsY.push(raw[n - 1].y);
+  }
+
+  // 2. 按 ~1.0 单位欧氏步长重采样浮点路点：既让小人沿 360° 任意斜角顺滑行进，
+  //    又保持 path.length 与真实路程一致（兼容骑马距离门控与地面圆润足迹点列），终点保持精确整数格
+  const out = [];
+  for (let k = 0; k < knotsX.length - 1; k++) {
+    const ax = knotsX[k], ay = knotsY[k];
+    const bx = knotsX[k + 1], by = knotsY[k + 1];
+    const dx = bx - ax, dy = by - ay;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.round(dist));
+    for (let s = 1; s < steps; s++) {
+      const r = s / steps;
+      out.push({ x: ax + dx * r, y: ay + dy * r });
+    }
+    out.push({ x: bx, y: by });
+  }
+  return out;
+}
 
 // 返回 { path, blocked, compBig }
 // blocked = 搜到过离起点最近的不可通行格（山/水/树），用于触发改造
@@ -542,7 +633,6 @@ function findPath(sx, sy, tx, ty, maxNodes) {
   while (qh < qt && nodes < maxNodes) {
     const cur = _pfQueue[qh++];
     const cr = (cur / PF_W) | 0, cc = cur - cr * PF_W;
-    const cx = wx0 + cc, cy = wy0 + cr;
     nodes++;
 
     for (let k = 0; k < 4; k++) {
@@ -570,15 +660,16 @@ function findPath(sx, sy, tx, ty, maxNodes) {
   }
   if (!found) return { path: null, blocked, compBig: qt > 41 };
 
-  const path = [];
+  const rawPath = [];
   let cur = tr * PF_W + tc;
   while (cur !== -1) {
     const cr = (cur / PF_W) | 0;
-    path.push({ x: wx0 + (cur - cr * PF_W), y: wy0 + cr });
+    rawPath.push({ x: wx0 + (cur - cr * PF_W), y: wy0 + cr });
     cur = _pfPrev[cur];
   }
-  path.pop(); // 起点不要
-  path.reverse();
+  rawPath.pop(); // 起点不要
+  rawPath.reverse();
+  const path = _smoothAnyAnglePath(sx, sy, rawPath, cxBase, cyBase);
   return { path, blocked, compBig: true };
 }
 
@@ -7669,19 +7760,13 @@ function _relocateWildFish(x, y) {
 }
 
 // 自然作用（零 rand 确定性 hash2）：沿岸泥沙淤积（DEEP→WATER）与外海洋流/台风冲刷加深（WATER→DEEP）
-let _seaChunkKeys = null, _seaChunkRef = null, _seaChunkSize = -1;
 function seaMorphTick() {
-  if (!_seaChunkKeys || world.chunks !== _seaChunkRef || world.chunks.size !== _seaChunkSize) {
-    _seaChunkKeys = [...world.chunks.keys()];
-    _seaChunkRef = world.chunks;
-    _seaChunkSize = world.chunks.size;
-  }
-  const keys = _seaChunkKeys;
+  const keys = [...world.chunks.keys()];
   if (!keys.length) return;
   const slot = Math.max(1, Math.floor(world.time / (SIM.SEA_MORPH_INTERVAL || 6)));
   let morphed = 0;
   const tryCell = (x, y, salt, stormBias) => {
-    if (morphed >= 3) return;
+    if (morphed >= 6) return;
     const t = tileAt(x, y);
     if (t !== T.WATER && t !== T.DEEP) return;
     if (_seaTileProtected(x, y, false)) return;
@@ -7714,7 +7799,8 @@ function seaMorphTick() {
         if (typeof recordSeaFlash === "function") recordSeaFlash(x, y, "dredge");
         logThrottled("台风巨浪掏蚀海床，一片外缘浅滩被冲刷为深海。", 45);
         morphed++;
-      } else if (!inStorm && landN === 0 && (deepN >= 3 || (deepN >= 2 && waterN <= 1)) && roll < (SIM.SEA_SCOUR_CHANCE || 0.14)) {
+      } else if (!inStorm && landN === 0 && (deepN >= 3 || (deepN >= 2 && waterN <= 1)) &&
+                 roll < (deepN === 4 ? Math.max(0.32, SIM.SEA_SCOUR_CHANCE || 0.14) : (SIM.SEA_SCOUR_CHANCE || 0.14))) {
         _relocateWildFish(x, y);
         setTile(x, y, T.DEEP);
         world.seaScourCount = (world.seaScourCount || 0) + 1;
@@ -7732,19 +7818,23 @@ function seaMorphTick() {
       if (ox * ox + oy * oy <= sr * sr) tryCell(sx + ox, sy + oy, k + 90, true);
     }
   }
+  const maxM = 6;
   const nKeys = keys.length;
   const sampleChunks = Math.min(nKeys, 16);
-  for (let ci = 0; ci < sampleChunks && morphed < 3; ci++) {
+  for (let ci = 0; ci < sampleChunks && morphed < maxM; ci++) {
     const ck = keys[(slot * 5 + ci) % nKeys];
     const ch = world.chunks.get(ck);
     if (!ch || !ch.gen) continue;
     const p = ck.indexOf(",");
     const bx = (+ck.slice(0, p)) * CHUNK, by = (+ck.slice(p + 1)) * CHUNK;
-    for (let r = 0; r < 2 && morphed < 3; r++) {
+    let chunkMorphed = 0;
+    for (let r = 0; r < 2 && morphed < maxM && chunkMorphed < 2; r++) {
       const ly = (slot * 2 + ((slot / nKeys) | 0) * 3 + r) & (CHUNK - 1);
-      for (let c0 = 0; c0 < CHUNK && morphed < 3; c0++) {
+      for (let c0 = 0; c0 < CHUNK && morphed < maxM && chunkMorphed < 2; c0++) {
         const lx = (c0 * 7 + slot) & (CHUNK - 1);
+        const beforeM = morphed;
         tryCell(bx + lx, by + ly, ci * 64 + r * 32 + c0, false);
+        if (morphed > beforeM) chunkMorphed++;
       }
     }
   }
