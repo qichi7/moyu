@@ -11,9 +11,13 @@ const logic = logicFiles.map(read).join("\n\n");
 const render = read("audio.js") + "\n\n" + read("sprites.js") + "\n\n" + read("render.js") + "\n\n" + read("demo.js");
 const main = read("main.js");
 
+const cfgSrc = read("config.js");
+const buildIdMatch = cfgSrc.match(/const\s+BUILD_ID\s*=\s*"([^"]+)"/);
+const buildId = buildIdMatch ? buildIdMatch[1] : ("v" + require("./package.json").version);
+
 const tpl = fs.readFileSync(path.join(root, "template.html"), "utf8");
 const out = tpl
-  .replace("__BUILD_ID__", "v" + require("./package.json").version)
+  .replace(/__BUILD_ID__/g, buildId)
   .replace("/*__LOGIC__*/", logic)
   .replace("/*__RENDER__*/", render)
   .replace("/*__MAIN__*/", main);
