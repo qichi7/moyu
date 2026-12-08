@@ -54,8 +54,8 @@ function saveSerialize() {
     })),
     farms: world.farms,
     pastures: world.pastures,
-    roadNodes: world.roadNodes.map(n => ({ id: n.id, x: n.x, y: n.y })),
-    roadEdges: world.roadEdges.map(e => ({ id: e.id, a: e.a, b: e.b, traffic: e.traffic, lamp: !!e.lamp })),
+    roadNodes: world.roadNodes.map(n => ({ id: n.id, x: n.x, y: n.y, hub: !!n.hub, pinned: !!n.pinned })),
+    roadEdges: world.roadEdges.map(e => ({ id: e.id, a: e.a, b: e.b, traffic: e.traffic, lamp: !!e.lamp, ford: e.ford || null })),
     bridges: world.bridges,
     tasks: world.tasks.filter(t => !t.done).map(t => {
       const m = t.meta || {};
@@ -182,7 +182,7 @@ function saveDeserialize(jsonStr) {
   // 重建渴望路径图与双向邻接引用
   const nodeById = new Map();
   world.roadNodes = (d.roadNodes || []).map(n => {
-    const nd = { id: n.id, x: n.x, y: n.y, neighbors: [] };
+    const nd = { id: n.id, x: n.x, y: n.y, hub: !!n.hub, pinned: !!n.pinned, neighbors: [] };
     nodeById.set(nd.id, nd);
     return nd;
   });
@@ -192,7 +192,7 @@ function saveDeserialize(jsonStr) {
     if (!nA || !nB) continue;
     nA.neighbors.push(nB);
     nB.neighbors.push(nA);
-    world.roadEdges.push({ id: e.id, a: e.a, b: e.b, nA, nB, traffic: e.traffic, lamp: !!e.lamp });
+    world.roadEdges.push({ id: e.id, a: e.a, b: e.b, nA, nB, traffic: e.traffic, lamp: !!e.lamp, ford: e.ford || null });
   }
   resetRoadIndex();
 

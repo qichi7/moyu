@@ -122,7 +122,8 @@ class Creature {
         const spd = (meta.speed || 0.9) * dt;
         const nx = this.x + (dx / dist) * Math.min(dist, spd);
         const ny = this.y + (dy / dist) * Math.min(dist, spd);
-        if (this.habitatValid(nx, ny)) {
+        const checkHab = meta.flier || (((this.id + ((world.time * 4) | 0)) & 3) !== 0) || this.habitatValid(nx, ny);
+        if (checkHab) {
           this.x = nx;
           this.y = ny;
           faceTurn(this, dx, dy, dt);
@@ -286,8 +287,8 @@ class Agent {
 
     // 贴近未知星渊边缘时主动揭示有机透镜视野
     this._revealCd -= dt;
-    if (this._revealCd <= 0) {
-      this._revealCd = 1.4;
+    if (this._revealCd <= 0 && (this._revX === undefined || Math.hypot(this.x - this._revX, this.y - this._revY) > 2.8)) {
+      this._revealCd = 1.8; this._revX = this.x; this._revY = this.y;
       for (let a = 0; a < 6; a++) {
         const ang = a * (Math.PI / 3);
         const px = this.x + Math.cos(ang) * 4.5, py = this.y + Math.sin(ang) * 4.5;
@@ -416,7 +417,8 @@ class Agent {
     let dx = wp.x - this.x, dy = wp.y - this.y;
     const dist = Math.hypot(dx, dy);
 
-    const roadMul = roadSpeedMulAt(this.x, this.y);
+    if (this._rdMul === undefined || (((this.id + ((world.time * 4) | 0)) & 3) === 0)) this._rdMul = roadSpeedMulAt(this.x, this.y);
+    const roadMul = this._rdMul;
     const mountMul = this.mount ? SIM.RIDE_SPEED_FACTOR : 1.0;
     const drunkMul = this.drunkT > 0 ? 0.68 : 1.0;
     const step = this.speed * roadMul * mountMul * drunkMul * dt;
@@ -628,7 +630,7 @@ class Agent {
       const ang = rand() * Math.PI * 2;
       const dist = 6 + rand() * 10;
       const ex = this.x + Math.cos(ang) * dist, ey = this.y + Math.sin(ang) * dist;
-      if (this.goTo(ex, ey, () => {
+      if (isWalkablePoint(ex, ey) && canWalkSegment(this.x, this.y, ex, ey) && this.goTo(ex, ey, () => {
         revealLens(this.x, this.y, 15 + (hasHousedRelic("reveal") ? 3 : 0));
         this.state = "idle";
       })) return;

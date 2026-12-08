@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>小世界 · v1.0.0</title>
+<title>小世界 · v1.0.1</title>
 <style>
   :root {
     --glass-bg: rgba(13, 21, 35, 0.76);
@@ -230,7 +230,7 @@
   <header id="topbar" class="hud-card">
     <div class="brand-wrap">
       <span class="brand-title">🏝 小世界</span>
-      <span id="btn-ver" class="ver-badge" title="查看 v1.0.0 无格生境更新日志">v1.0.0</span>
+      <span id="btn-ver" class="ver-badge" title="查看 v1.0.1 无格生境更新日志">v1.0.1</span>
       <span class="gridless-tag">无格生境</span>
     </div>
 
@@ -367,10 +367,14 @@
   <div id="ver-modal" class="modal-mask">
     <div class="modal-box">
       <div class="modal-hd">
-        <h3>✨ 版本纪要 · v1.0.0「无格生境」</h3>
+        <h3>✨ 版本纪要 · v1.0.1「无格生境」</h3>
         <button class="btn" data-close="ver-modal">✕</button>
       </div>
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
+        <p><b>v1.0.1 清流雅巷 · 山海精绘（连续水系/层次路网/神兽美术全面升级）</b></p>
+        <p>1. <b>连续距离场自然河道</b>：彻底移除分段圆头描边造成的节段感，将河流直接烘焙进连续地形标量像素场——自山涧细泉平滑拓宽至喇叭形入海河口，深碧河心向清透卵石浅岸及湿润苔岸自然过渡，河海无缝交融。</p>
+        <p>2. <b>树状层次村道与地形/建筑双向互尊</b>：摒弃放射状杂乱蛛网路，改为「主干长街 + 门前踏石/田头路口/牧门」就近树状接驳；道路严格避让多边形农田与建筑核心，跨山涧细溪自动架设木栈小平桥，新建房屋与多边形田埂亦自动沿街退让收边。</p>
+        <p>3. <b>东海青龙与十大山海奇珍高精重绘</b>：青龙升级为 40×24 纤长双 S 腾云游龙（鎏金腹甲、赤金背鬣、四足三爪踏云、分叉金鹿角与悬空雷珠），同步精绘浴火凤凰、北冥巨鲲、瑞兽麒麟、九尾灵狐、龟蛇玄武、独角兽、鲛人、丹顶仙鹤与四蝶翼仙龙。</p>
         <p><b>v1.0.0 无格生境（方案 C · 纯连续无网格群岛架构首发）</b></p>
         <p>1. <b>纯连续标量场群岛与样条水系</b>：彻底告别二维方块数组，采用极坐标谐波群岛 + 分形噪声连续高程场、沿负梯度蜿蜒入海的 Catmull-Rom 样条河流、高斯连续填海/疏浚土方核与极坐标星形迷雾视野透镜。</p>
         <p>2. <b>不规则有机多边形农田与木栏牧场</b>：采用黄金螺线蓝噪声无格选址，农田依据地势自动外扩为 7～9 边形田块并沿等高线切向犁出斜向平行垄沟；多边形牧场沿边围起双横木栅栏并留出敞开牧门供牛羊散养。</p>
@@ -400,10 +404,10 @@ function emit(name, data) {
 
 
 "use strict";
-// ============ 小世界 v1.0.0 · 无格生境（纯连续空间无网格配置与核心类型表） ============
-// 注意：v1.0.0 彻底废除 tile 方形网格——T 枚举仅作为 sprites.js 程序化像素精灵图集的造型标识符复用。
+// ============ 小世界 v1.0.1 · 无格生境（纯连续空间无网格配置与核心类型表） ============
+// 注意：v1.x 彻底废除 tile 方形网格——T 枚举仅作为 sprites.js 程序化像素精灵图集的造型标识符复用。
 
-const BUILD_ID = "v1.0.0";
+const BUILD_ID = "v1.0.1";
 
 const T = {
   VOID: 0, DEEP: 1, WATER: 2, SAND: 3, GRASS: 4, TREE: 5,
@@ -1082,11 +1086,13 @@ function _indexRiverSegs(rv) {
   const sp = rv.spline || [];
   for (let j = 0; j < sp.length - 1; j++) {
     const a = sp[j], b = sp[j + 1];
-    const w = (a.w + b.w) * 0.5;
-    const pad = w + 0.2;
+    const vx = b.x - a.x, vy = b.y - a.y;
+    const len2 = vx * vx + vy * vy;
+    const maxW = Math.max(a.w, b.w);
+    const pad = maxW + 0.42;
     const x0 = Math.floor((Math.min(a.x, b.x) - pad) / 3), x1 = Math.floor((Math.max(a.x, b.x) + pad) / 3);
     const y0 = Math.floor((Math.min(a.y, b.y) - pad) / 3), y1 = Math.floor((Math.max(a.y, b.y) + pad) / 3);
-    const seg = { rv, ax: a.x, ay: a.y, bx: b.x, by: b.y, w, w2: w * w };
+    const seg = { rv, ax: a.x, ay: a.y, vx, vy, len2, aw: a.w, bw: b.w, maxR2: (maxW + 0.36) * (maxW + 0.36) };
     for (let by = y0; by <= y1; by++) {
       for (let bx = x0; bx <= x1; bx++) {
         const k = _rbKey(bx, by);
@@ -1101,15 +1107,31 @@ function rebuildRiverBuckets() {
   world.riverBuckets.clear();
   for (let i = 0; i < world.rivers.length; i++) _indexRiverSegs(world.rivers[i]);
 }
-function riverInfoAt(x, y) {
+// 连续平滑河流距离场查询（全局取最小归一化距离 u = dist / w(t)，彻底消除分段折线圆头毛毛虫节感）
+function riverFieldAt(x, y) {
   const arr = world.riverBuckets.get(_rbKey(Math.floor(x / 3), Math.floor(y / 3)));
   if (!arr) return null;
+  let bestU = Infinity, bestDist = 0, bestW = 0, bestRv = null;
   for (let i = 0; i < arr.length; i++) {
     const s = arr[i];
-    const d2 = distToSegmentSq(x, y, s.ax, s.ay, s.bx, s.by);
-    if (d2 <= s.w2) return { river: s.rv, dist: Math.sqrt(d2), width: s.w };
+    let t = s.len2 > 1e-8 ? (((x - s.ax) * s.vx + (y - s.ay) * s.vy) / s.len2) : 0;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const dx = x - (s.ax + s.vx * t), dy = y - (s.ay + s.vy * t);
+    const d2 = dx * dx + dy * dy;
+    if (d2 > s.maxR2) continue;
+    const d = Math.sqrt(d2);
+    const w = s.aw + (s.bw - s.aw) * t;
+    if (d > w + 0.34) continue;
+    const u = d / Math.max(0.12, w);
+    if (u < bestU) {
+      bestU = u; bestDist = d; bestW = w; bestRv = s.rv;
+    }
   }
-  return null;
+  return bestRv ? { river: bestRv, dist: bestDist, width: bestW, u: bestU } : null;
+}
+function riverInfoAt(x, y) {
+  const rf = riverFieldAt(x, y);
+  return (rf && rf.u <= 1.0) ? { river: rf.river, dist: rf.dist, width: rf.width } : null;
 }
 
 function pondAt(x, y) {
@@ -1221,10 +1243,11 @@ function carveContinuousRiver(isl) {
   }
   if (bestE < 0.50) return;
 
-  const pts = [{ x: bestX, y: bestY, w: 0.42 }];
+  // 山涧源头自纤细清泉（0.21）起步，顺势蜿蜒汇流，至入海口自然展宽为喇叭形河口（0.92）
+  const pts = [{ x: bestX, y: bestY, w: 0.21 }];
   let cx = bestX, cy = bestY;
   let dirX = Math.cos(isl.ph2), dirY = Math.sin(isl.ph2);
-  for (let step = 0; step < 32; step++) {
+  for (let step = 0; step < 34; step++) {
     const sl = slopeAt(cx, cy);
     let gx = -sl.gx, gy = -sl.gy;
     const gn = Math.hypot(gx, gy);
@@ -1233,23 +1256,25 @@ function carveContinuousRiver(isl) {
       const outN = Math.hypot(cx - isl.x, cy - isl.y) || 1;
       gx = (cx - isl.x) / outN; gy = (cy - isl.y) / outN;
     }
-    // 叠加正弦曲流摆动（曲水流觞蛇曲河湾）
+    // 柔和曲流摆动（山麓微曲、平原舒展蛇曲）
     const perpX = -gy, perpY = gx;
-    const meander = Math.sin(step * 0.75 + isl.ph3) * 0.42;
-    dirX = dirX * 0.35 + (gx + perpX * meander) * 0.65;
-    dirY = dirY * 0.35 + (gy + perpY * meander) * 0.65;
+    const meander = Math.sin(step * 0.62 + isl.ph3) * 0.36;
+    dirX = dirX * 0.42 + (gx + perpX * meander) * 0.58;
+    dirY = dirY * 0.42 + (gy + perpY * meander) * 0.58;
     const dn = Math.hypot(dirX, dirY) || 1;
     dirX /= dn; dirY /= dn;
 
-    cx += dirX * 1.35;
-    cy += dirY * 1.35;
+    cx += dirX * 1.28;
+    cy += dirY * 1.28;
     const e = rawElevationAt(cx, cy);
-    const w = 0.42 + Math.min(0.46, step * 0.022);
+    const frac = Math.min(1, (step + 1) / 26);
+    const estuaryBoost = e < ELEV.SAND_MAX ? Math.max(0, (ELEV.SAND_MAX - e) / 0.05) * 0.16 : 0;
+    const w = 0.21 + 0.58 * Math.pow(frac, 1.22) + estuaryBoost;
     pts.push({ x: cx, y: cy, w });
-    if (e < ELEV.WATER_MAX - 0.015) break;
+    if (e < ELEV.WATER_MAX - 0.024) break;
   }
   if (pts.length < 5) return;
-  const spline = catmullRomSpline(pts, 4);
+  const spline = catmullRomSpline(pts, 6);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (let i = 0; i < spline.length; i++) {
     const p = spline[i];
@@ -1544,6 +1569,9 @@ function findOrganicSite(ax, ay, rMin, rMax, clearance, checkFn, samples) {
     if (!isRevealed(px, py)) continue;
     if (world.bldgHash.hasOverlap(px, py, clearance, 0.55)) continue;
     if (overlapsAnyPolygon(px, py, clearance + 0.35)) continue;
+    // 双向避让：新建房屋与田牧中心自动避开既有村道中线（坐落于街巷两侧而不压路）
+    const roadClear = clearance >= 1.3 ? 1.12 : Math.min(0.82, clearance * 0.65 + 0.18);
+    if (typeof distToNearestRoad === "function" && distToNearestRoad(px, py, roadClear + 0.4) < roadClear) continue;
     if (checkFn && !checkFn(px, py)) continue;
     return { x: px, y: py };
   }
@@ -1565,7 +1593,7 @@ function findPolygonMeadowSite(ax, ay, rMin, rMax, minClearR) {
       if (overlapsAnyPolygon(vx, vy, 0.35)) return false;
     }
     return true;
-  }, 110);
+  }, 76);
 }
 
 // 寻找紧贴海岸等高线（elev ≈ 0.39）的有机泊位与法向出海角（供栈桥码头与海岸灯塔选址）
@@ -1606,14 +1634,17 @@ function buildAdaptivePolygon(cx, cy, targetR, nVerts, salt) {
     const ell = 1 + (stretchA - 1) * Math.cos(2 * (ang - stretchAng));
     const maxWanted = targetR * ell * (0.88 + 0.24 * hash2(salt + i * 17, 405));
     let safeR = 0.85;
-    for (let r = 0.9; r <= maxWanted; r += 0.25) {
+    for (let r = 0.88; r <= maxWanted; r += 0.18) {
       const vx = cx + Math.cos(ang) * r;
       const vy = cy + Math.sin(ang) * r;
       const tk = terrainKindAt(vx, vy);
       if (tk !== "meadow" && tk !== "sand") break;
+      if (r > 0.96 && typeof riverFieldAt === "function") { const rf = riverFieldAt(vx, vy); if (rf && rf.dist <= rf.width + 0.15) break; }
       if (rawElevationAt(vx, vy) > ELEV.MEADOW_MAX) break;
       if (world.bldgHash.hasOverlap(vx, vy, 0.45, 0.25)) break;
       if (overlapsAnyPolygon(vx, vy, 0.34)) break;
+      // 多边形田埂外扩时顺应既有村道弧线自然收边（保底半径 1.08 后贴路留出 0.38m 路肩走廊）
+      if (r > 1.08 && typeof distToNearestRoad === "function" && distToNearestRoad(vx, vy, 0.7) < 0.38) break;
       safeR = r;
     }
     rawR[i] = { ang, r: safeR };
@@ -1735,9 +1766,12 @@ function pastureAtPoint(x, y) {
 
 
 "use strict";
-// ============ 渴望路径（Desire Path）自然踩踏弯路网与任意角度跨海拱桥（v1.0.0 方案 C） ============
-// 无任何预设道路网格：居民日常往返于居所、田畴、水井、工坊、码头与市集时，足迹在草甸上自然汇聚成曲径，
-// 随人流增长依次演化为「草间踏痕 → 蜿蜒砂土径 → 青石路灯长街」；两岛海峡间自动架设任意角度微弧跨海木石拱桥。
+// ============ 层次化村落主干道 + 门前支径路网与跨海拱桥（v1.0.1 去杂乱蛛网 · 地形/田畴/建筑双向避让） ============
+// 设计准则：
+// 1. 树状主干层次（Steiner/MST 就近接驳）：新建筑与田牧不再全部拉放射线回粮仓，而是从「门前踏石 / 田头路口 / 牧门」
+//    就近接入最近既有道路节点，自然汇聚为 1~2 条清晰主街 + 短促整洁门前支径；
+// 2. 严格地形与实体边界互尊：道路绝不横穿多边形农田内部、牧场内部、池塘、沙滩或建筑核心；跨越山涧细溪时自动生成木栈小桥；
+// 3. 抑制低频散步杂乱蛛网：增大节点归并半径（2.45m）、同向 44° 锐角分叉合并、Gabriel 三角斜弦剪枝，荒野偶发踏痕自动退回芳草。
 
 const _roadNodeHash = new SpatialHash(4);
 const _roadEdgeMap = new Map(); // "minId,maxId" -> edge
@@ -1754,33 +1788,154 @@ function resetRoadIndex() {
 }
 
 function roadTierOf(traffic) {
-  if (traffic >= 26) return 3; // 青石曲街（配夜灯）
-  if (traffic >= 9) return 2;  // 蜿蜒砂土径
-  if (traffic >= 2.2) return 1;// 草间踏痕
+  if (traffic >= 38) return 3; // 青石曲街（配街灯）
+  if (traffic >= 13) return 2; // 蜿蜒砂土村径
+  if (traffic >= 5.2) return 1;// 草间浅踏痕
   return 0;
 }
 
-function getOrCreateRoadNode(x, y) {
-  const near = _roadNodeHash.nearest(x, y, 2.15);
+function _isPointBlockedForRoad(x, y, allowEndpointBldg) {
+  const e = rawElevationAt(x, y);
+  if (e < ELEV.WATER_MAX + 0.014 || e > ELEV.MEADOW_MAX + 0.012) return true;
+  if (pondAt(x, y)) return true;
+  const ri = riverInfoAt(x, y);
+  if (ri && ri.width > 0.54) return true;
+  if (typeof farmAtPoint === "function" && farmAtPoint(x, y)) return true;
+  if (typeof pastureAtPoint === "function" && pastureAtPoint(x, y)) return true;
+  if (!allowEndpointBldg && world.bldgHash.hasOverlap(x, y, 0.34, 0.08)) return true;
+  return false;
+}
+
+function _inspectRoadCorridor(ax, ay, bx, by) {
+  let ford = null;
+  for (let s = 1; s <= 3; s++) {
+    const t = s * 0.25;
+    const px = ax + (bx - ax) * t;
+    const py = ay + (by - ay) * t;
+    const e = rawElevationAt(px, py);
+    if (e < ELEV.WATER_MAX + 0.012 || e > ELEV.MEADOW_MAX + 0.015) return { ok: false };
+    if (pondAt(px, py)) return { ok: false };
+    if (typeof farmAtPoint === "function" && farmAtPoint(px, py)) return { ok: false };
+    if (typeof pastureAtPoint === "function" && pastureAtPoint(px, py)) return { ok: false };
+    // 中段严禁穿过建筑本体中心
+    if (world.bldgHash.hasOverlap(px, py, 0.28, -0.05)) return { ok: false };
+    const ri = riverInfoAt(px, py);
+    if (ri) {
+      if (ri.width > 0.54) return { ok: false };
+      if (!ford || ri.width > ford.w) {
+        ford = { x: px, y: py, ang: Math.atan2(by - ay, bx - ax), w: ri.width };
+      }
+    }
+  }
+  return { ok: true, ford };
+}
+
+function getOrCreateRoadNode(x, y, snapRadius) {
+  const snapR = snapRadius || 2.40;
+  const near = _roadNodeHash.nearest(x, y, snapR);
   if (near) return near;
+  if (_isPointBlockedForRoad(x, y, true)) return null;
   const nd = { id: world.nextId++, x, y, neighbors: [] };
   world.roadNodes.push(nd);
   _roadNodeHash.insert(nd);
   return nd;
 }
 
-function reinforceRoadSegment(nA, nB, weight) {
+// 查询某坐标到最近可见道路线段的欧氏距离（供新建房屋、多边形农田与牧场自动退让路侧留白）
+function distToNearestRoad(x, y, searchR) {
+  if (!world.roadEdges.length) return Infinity;
+  const r = (searchR || 1.5) + 3.2;
+  const nodes = _roadNodeHash.queryRadius(x, y, r);
+  if (!nodes.length) return Infinity;
+  let best2 = Infinity;
+  for (let i = 0; i < nodes.length; i++) {
+    const nA = nodes[i];
+    const nbs = nA.neighbors;
+    if (!nbs) continue;
+    for (let j = 0; j < nbs.length; j++) {
+      const nB = nbs[j];
+      if (nB.id < nA.id) continue;
+      const d2 = distToSegmentSq(x, y, nA.x, nA.y, nB.x, nB.y);
+      if (d2 >= best2) continue;
+      const ed = _roadEdgeMap.get(nA.id + "," + nB.id);
+      if (ed && ed.traffic >= 4.5) best2 = d2;
+    }
+  }
+  return best2 === Infinity ? Infinity : Math.sqrt(best2);
+}
+
+function _findAcuteNeighborEdge(anchor, target, cosThresh) {
+  const nbs = anchor.neighbors;
+  if (!nbs || !nbs.length) return null;
+  const vx = target.x - anchor.x, vy = target.y - anchor.y;
+  const vn = Math.hypot(vx, vy) || 1;
+  for (let i = 0; i < nbs.length; i++) {
+    const nb = nbs[i];
+    if (nb.id === target.id) continue;
+    const ux = nb.x - anchor.x, uy = nb.y - anchor.y;
+    const un = Math.hypot(ux, uy) || 1;
+    const cos = (vx * ux + vy * uy) / (vn * un);
+    if (cos >= cosThresh && un <= vn * 1.45) {
+      const k = anchor.id < nb.id ? (anchor.id + "," + nb.id) : (nb.id + "," + anchor.id);
+      const ed = _roadEdgeMap.get(k);
+      if (ed) return ed;
+    }
+  }
+  return null;
+}
+
+function reinforceRoadSegment(nA, nB, weight, isPlannedBranch) {
   if (!nA || !nB || nA.id === nB.id) return null;
   const dist = Math.hypot(nB.x - nA.x, nB.y - nA.y);
-  if (dist > 6.2 || dist < 0.6) return null;
-  const mx = (nA.x + nB.x) * 0.5, my = (nA.y + nB.y) * 0.5;
-  if (!isWalkablePoint(mx, my)) return null;
+  if (dist > 4.4 || dist < 0.75) return null;
 
   const k = nA.id < nB.id ? (nA.id + "," + nB.id) : (nB.id + "," + nA.id);
   let edge = _roadEdgeMap.get(k);
   const prevTier = edge ? roadTierOf(edge.traffic) : 0;
+
   if (!edge) {
-    if (world.roadEdges.length >= 900) return null;
+    if (world.roadEdges.length >= 115) return null;
+    // 限制单节点分叉度数（普通路口最多 3 岔，核心广场最多 4 岔），彻底杜绝海星状乱岔口
+    const maxDegA = nA.hub ? 4 : 3;
+    const maxDegB = nB.hub ? 4 : 3;
+    if ((nA.neighbors && nA.neighbors.length >= maxDegA) ||
+        (nB.neighbors && nB.neighbors.length >= maxDegB)) {
+      const alt = _findAcuteNeighborEdge(nA, nB, 0.55) || _findAcuteNeighborEdge(nB, nA, 0.55);
+      if (alt) { alt.traffic = Math.min(120, alt.traffic + (weight || 1) * 0.6); return alt; }
+      if (!isPlannedBranch) return null;
+    }
+
+    // 1) 锐角近平行双轨合并（夹角 < 44° 时直接汇入既有道路，不拉平行副线）
+    const cosLim = isPlannedBranch ? 0.92 : 0.72;
+    const acute = _findAcuteNeighborEdge(nA, nB, cosLim) || _findAcuteNeighborEdge(nB, nA, cosLim);
+    if (acute) {
+      acute.traffic = Math.min(120, acute.traffic + (weight || 1) * 0.75);
+      return acute;
+    }
+
+    // 2) Gabriel 图三角斜弦剪枝：若已通过公共邻居 nC 连通则强化两段主街，禁止拉对角捷径弦
+    if (nA.neighbors && nB.neighbors) {
+      for (let i = 0; i < nA.neighbors.length; i++) {
+        const nC = nA.neighbors[i];
+        if (nB.neighbors.includes(nC)) {
+          const dAC = Math.hypot(nC.x - nA.x, nC.y - nA.y);
+          const dBC = Math.hypot(nC.x - nB.x, nC.y - nB.y);
+          if (dAC + dBC <= dist * 1.65) {
+            const k1 = nA.id < nC.id ? (nA.id + "," + nC.id) : (nC.id + "," + nA.id);
+            const k2 = nB.id < nC.id ? (nB.id + "," + nC.id) : (nC.id + "," + nB.id);
+            const e1 = _roadEdgeMap.get(k1), e2 = _roadEdgeMap.get(k2);
+            if (e1) e1.traffic = Math.min(120, e1.traffic + (weight || 1) * 0.5);
+            if (e2) e2.traffic = Math.min(120, e2.traffic + (weight || 1) * 0.5);
+            return e1 || e2;
+          }
+        }
+      }
+    }
+
+    // 3) 检查走廊地形、农田、牧场、建筑与溪流交互
+    const check = _inspectRoadCorridor(nA.x, nA.y, nB.x, nB.y);
+    if (!check.ok) return null;
+
     edge = {
       id: world.nextId++,
       a: nA.id,
@@ -1788,6 +1943,7 @@ function reinforceRoadSegment(nA, nB, weight) {
       nA, nB,
       traffic: weight || 1,
       lamp: ((nA.id + nB.id) % 3) === 0,
+      ford: check.ford || null,
     };
     world.roadEdges.push(edge);
     _roadEdgeMap.set(k, edge);
@@ -1801,43 +1957,54 @@ function reinforceRoadSegment(nA, nB, weight) {
 
   const newTier = roadTierOf(edge.traffic);
   if (prevTier < 3 && newTier === 3) {
-    logThrottled("往来行人络绎不绝，一条蜿蜒乡间土径被铺筑升级为青石路灯长街。", 50, "city");
+    logThrottled("往来行人络绎不绝，村落主干土径被铺筑升级为青石路灯长街。", 55, "city");
   }
 
-  // 有机曲线松弛：中度流量节点轻微向相邻连接中点舒展，消除生硬折角，演化为柔美自然弧线
-  if (nA.neighbors && nA.neighbors.length === 2 && edge.traffic < 45) {
+  // 有机曲线轻柔顺滑（确保顺滑后绝不侵入农田或建筑内部）
+  if (nA.neighbors && nA.neighbors.length === 2 && !nA.pinned && edge.traffic < 48) {
     const p1 = nA.neighbors[0], p2 = nA.neighbors[1];
     const tx = (p1.x + p2.x) * 0.5, ty = (p1.y + p2.y) * 0.5;
-    const nx = nA.x + (tx - nA.x) * 0.05, ny = nA.y + (ty - nA.y) * 0.05;
-    if (isWalkablePoint(nx, ny) && !world.bldgHash.hasOverlap(nx, ny, 0.45, 0.2)) {
+    const nx = nA.x + (tx - nA.x) * 0.04, ny = nA.y + (ty - nA.y) * 0.04;
+    if (!_isPointBlockedForRoad(nx, ny, false)) {
       _roadNodeHash.move(nA, nx, ny);
     }
   }
   return edge;
 }
 
-// 居民行走时采样足迹，自然踩出渴望路径
+// 居民负重搬运或执行任务通勤时，优先强化脚下既有村道；严禁在农田内、沙滩、林间闲逛踩出乱路
 function recordAgentFootstep(agent) {
-  if (bridgeDeckAt(agent.x, agent.y)) return;
-  const e = rawElevationAt(agent.x, agent.y);
-  if (e < ELEV.WATER_MAX + 0.01 || e > ELEV.MEADOW_MAX) return;
-
-  if (agent._footX !== undefined && Math.hypot(agent.x - agent._footX, agent.y - agent._footY) < 2.05) {
+  if (!agent.carry && !agent.task) return;
+  if (agent._footX !== undefined && Math.hypot(agent.x - agent._footX, agent.y - agent._footY) < 2.35) {
     return;
   }
   agent._footX = agent.x;
   agent._footY = agent.y;
-  const curNode = getOrCreateRoadNode(agent.x, agent.y);
+  if (bridgeDeckAt(agent.x, agent.y)) return;
+  const e = rawElevationAt(agent.x, agent.y);
+  if (e < ELEV.SAND_MAX + 0.006 || e > ELEV.MEADOW_MAX) return;
+  if (_isPointBlockedForRoad(agent.x, agent.y, false)) return;
+
+  // 若附近已有成型道路节点，优先吸附强化既有村落干道；仅在聚落核心生活圈内允许自然萌发新支径
+  let curNode = _roadNodeHash.nearest(agent.x, agent.y, 2.65);
+  if (!curNode) {
+    const st = nearestSettlement(agent.x, agent.y);
+    if (!st || Math.hypot(agent.x - st.x, agent.y - st.y) > 14.5) {
+      agent._lastRoadNode = null;
+      return;
+    }
+    curNode = getOrCreateRoadNode(agent.x, agent.y, 2.45);
+  }
+  if (!curNode) return;
   if (agent._lastRoadNode && agent._lastRoadNode !== curNode) {
-    reinforceRoadSegment(agent._lastRoadNode, curNode, agent.carry ? 1.35 : 0.95);
+    reinforceRoadSegment(agent._lastRoadNode, curNode, agent.carry ? 1.15 : 0.65, false);
   }
   agent._lastRoadNode = curNode;
 }
 
-// 查询某坐标脚下道路等级提速倍率（青石街 ×1.22 / 砂土径 ×1.13 / 踏痕 ×1.06 / 跨海拱桥 ×1.18）
 function roadSpeedMulAt(x, y) {
   if (bridgeDeckAt(x, y)) return 1.18;
-  const near = _roadNodeHash.nearest(x, y, 2.2);
+  const near = _roadNodeHash.nearest(x, y, 2.5);
   if (!near || !near.neighbors || !near.neighbors.length) return 1.0;
   let bestTier = 0;
   for (let i = 0; i < near.neighbors.length; i++) {
@@ -1846,46 +2013,140 @@ function roadSpeedMulAt(x, y) {
     const ed = _roadEdgeMap.get(k);
     if (!ed) continue;
     const tier = roadTierOf(ed.traffic);
-    if (tier > bestTier && distToSegment(x, y, near.x, near.y, nb.x, nb.y) <= 0.95) {
+    if (tier > bestTier && distToSegmentSq(x, y, near.x, near.y, nb.x, nb.y) <= 0.9025) {
       bestTier = tier;
     }
   }
   return bestTier === 3 ? 1.22 : bestTier === 2 ? 1.13 : bestTier === 1 ? 1.06 : 1.0;
 }
 
+function _unlinkNeighbor(nd, other) {
+  if (!nd || !nd.neighbors) return;
+  const idx = nd.neighbors.indexOf(other);
+  if (idx >= 0) nd.neighbors.splice(idx, 1);
+}
+
 function roadDecayTick(dt) {
   for (let i = world.roadEdges.length - 1; i >= 0; i--) {
     const ed = world.roadEdges[i];
-    // 已成型的青石街永久保留；无人问津的荒野偶发踏痕缓慢回归芳草
-    if (ed.traffic < 24) {
-      ed.traffic -= dt * 0.008;
-      if (ed.traffic <= 0.25) {
+    // 已成型的主干砂土村道与青石街稳定保留；低频偶发草间踏痕更快退回碧绿草甸，保持画面清爽干净
+    if (ed.traffic < 13.5) {
+      ed.traffic -= dt * 0.032;
+      if (ed.traffic <= 0.35) {
         const k = ed.a < ed.b ? (ed.a + "," + ed.b) : (ed.b + "," + ed.a);
         _roadEdgeMap.delete(k);
+        _unlinkNeighbor(ed.nA, ed.nB);
+        _unlinkNeighbor(ed.nB, ed.nA);
         world.roadEdges.splice(i, 1);
       }
     }
   }
 }
 
-// 在新建筑落成时牵引一条柔和初生小径连向聚落中心，方便居民往返继续踩实
-function seedInitialTrail(x1, y1, x2, y2, initTraffic) {
-  const dist = Math.hypot(x2 - x1, y2 - y1);
-  if (dist < 1.8 || dist > 22) return;
-  const steps = Math.max(1, Math.round(dist / 2.2));
-  let prev = getOrCreateRoadNode(x1, y1);
-  const perpX = -(y2 - y1) / dist, perpY = (x2 - x1) / dist;
-  const bow = (hash2((x1 * 17) | 0, (y2 * 31) | 0) - 0.5) * Math.min(1.6, dist * 0.14);
+// 计算建筑的门前道路接驳点（落在正门石阶前缘或码头陆侧入口，绝不戳进屋顶中心）
+function buildingDoorAnchor(b) {
+  if (b.type === "dock" || b.type === "lighthouse") {
+    const ax = b.x - Math.cos(b.angle || 0) * 0.65;
+    const ay = b.y - Math.sin(b.angle || 0) * 0.65;
+    return { x: ax, y: ay };
+  }
+  return { x: b.x, y: b.y + (b.r || 0.78) * 0.72 };
+}
+
+// 计算多边形农田的田头接驳口（选取朝向聚落/最近主路的一侧田埂边中点外侧，绝不穿入麦田中央）
+function farmBorderAnchor(fm, st) {
+  const refX = st ? st.x : 0, refY = st ? st.y : 0;
+  let bestX = fm.cx, bestY = fm.cy, bestScore = Infinity;
+  const poly = fm.poly || [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+    // 沿田埂外法线微退 0.28m，确保路端优雅停在石砌田埂外缘
+    const od = Math.hypot(mx - fm.cx, my - fm.cy) || 1;
+    const ox = mx + ((mx - fm.cx) / od) * 0.28;
+    const oy = my + ((my - fm.cy) / od) * 0.28;
+    const nearRd = _roadNodeHash.nearest(ox, oy, 10);
+    const d = nearRd ? Math.hypot(ox - nearRd.x, oy - nearRd.y) : Math.hypot(ox - refX, oy - refY);
+    if (d < bestScore && !_isPointBlockedForRoad(ox, oy, true)) {
+      bestScore = d; bestX = ox; bestY = oy;
+    }
+  }
+  fm.entryPos = { x: bestX, y: bestY };
+  return fm.entryPos;
+}
+
+// 树状就近接驳（Nearest-Node Branching）：将目标门前点连向最近的既有道路节点（无路时连向聚落广场），形成主街+短支径
+function connectSiteToRoadNetwork(tx, ty, st, initTraffic) {
+  const hubX = st ? st.x : 0, hubY = st ? st.y + 0.65 : 0.65;
+  let startNode = null;
+  // 在同岛 15m 内寻找距离 (tx,ty) 最近的既有主路节点作为分支起点
+  const candidates = _roadNodeHash.queryRadius(tx, ty, 15.5);
+  let bestD = Infinity;
+  for (let i = 0; i < candidates.length; i++) {
+    const nd = candidates[i];
+    const d = Math.hypot(nd.x - tx, nd.y - ty);
+    if (d < 0.7 || d >= bestD) continue;
+    bestD = d;
+    startNode = nd;
+  }
+  if (!startNode) {
+    startNode = getOrCreateRoadNode(hubX, hubY, 1.8);
+    if (startNode) { startNode.hub = true; startNode.pinned = true; }
+  }
+  if (!startNode) return;
+
+  const dist = Math.hypot(tx - startNode.x, ty - startNode.y);
+  if (dist < 0.85 || dist > 20) return;
+
+  const steps = Math.max(1, Math.round(dist / 2.45));
+  let prev = startNode;
+  const perpX = -(ty - startNode.y) / dist, perpY = (tx - startNode.x) / dist;
+  const bow = (hash2((tx * 19) | 0, (ty * 37) | 0) - 0.5) * Math.min(0.95, dist * 0.10);
+
   for (let s = 1; s <= steps; s++) {
     const t = s / steps;
+    const isEnd = s === steps;
     const arc = Math.sin(t * Math.PI) * bow;
-    const px = x1 + (x2 - x1) * t + perpX * arc;
-    const py = y1 + (y2 - y1) * t + perpY * arc;
-    if (!isWalkablePoint(px, py)) break;
-    const cur = getOrCreateRoadNode(px, py);
-    reinforceRoadSegment(prev, cur, initTraffic || 3.2);
+    let px = startNode.x + (tx - startNode.x) * t + perpX * arc;
+    let py = startNode.y + (ty - startNode.y) * t + perpY * arc;
+
+    // 若中间点碰触田畴或建筑边缘，沿切向轻微绕让
+    if (!isEnd && _isPointBlockedForRoad(px, py, false)) {
+      const alt1X = px + perpX * 1.1, alt1Y = py + perpY * 1.1;
+      const alt2X = px - perpX * 1.1, alt2Y = py - perpY * 1.1;
+      if (!_isPointBlockedForRoad(alt1X, alt1Y, false)) { px = alt1X; py = alt1Y; }
+      else if (!_isPointBlockedForRoad(alt2X, alt2Y, false)) { px = alt2X; py = alt2Y; }
+      else break;
+    }
+
+    const cur = getOrCreateRoadNode(px, py, isEnd ? 1.45 : 2.25);
+    if (!cur) break;
+    if (isEnd) cur.pinned = true;
+    // 主干连接头几段赋予更高基础流量，形成「主街宽、入户小径窄」的自然层级
+    const segW = Math.max(14.8, (initTraffic || 17) * (s < steps ? 1.18 : 0.94));
+    reinforceRoadSegment(prev, cur, segW, true);
     prev = cur;
   }
+}
+
+// 兼容旧调用签名：自动路由至树状就近接驳
+function seedInitialTrail(x1, y1, x2, y2, initTraffic) {
+  const st = nearestSettlement(x1, y1) || world.settlements[0];
+  connectSiteToRoadNetwork(x2, y2, st, Math.max(13.8, initTraffic || 14));
+}
+
+function connectBuildingToRoad(b, st) {
+  if (!b || b.type === "ruin") return;
+  const door = buildingDoorAnchor(b);
+  b.doorX = door.x; b.doorY = door.y;
+  const traffic = (b.type === "granary" || b.type === "market" || b.type === "museum" || b.type === "park_gate") ? 28 : 17.5;
+  connectSiteToRoadNetwork(door.x, door.y, st, traffic);
+}
+
+function connectFarmToRoad(fm, st) {
+  if (!fm) return;
+  const anchor = farmBorderAnchor(fm, st);
+  connectSiteToRoadNetwork(anchor.x, anchor.y, st, 16.2);
 }
 
 // ---- 任意 360° 角度跨海微弧木石拱桥选线 ----
@@ -1901,12 +2162,13 @@ function findBestCrossSeaBridgeCandidate() {
       const centerD = Math.hypot(b.x - a.x, b.y - a.y);
       if (centerD > a.r + b.r + 28) continue;
       const already = world.bridges.some(br =>
-        (Math.hypot(br.x1 - a.x, br.y1 - a.y) < a.r + 4 && Math.hypot(br.x2 - b.x, br.y2 - b.y) < b.r + 4) ||
-        (Math.hypot(br.x2 - a.x, br.y2 - a.y) < a.r + 4 && Math.hypot(br.x1 - b.x, br.y1 - b.y) < b.r + 4)
+        (br.islAId === a.id && br.islBId === b.id) ||
+        (br.islAId === b.id && br.islBId === a.id) ||
+        (Math.hypot(br.x1 - a.x, br.y1 - a.y) < a.r + 9 && Math.hypot(br.x2 - b.x, br.y2 - b.y) < b.r + 9) ||
+        (Math.hypot(br.x2 - a.x, br.y2 - a.y) < a.r + 9 && Math.hypot(br.x1 - b.x, br.y1 - b.y) < b.r + 9)
       );
       if (already) continue;
 
-      // 沿两岛圆心连线及两侧 ±18° 扇区搜索最短连续海岸锚点对
       const baseAng = Math.atan2(b.y - a.y, b.x - a.x);
       let best = null, bestSpan = Infinity;
       for (let da = -2; da <= 2; da++) {
@@ -1923,7 +2185,14 @@ function findBestCrossSeaBridgeCandidate() {
         }
         if (!shoreA || !shoreB) continue;
         const span = Math.hypot(shoreB.x - shoreA.x, shoreB.y - shoreA.y);
-        if (span >= 3.5 && span <= 26 && span < bestSpan) {
+        let allSea = true;
+        for (let st = 1; st <= 7; st++) {
+          const u = st / 8;
+          const mx = shoreA.x + (shoreB.x - shoreA.x) * u;
+          const my = shoreA.y + (shoreB.y - shoreA.y) * u;
+          if (rawElevationAt(mx, my) >= ELEV.WATER_MAX - 0.004) { allSea = false; break; }
+        }
+        if (allSea && span >= 3.5 && span <= 26 && span < bestSpan) {
           bestSpan = span;
           best = { x1: shoreA.x, y1: shoreA.y, x2: shoreB.x, y2: shoreB.y, span, islA: a, islB: b };
         }
@@ -2105,7 +2374,7 @@ function planContinuousRoute(sx, sy, tx, ty, allowBridgePortal) {
   }
 
   // 2. 同岛海湾/池塘/山脊 12 向连续切线绕障
-  return _localContinuousSearch(sx, sy, goal.x, goal.y, 160);
+  return _localContinuousSearch(sx, sy, goal.x, goal.y, 72);
 }
 
 
@@ -2233,7 +2502,8 @@ class Creature {
         const spd = (meta.speed || 0.9) * dt;
         const nx = this.x + (dx / dist) * Math.min(dist, spd);
         const ny = this.y + (dy / dist) * Math.min(dist, spd);
-        if (this.habitatValid(nx, ny)) {
+        const checkHab = meta.flier || (((this.id + ((world.time * 4) | 0)) & 3) !== 0) || this.habitatValid(nx, ny);
+        if (checkHab) {
           this.x = nx;
           this.y = ny;
           faceTurn(this, dx, dy, dt);
@@ -2397,8 +2667,8 @@ class Agent {
 
     // 贴近未知星渊边缘时主动揭示有机透镜视野
     this._revealCd -= dt;
-    if (this._revealCd <= 0) {
-      this._revealCd = 1.4;
+    if (this._revealCd <= 0 && (this._revX === undefined || Math.hypot(this.x - this._revX, this.y - this._revY) > 2.8)) {
+      this._revealCd = 1.8; this._revX = this.x; this._revY = this.y;
       for (let a = 0; a < 6; a++) {
         const ang = a * (Math.PI / 3);
         const px = this.x + Math.cos(ang) * 4.5, py = this.y + Math.sin(ang) * 4.5;
@@ -2527,7 +2797,8 @@ class Agent {
     let dx = wp.x - this.x, dy = wp.y - this.y;
     const dist = Math.hypot(dx, dy);
 
-    const roadMul = roadSpeedMulAt(this.x, this.y);
+    if (this._rdMul === undefined || (((this.id + ((world.time * 4) | 0)) & 3) === 0)) this._rdMul = roadSpeedMulAt(this.x, this.y);
+    const roadMul = this._rdMul;
     const mountMul = this.mount ? SIM.RIDE_SPEED_FACTOR : 1.0;
     const drunkMul = this.drunkT > 0 ? 0.68 : 1.0;
     const step = this.speed * roadMul * mountMul * drunkMul * dt;
@@ -2739,7 +3010,7 @@ class Agent {
       const ang = rand() * Math.PI * 2;
       const dist = 6 + rand() * 10;
       const ex = this.x + Math.cos(ang) * dist, ey = this.y + Math.sin(ang) * dist;
-      if (this.goTo(ex, ey, () => {
+      if (isWalkablePoint(ex, ey) && canWalkSegment(this.x, this.y, ex, ey) && this.goTo(ex, ey, () => {
         revealLens(this.x, this.y, 15 + (hasHousedRelic("reveal") ? 3 : 0));
         this.state = "idle";
       })) return;
@@ -2870,7 +3141,7 @@ function completeWorldTask(tk, worker) {
       stone: st && st.level >= 2,
       floors: (bType === "house" && st && st.level >= 3) ? 2 : 1,
     });
-    if (st) seedInitialTrail(st.x, st.y, b.x, b.y, 4.0);
+    if (st) connectBuildingToRoad(b, st);
     if (bType === "house") assignHomesContinuous();
     const def = BUILDING_DEFS[bType];
     if (bType !== "house") {
@@ -2889,14 +3160,14 @@ function completeWorldTask(tk, worker) {
   } else if (tk.type === "POLY_FARM") {
     const fm = createPolygonFarm(tk.x, tk.y, tk.meta.crop || "grain", st ? st.id : 1);
     if (fm && st) {
-      seedInitialTrail(st.x, st.y, fm.cx, fm.cy, 3.6);
+      connectFarmToRoad(fm, st);
       logThrottled(`农夫顺应地势等高线，在 (${Math.round(fm.cx)},${Math.round(fm.cy)}) 开辟出一片不规则有机${fm.crop === "coffee" ? "咖啡园" : "田畴"}。`, 22, "city");
     }
     emit("farm");
   } else if (tk.type === "POLY_PASTURE") {
     const ps = createPolygonPasture(tk.x, tk.y, st ? st.id : 1);
     if (ps) {
-      if (st) seedInitialTrail(st.x, st.y, ps.gatePos.x, ps.gatePos.y, 3.8);
+      if (st) connectSiteToRoadNetwork(ps.gatePos.x, ps.gatePos.y, st, 15.0);
       // 招引附近野生牛羊/羊驼入栏
       let added = 0;
       for (let i = 0; i < creatures.length && added < 3; i++) {
@@ -2960,12 +3231,13 @@ function completeWorldTask(tk, worker) {
     if (br) {
       br.progress = br.need;
       br.done = true;
-      seedInitialTrail(st ? st.x : br.x1, st ? st.y : br.y1, br.x1, br.y1, 10);
+      connectSiteToRoadNetwork(br.x1, br.y1, st, 24);
       logMsg(`跨海飞虹！连接「${br.fromName}」与「${br.toName}」的自由角度跨海木石拱桥合龙贯通！`, "city");
       recordEpic("first_bridge", "🌉", "跨海飞虹合龙", `首座任意角度跨海拱桥连通「${br.fromName}」与「${br.toName}」`, (br.x1 + br.x2) * 0.5, (br.y1 + br.y2) * 0.5);
-      // 若对岸尚未设聚落，立即登岸开拓分城
+      // 若对岸尚未设聚落，立即登岸开拓分城并将桥头接入新邦主街
       if (tk.meta.islB && !tk.meta.islB.settled) {
-        foundSettlementOnIsland(tk.meta.islB, worker ? worker.name : "先驱工匠");
+        const newSt = foundSettlementOnIsland(tk.meta.islB, worker ? worker.name : "先驱工匠");
+        if (newSt) connectSiteToRoadNetwork(br.x2, br.y2, newSt, 22);
       }
       emit("build");
     }
@@ -3310,7 +3582,7 @@ function plannerTick() {
     const fSite = findPolygonMeadowSite(targetS.x, targetS.y, 3.2, 15.5, 1.45);
     if (fSite) {
       if (!hasFreshWaterNear(fSite.x, fSite.y, 8.5) && pendingOf("DIG_POND") < 1) {
-        const pSite = findOrganicSite(fSite.x, fSite.y, 1.5, 5.0, 1.6, (px, py) => terrainKindAt(px, py) === "meadow");
+        const pSite = findOrganicSite(fSite.x, fSite.y, 2.6, 6.2, 2.25, (px, py) => terrainKindAt(px, py) === "meadow");
         if (pSite) addTask("DIG_POND", pSite.x, pSite.y, 10, "builder");
       }
       addTask("POLY_FARM", fSite.x, fSite.y, 10, "farmer", { crop: "grain" });
@@ -3411,12 +3683,14 @@ function plannerTick() {
   }
 
   // 6. 任意角度跨海木石拱桥立项与高斯土方造海
-  if (world.era >= 1 && pendingOf("BRIDGE") < 1) {
+  if (world.era >= 1 && world.bridges.length < 6 && pendingOf("BRIDGE") < 1) {
     const cand = findBestCrossSeaBridgeCandidate();
     if (cand) {
       revealLens((cand.x1 + cand.x2) * 0.5, (cand.y1 + cand.y2) * 0.5, cand.span * 0.7 + 7);
       const br = {
         id: world.nextId++,
+        islAId: cand.islA.id,
+        islBId: cand.islB.id,
         x1: cand.x1, y1: cand.y1,
         x2: cand.x2, y2: cand.y2,
         width: 1.35,
@@ -3621,21 +3895,22 @@ function simInit(seed) {
     builtAt: 0,
   };
   world.settlements.push(st0);
-  addBuilding("granary", sx, sy, { settlementId: st0.id, granary: true });
+  const g0 = addBuilding("granary", sx, sy, { settlementId: st0.id, granary: true });
+  connectBuildingToRoad(g0, st0);
 
-  // 初始 4 座自由散落茅舍与 2 片不规则多边形田畴 + 初生蜿蜒小径
+  // 初始 4 座自由散落茅舍与 2 片不规则多边形田畴 + 树状就近门前小径
   for (let i = 0; i < 4; i++) {
-    const hs = findOrganicSite(sx, sy, 2.4, 7.2, BUILDING_DEFS.house.r, (px, py) => terrainKindAt(px, py) === "meadow");
+    const hs = findOrganicSite(sx, sy, 2.5, 7.5, BUILDING_DEFS.house.r, (px, py) => terrainKindAt(px, py) === "meadow");
     if (hs) {
       const b = addBuilding("house", hs.x, hs.y, { settlementId: st0.id });
-      seedInitialTrail(sx, sy, b.x, b.y, 6.5);
+      connectBuildingToRoad(b, st0);
     }
   }
   for (let i = 0; i < 2; i++) {
-    const fs = findPolygonMeadowSite(sx, sy, 3.4, 12.5, 1.45);
+    const fs = findPolygonMeadowSite(sx, sy, 3.6, 12.8, 1.45);
     if (fs) {
       const fm = createPolygonFarm(fs.x, fs.y, "grain", st0.id);
-      if (fm) seedInitialTrail(sx, sy, fm.cx, fm.cy, 5.0);
+      if (fm) connectFarmToRoad(fm, st0);
     }
   }
 
@@ -3767,8 +4042,8 @@ function saveSerialize() {
     })),
     farms: world.farms,
     pastures: world.pastures,
-    roadNodes: world.roadNodes.map(n => ({ id: n.id, x: n.x, y: n.y })),
-    roadEdges: world.roadEdges.map(e => ({ id: e.id, a: e.a, b: e.b, traffic: e.traffic, lamp: !!e.lamp })),
+    roadNodes: world.roadNodes.map(n => ({ id: n.id, x: n.x, y: n.y, hub: !!n.hub, pinned: !!n.pinned })),
+    roadEdges: world.roadEdges.map(e => ({ id: e.id, a: e.a, b: e.b, traffic: e.traffic, lamp: !!e.lamp, ford: e.ford || null })),
     bridges: world.bridges,
     tasks: world.tasks.filter(t => !t.done).map(t => {
       const m = t.meta || {};
@@ -3895,7 +4170,7 @@ function saveDeserialize(jsonStr) {
   // 重建渴望路径图与双向邻接引用
   const nodeById = new Map();
   world.roadNodes = (d.roadNodes || []).map(n => {
-    const nd = { id: n.id, x: n.x, y: n.y, neighbors: [] };
+    const nd = { id: n.id, x: n.x, y: n.y, hub: !!n.hub, pinned: !!n.pinned, neighbors: [] };
     nodeById.set(nd.id, nd);
     return nd;
   });
@@ -3905,7 +4180,7 @@ function saveDeserialize(jsonStr) {
     if (!nA || !nB) continue;
     nA.neighbors.push(nB);
     nB.neighbors.push(nA);
-    world.roadEdges.push({ id: e.id, a: e.a, b: e.b, nA, nB, traffic: e.traffic, lamp: !!e.lamp });
+    world.roadEdges.push({ id: e.id, a: e.a, b: e.b, nA, nB, traffic: e.traffic, lamp: !!e.lamp, ford: e.ford || null });
   }
   resetRoadIndex();
 
@@ -5582,22 +5857,48 @@ function bakeHorse() {  // 追风枣红骏马：油亮枣红肌理 + 乌黑飘�
   }
   return outlineSprite(cv, "#29170d");
 }
-function bakeUnicorn() {
-  const { cv, g } = sprCtx(24, 18);
-  fillEllipseF(g, 10, 9, 8, 3.8, "#faf8ff");             // 雪白圣躯
-  fillEllipseF(g, 10, 10, 6.5, 2, "#eae4f8");
-  rectF(g, 16, 4, 3, 5, "#faf8ff");                      // 修长马颈
-  rectF(g, 17, 2, 5, 4, "#faf8ff");
-  rectF(g, 21, 3, 2, 2, "#e8def8");
-  pxF(g, 19, 3, "#4286e0");                              // 琉璃蓝眸
-  rectF(g, 14, 3, 2, 4, "#d8b4f8"); pxF(g, 15, 2, "#9ad8ff"); // 虹彩流鬃
-  rectF(g, 21, 0, 1, 2, "#ffe066"); pxF(g, 22, 0, "#fff7b8"); // 螺旋鎏金圣角
-  fillEllipseF(g, 2, 7, 2.4, 3.2, "#d8b4f8"); pxF(g, 1, 8, "#9ad8ff");
-  for (const lx of [4, 8, 13, 17]) {
-    rectF(g, lx, 12, 2, 4, "#ebe5f6");
-    pxF(g, lx, 16, "#e8c85a");                           // 金蹄
+function bakeUnicorn() {   // 圣洁独角兽（v1.0.1 / v0.19.1 高精重绘）：流线骏马解剖 + 螺旋鎏金圣角 + 幻彩流云鬃尾
+  const { cv, g } = sprCtx(28, 22);
+  // 幻彩流云长尾（三色渐变飘带）
+  for (let i = 0; i <= 14; i++) {
+    const t = i / 14;
+    const tx = 6.2 - t * 4.6;
+    const ty = 10.2 + Math.sin(t * 3.4) * 1.6 + t * 2.2;
+    const r = 1.65 * (1 - t * 0.55);
+    fillEllipseF(g, tx, ty, r, r * 0.9, t < 0.42 ? "#e5beff" : t < 0.76 ? "#9edbff" : "#ffd6ef");
   }
-  return outlineSprite(cv, "#7a6e98");
+  // 后侧远端双腿（深一阶珠光紫灰立体层次）
+  rectF(g, 8.2, 14, 1.6, 5.5, "#d9d0ec"); rectF(g, 8, 19.5, 1.8, 1.2, "#d8b448");
+  rectF(g, 16.4, 14, 1.6, 5.5, "#d9d0ec"); rectF(g, 16.2, 19.5, 1.8, 1.2, "#d8b448");
+  // 流线骏马躯干（胸腔饱满、腰腹微收、臀线圆润）
+  fillEllipseF(g, 11.2, 11.6, 4.6, 3.3, "#f7f4ff");
+  fillEllipseF(g, 15.8, 11.2, 4.2, 3.5, "#fcfbff");
+  fillEllipseF(g, 13.5, 12.8, 5.8, 1.7, "#e8e0f8");        // 腹部柔影
+  fillEllipseF(g, 13.8, 9.6, 5.2, 1.3, "#ffffff");         // 背脊圣洁高光
+  // 修长天鹅弧度马颈与彩虹流鬃
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const nx = 17.8 + t * 2.6;
+    const ny = 10.2 - t * 5.0;
+    fillEllipseF(g, nx, ny, 2.2 - t * 0.45, 1.8, "#faf8ff");
+    // 颈后飘逸虹彩鬃毛
+    fillEllipseF(g, nx - 2.1 - Math.sin(t * 4) * 0.6, ny + 0.3, 1.4, 1.1, (i % 3 === 0) ? "#9ad8ff" : (i % 2 === 0) ? "#e2b8ff" : "#ffc8ea");
+  }
+  // 精致马首与修长吻部
+  fillEllipseF(g, 21.2, 4.8, 2.5, 2.0, "#ffffff");
+  fillEllipseF(g, 23.8, 5.5, 2.0, 1.35, "#f3edfc");
+  pxF(g, 25.0, 5.4, "#c9bce6");                            // 鼻翼
+  rectF(g, 19.5, 2.2, 1.1, 2.0, "#faf8ff"); pxF(g, 20.8, 2.4, "#ebd8ff"); // 竖立双耳
+  pxF(g, 21.8, 4.4, "#2f6fd6"); pxF(g, 21.5, 4.1, "#b8e6ff");             // 琉璃蓝眸与高光
+  // 螺旋鎏金圣角（斜向前上方熠熠生辉）
+  for (let k = 0; k < 5; k++) {
+    pxF(g, 22.4 + k * 0.85, 3.1 - k * 0.72, k % 2 === 0 ? "#ffe066" : "#fff9c8");
+  }
+  pxF(g, 26.2, 0.2, "#ffffff");
+  // 前侧近端修长四肢与鎏金圣蹄
+  rectF(g, 6.4, 14, 1.8, 5.6, "#f5f0ff"); rectF(g, 6.2, 19.5, 2.0, 1.3, "#f4d45e");
+  rectF(g, 18.2, 13.8, 1.8, 5.8, "#f5f0ff"); rectF(g, 18.0, 19.5, 2.0, 1.3, "#f4d45e");
+  return outlineSprite(cv, "#6a5d8a");
 }
 
 // v0.6.10 / v0.18.0 精绘：骑手 sprite（枣红鞍马 + 锦衣披风骑手，侧视 16×24 底行锚定）
@@ -5697,17 +5998,43 @@ function bakeShark() {   // 远洋大白鲨（v0.18.0 精绘）：钢青背甲 +
   fillEllipseF(g, 2, 10.6, 2.0, 2.3, "#3f4f61");
   return outlineSprite(cv, "#202b38");
 }
-function bakeMermaid() {   // 鲛人人鱼（v0.15.0 精绘）：珊瑚珠冠 + 绯金长发 + 翡翠幻彩鱼尾
-  const { cv, g } = sprCtx(20, 15);
-  fillEllipseF(g, 13, 4.5, 2.8, 2.8, "#f6d8bc");
-  pxF(g, 14, 4, "#1a2436"); pxF(g, 13, 2, "#ffe47a");      // 明眸与珍珠宝冠
-  fillEllipseF(g, 10, 4, 3.2, 2.2, "#e87846");             // 绯金长发
-  rectF(g, 10, 6.5, 5, 3, "#f6d8bc");
-  rectF(g, 11, 7, 3, 1.5, "#78d8e8");                      // 贝壳胸衣
-  fillEllipseF(g, 7, 9.5, 4.8, 2.2, "#32b89a");            // 翡翠鳞尾
-  fillEllipseF(g, 2.2, 9.5, 2.2, 3.6, "#4ee0c4");          // 纱状分叉尾鳍
-  pxF(g, 8, 9, "#a6fff0"); pxF(g, 6, 10, "#a6fff0");
-  return outlineSprite(cv, "#174d42");
+function bakeMermaid() {   // 沧海鲛人（v1.0.1 / v0.19.1 高精重绘）：海星珠冠 + 绯金流波秀发 + S形翡翠幻彩鳞尾与轻纱尾鳍
+  const { cv, g } = sprCtx(26, 20);
+  // 绯金波浪长发垂落腰际
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    fillEllipseF(g, 15.2 - t * 4.5, 4.4 + t * 4.2 + Math.sin(t * 4) * 0.6, 2.4 - t * 0.6, 1.6, t < 0.5 ? "#ee7844" : "#ff9e5e");
+  }
+  // S 形蜿蜒翡翠鱼尾（连续渐变鳞片，绝无球节断层）
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    const tx = 15.2 - t * 9.8;
+    const ty = 11.4 + Math.sin(t * 3.5) * 2.2 + t * 1.4;
+    const r = 2.5 * (1 - t * 0.58) + 0.45;
+    fillEllipseF(g, tx, ty + 0.4, r, r * 0.78, "#1c8c76");
+    fillEllipseF(g, tx, ty - 0.25, r * 0.85, r * 0.58, "#38cca8");
+    if (i % 4 === 2 && t < 0.82) pxF(g, Math.round(tx), Math.round(ty - 0.3), "#a8fff0"); // 幻彩珠鳞闪光
+  }
+  // 轻纱分叉燕尾蝶鳍（上下双叶飘逸半透质感）
+  for (let k = 0; k <= 8; k++) {
+    const u = k / 8;
+    fillEllipseF(g, 5.2 - u * 3.4, 12.6 - u * 3.2, 1.5 - u * 0.5, 1.1, u > 0.55 ? "#aefcf0" : "#54e2c6");
+    fillEllipseF(g, 5.2 - u * 3.6, 13.4 + u * 3.4, 1.5 - u * 0.5, 1.1, u > 0.55 ? "#aefcf0" : "#40c9ae");
+  }
+  // 鲛人纤细腰身与贝壳宝衣
+  fillEllipseF(g, 16.4, 9.2, 2.3, 2.8, "#f7dac0");
+  rectF(g, 15.2, 7.6, 3.2, 1.6, "#6edcf2"); pxF(g, 16.8, 8.0, "#ffffff"); // 碧蓝贝衣与珍珠扣
+  pxF(g, 15.0, 10.8, "#ffd86b"); pxF(g, 16.4, 11.0, "#7ef8e4");           // 腰间鲛珠佩带
+  // 鲛人面庞、海星宝冠与捧珠双臂
+  fillEllipseF(g, 17.0, 4.4, 2.5, 2.4, "#fae0c8");
+  fillEllipseF(g, 16.2, 2.4, 2.6, 1.2, "#f07e48");
+  pxF(g, 17.2, 1.8, "#ffe678"); pxF(g, 16.2, 2.1, "#fff8c8");             // 鎏金海星珍珠冠
+  pxF(g, 18.2, 4.2, "#1c324e"); pxF(g, 17.8, 5.2, "#f2948c");             // 明眸与浅绯腮红
+  // 前伸纤手捧沧海夜明珠
+  rectF(g, 18.4, 7.6, 3.0, 1.2, "#f7dac0");
+  fillEllipseF(g, 22.4, 7.4, 1.5, 1.5, "#8ef6ff");
+  pxF(g, 22.2, 7.1, "#ffffff");
+  return outlineSprite(cv, "#14473e");
 }
 function bakeKoi() {      // 大正三色锦鲤（v0.18.0 精绘）：羊脂白玉身 + 绯红丹顶云斑 + 墨点金鳍
   const { cv, g } = sprCtx(13, 7);
@@ -5768,134 +6095,544 @@ function bakeOtter() {   // 水獭：流线栗色身躯 + 奶白胡须胸腹 + �
   rectF(g, 6, 8, 2, 1.5, "#5a3822"); rectF(g, 12, 8, 2, 1.5, "#5a3822");
   return outlineSprite(cv, "#362012");
 }
-function bakeQilin() {   // 瑞兽麒麟：翡翠金鳞 + 珊瑚玉角 + 肩绕祥焰 + 金蹄
-  const { cv, g } = sprCtx(24, 19);
-  fillEllipseF(g, 10, 10, 7.6, 3.8, "#3eb89c");            // 翠玉麟躯
-  fillEllipseF(g, 10, 9.2, 5.6, 2.2, "#6ce0c4");
-  pxF(g, 8, 9, "#ffd866"); pxF(g, 11, 10, "#ffd866");      // 金鳞闪烁
-  rectF(g, 15, 5, 3, 6, "#3eb89c");
-  fillEllipseF(g, 18.5, 4.8, 3.4, 2.6, "#4cc9ac");
-  rectF(g, 16, 1, 1, 3, "#ffd866"); pxF(g, 15, 1, "#fff3a8"); // 鎏金龙角
-  rectF(g, 18, 1, 1, 2, "#ffd866");
-  rectF(g, 13, 4, 2, 4, "#ff8838"); pxF(g, 12, 6, "#ffd25a"); // 瑞焰披肩
-  pxF(g, 19.5, 4.2, "#fff6b0");                            // 金眸
-  fillEllipseF(g, 2.5, 8.5, 2.8, 2.4, "#ff8838"); pxF(g, 1.5, 8, "#ffd866"); // 火焰祥尾
-  for (const lx of [5, 8, 13, 16]) {
-    rectF(g, lx, 13, 1.8, 4, "#369e86");
-    rectF(g, lx, 17, 2, 1, "#ffd866");
+function bakeQilin() {   // 瑞兽麒麟（v1.0.1 / v0.19.1 高精重绘）：龙头鹿角 + 翠玉金鳞 + 肩臀祥云瑞焰 + 四踏金蹄
+  const { cv, g } = sprCtx(30, 24);
+  // 蓬松卷云火焰祥尾
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    fillEllipseF(g, 6.2 - t * 3.8, 12.2 - t * 3.8 + Math.sin(t * 4) * 0.9, 2.1 - t * 0.7, 1.7 - t * 0.5, t < 0.45 ? "#ff6828" : t < 0.8 ? "#ffa834" : "#fff08a");
   }
-  return outlineSprite(cv, "#194d44");
-}
-function bakeNineTailedFox() {   // 青丘九尾灵狐：雪白灵躯 + 绯金双耳 + 扇展流苏九尾
-  const { cv, g } = sprCtx(24, 16);
-  // 扇形舒展多束灵尾（x=1..9）
-  for (const [tx, ty, rx, ry, col] of [
-    [4.5, 4.5, 3.8, 1.4, "#f4ecff"], [3.8, 7.0, 3.8, 1.5, "#fff6ff"],
-    [4.5, 9.6, 3.6, 1.4, "#f4ecff"], [5.8, 3.0, 3.0, 1.2, "#eadcff"],
-    [5.8, 11.2, 3.0, 1.2, "#eadcff"]
-  ]) {
-    fillEllipseF(g, tx, ty, rx, ry, col);
-    pxF(g, Math.max(1, Math.round(tx - rx + 0.6)), Math.round(ty), "#ff6b96"); // 绯红灵焰尾尖
+  // 远端双腿与分趾金蹄
+  rectF(g, 9.6, 15.2, 1.8, 5.4, "#237a68"); rectF(g, 9.4, 20.4, 2.2, 1.3, "#e5b946");
+  rectF(g, 17.6, 15.0, 1.8, 5.6, "#237a68"); rectF(g, 17.4, 20.4, 2.2, 1.3, "#e5b946");
+  // 矫健翠玉麟躯（三层翡翠玉泽 + 点阵金鳞）
+  fillEllipseF(g, 12.2, 12.8, 5.2, 3.6, "#248f78");
+  fillEllipseF(g, 16.4, 12.2, 4.6, 3.8, "#2fb094");
+  fillEllipseF(g, 14.4, 10.8, 5.8, 1.8, "#66e3c4");
+  fillEllipseF(g, 14.5, 14.4, 5.4, 1.3, "#f2cf74");        // 鎏金麟腹甲
+  for (const [sx, sy] of [[10, 11.5], [12.5, 10.8], [15, 11.6], [12, 12.8], [14.6, 13.0], [17, 11.2]]) {
+    pxF(g, sx, sy, "#ffe47a");                             // 闪烁金鳞
   }
-  fillEllipseF(g, 13, 9.5, 5.4, 2.8, "#fcfaff");
-  fillEllipseF(g, 18.5, 6.8, 3.0, 2.4, "#fcfaff");
-  fillEllipseF(g, 21.2, 7.4, 1.6, 1.1, "#fff0f6");
-  rectF(g, 17, 3, 1, 3, "#ff6b96"); rectF(g, 19.5, 3, 1, 3, "#ff6b96"); // 绯金尖耳
-  pxF(g, 19.5, 6.2, "#d9386a");                            // 赤玉灵瞳
-  pxF(g, 15, 8.5, "#ffd668");                              // 金铃仙绶
-  for (const lx of [10, 12.5, 16, 18]) rectF(g, lx, 12, 1.4, 3, "#ebe4f8");
-  return outlineSprite(cv, "#6e568c");
-}
-function bakeKunpeng() {   // 北冥巨鲲：星海靛蓝巨躯 + 垂天流光翼鳍 + 金青星纹
-  const { cv, g } = sprCtx(40, 20);
-  fillEllipseF(g, 22, 10, 14.5, 6.2, "#1c3d6e");
-  fillEllipseF(g, 23, 12.8, 11.5, 3.0, "#4ca6d8");         // 碧青荧光腹
-  fillEllipseF(g, 22, 7.8, 10.5, 2.6, "#2a5b9c");
-  // 垂天翼状长胸鳍
-  fillEllipseF(g, 21, 15.8, 6.5, 2.4, "#2d74b8");
-  fillEllipseF(g, 19, 4.2, 4.8, 1.8, "#2d74b8");
-  rectF(g, 5, 9, 5, 3, "#1c3d6e");
-  fillEllipseF(g, 3, 6.2, 3.6, 2.6, "#3688c8");
-  fillEllipseF(g, 3, 13.8, 3.6, 2.6, "#3688c8");
-  // 星宿灵纹
-  for (const [sx, sy, sc] of [[14, 9, "#8ef6ff"], [18, 8, "#ffe484"], [23, 9, "#8ef6ff"], [27, 8, "#ffe484"], [32, 8, "#ffffff"]]) {
-    pxF(g, sx, sy, sc);
+  // 昂首龙颈与烈焰披肩鬃毛
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    const nx = 18.4 + t * 2.4, ny = 11.2 - t * 4.8;
+    fillEllipseF(g, nx, ny, 2.4 - t * 0.4, 2.0, "#32b89a");
+    fillEllipseF(g, nx - 2.3, ny + 0.3, 1.6, 1.2, i % 2 === 0 ? "#ff6e2c" : "#ffd858");
   }
-  rectF(g, 30, 12, 6, 1, "#142a4c");
-  return outlineSprite(cv, "#0d1e38");
-}
-function bakeXuanwu() {   // 灵岳玄武：墨玉山岳巨甲 + 古篆金纹 + 苍松灵蛇护背
-  const { cv, g } = sprCtx(24, 17);
-  fillEllipseF(g, 10.5, 9.5, 7.6, 5.2, "#29544c");         // 墨玉灵甲
-  fillEllipseF(g, 10, 7.2, 5.2, 3.4, "#3d786a");           // 背负灵岳峰峦
-  fillEllipseF(g, 9.5, 5.2, 3.0, 2.0, "#529e88");
-  pxF(g, 8, 8, "#f2c864"); pxF(g, 11, 7, "#f2c864"); pxF(g, 13, 9, "#7ef2d4"); // 古篆星纹
-  // 盘绕青灵蛇影
-  rectF(g, 6, 4, 1, 4, "#7ce8c8"); rectF(g, 7, 3, 3, 1, "#7ce8c8"); pxF(g, 10, 3, "#ffe878");
-  rectF(g, 2, 12, 16, 1.5, "#1f403a");
-  fillEllipseF(g, 19.5, 9.5, 2.8, 2.2, "#468272");         // 龙头龟首
-  pxF(g, 20.5, 8.8, "#ffe878"); pxF(g, 19, 7, "#f2c864");
-  rectF(g, 4, 13, 3, 2.5, "#35665b"); rectF(g, 14, 13, 3, 2.5, "#35665b");
-  return outlineSprite(cv, "#122924");
+  // 威严东方龙首 + 分叉珊瑚金鹿角 + 飘逸龙须
+  fillEllipseF(g, 21.8, 5.8, 2.8, 2.3, "#3ac4a5");
+  fillEllipseF(g, 24.8, 6.2, 2.4, 1.6, "#58dab8");
+  rectF(g, 22.8, 7.6, 3.6, 1.0, "#248f78");                // 龙颔
+  // 分叉鎏金灵角
+  for (let k = 0; k < 5; k++) pxF(g, 20.2 - k * 0.7, 3.8 - k * 0.65, k < 3 ? "#f5be48" : "#fff4a8");
+  pxF(g, 18.8, 1.5, "#fff4a8"); pxF(g, 20.2, 2.0, "#ffd866");
+  // 龙睛与飘须
+  pxF(g, 22.8, 5.2, "#fff89e"); pxF(g, 23.4, 5.2, "#ff7828");
+  rectF(g, 25.8, 6.8, 2.8, 0.9, "#ffd866"); pxF(g, 28.0, 6.2, "#fff4a8");
+  // 近端四肢 + 肩肘臀侧瑞焰祥云卷纹
+  rectF(g, 7.8, 15.2, 2.0, 5.4, "#32b598"); rectF(g, 7.6, 20.4, 2.4, 1.4, "#ffd85e");
+  rectF(g, 19.4, 14.8, 2.0, 5.8, "#32b598"); rectF(g, 19.2, 20.4, 2.4, 1.4, "#ffd85e");
+  fillEllipseF(g, 18.2, 13.8, 2.2, 1.2, "#ff762e"); pxF(g, 17.0, 13.4, "#ffe46c");
+  fillEllipseF(g, 8.8, 13.8, 2.0, 1.1, "#ff762e"); pxF(g, 7.6, 13.4, "#ffe46c");
+  return outlineSprite(cv, "#12423a");
 }
 
-// ---- 飞行生灵与空中神兽两帧扑翼烘焙（v0.15.0：凤凰/青龙/丹顶鹤/小仙龙专属高精像素）----
+function bakeNineTailedFox() {   // 青丘九尾灵狐（v1.0.1 / v0.19.1 高精重绘）：九束独立扇展灵尾 + 狐火绯尖 + 金铃仙绶
+  const { cv, g } = sprCtx(30, 22);
+  // 9 束独立辐射状弧形灵尾（奇偶白玉/月紫交错分明，每尾独立绯红狐火尖端）
+  const tailAngles = [-1.18, -0.90, -0.62, -0.35, -0.08, 0.18, 0.44, 0.70, 0.96];
+  for (let idx = 0; idx < 9; idx++) {
+    const ang = tailAngles[idx];
+    const baseCol = (idx & 1) === 0 ? "#ffffff" : "#e8dcff";
+    const len = (idx % 2 === 0) ? 11.4 : 10.2;
+    for (let s = 0; s <= 10; s++) {
+      const t = s / 10;
+      const dist = 2.0 + t * len;
+      const bend = Math.sin(t * Math.PI) * 0.9 * (ang < 0 ? -1 : 1);
+      const tx = 14.2 - Math.cos(ang * 0.78) * dist;
+      const ty = 12.6 + Math.sin(ang) * dist * 0.78 + bend * 0.35;
+      const r = (t < 0.72 ? (0.75 + t * 0.85) : (1.55 * (1 - (t - 0.72) / 0.34)));
+      const col = t > 0.86 ? "#ffb8d4" : t > 0.70 ? "#ff4e84" : baseCol;
+      fillEllipseF(g, tx, ty, Math.max(0.65, r), Math.max(0.6, r * 0.82), col);
+    }
+  }
+  // 远端纤足
+  rectF(g, 15.8, 15.5, 1.4, 4.2, "#dcd2f0");
+  rectF(g, 21.2, 15.5, 1.4, 4.2, "#dcd2f0");
+  // 灵狐修长雪白身躯与蓬松胸毛
+  fillEllipseF(g, 18.2, 13.2, 4.6, 2.7, "#faf7ff");
+  fillEllipseF(g, 21.4, 11.6, 2.8, 2.6, "#ffffff");        // 蓬松雪白胸领
+  // 金铃朱绶项圈
+  rectF(g, 20.2, 10.2, 3.2, 1.1, "#e03858");
+  fillEllipseF(g, 22.8, 11.0, 1.1, 1.1, "#ffd858");
+  // 精致尖吻狐首、修长绯尖双耳与妖娆赤瞳
+  fillEllipseF(g, 22.8, 7.6, 2.8, 2.3, "#ffffff");
+  fillEllipseF(g, 25.6, 8.2, 2.0, 1.2, "#fff2f8");
+  pxF(g, 27.2, 8.0, "#cf3c68");                            // 嫣红鼻尖
+  // 双耳斜立
+  for (let k = 0; k < 4; k++) {
+    pxF(g, 21.0 - k * 0.3, 5.4 - k * 0.85, k >= 2 ? "#ff4e84" : "#f5ecff");
+    pxF(g, 23.2 + k * 0.2, 5.2 - k * 0.85, k >= 2 ? "#ff4e84" : "#ffffff");
+  }
+  pxF(g, 23.8, 7.2, "#d92b62"); pxF(g, 23.2, 6.4, "#ff5c8a"); // 赤玉灵瞳与额间妖纹
+  // 近端玉足
+  rectF(g, 14.4, 15.5, 1.5, 4.4, "#f7f2ff"); pxF(g, 14.4, 19.5, "#ff6b98");
+  rectF(g, 22.6, 15.5, 1.5, 4.4, "#f7f2ff"); pxF(g, 22.6, 19.5, "#ff6b98");
+  return outlineSprite(cv, "#5c4578");
+}
+
+function bakeKunpeng() {   // 北冥巨鲲（v1.0.1 / v0.19.1 高精重绘）：化鹏垂天羽翼长鳍 + 鎏金北斗星纹 + 分叉流光燕尾
+  const { cv, g } = sprCtx(44, 24);
+  // 远端上扬垂天翼鳍（深海靛蓝 -> 天青羽翎 -> 金辉翼尖）
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    fillEllipseF(g, 24.5 - t * 6.5, 7.2 - t * 5.2, 3.6 - t * 2.2, 1.5, t < 0.5 ? "#1c4680" : t < 0.82 ? "#469cd6" : "#ffe27a");
+  }
+  // 燕尾分叉巨型流光尾鳍 + 飘带灵须
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    fillEllipseF(g, 9.5 - t * 6.8, 11.5 - t * 4.8, 2.4 - t * 1.2, 1.5, t < 0.6 ? "#23589c" : "#6ee2f5");
+    fillEllipseF(g, 9.5 - t * 7.2, 12.2 + t * 5.0, 2.4 - t * 1.2, 1.5, t < 0.6 ? "#1b4680" : "#58cce8");
+  }
+  pxF(g, 1.5, 6.2, "#ffe484"); pxF(g, 1.2, 17.5, "#ffe484");
+  // 流线巨鲲主体（前阔后收流体力学鲸鲲身，绝非呆板椭圆）
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24; // 0=尾柄(x=9) -> 1=巨首(x=38)
+    const bx = 9.0 + t * 29.0;
+    const profile = Math.sin(Math.pow(t, 0.72) * Math.PI);
+    const ry = 1.4 + profile * 4.9;
+    const cy = 11.8 - Math.sin(t * Math.PI) * 0.6;
+    fillEllipseF(g, bx, cy + ry * 0.36, 1.8, ry * 0.62, "#54c6e8"); // 荧光碧海腹褶
+    fillEllipseF(g, bx, cy - ry * 0.12, 1.9, ry * 0.78, "#183766"); // 北冥玄青背穹
+    fillEllipseF(g, bx, cy - ry * 0.42, 1.6, ry * 0.36, "#2c64ab"); // 天青受光脊背
+  }
+  // 鲲腹流光琴弦腹纹与鲲首威严骨冠灵眸
+  for (let gx = 20; gx <= 35; gx += 2.5) pxF(g, gx, 15.2, "#a8f8ff");
+  fillEllipseF(g, 36.8, 9.8, 3.6, 1.8, "#387cc4");
+  pxF(g, 37.5, 9.2, "#ffd85e"); pxF(g, 39.2, 9.4, "#fff6b0");       // 额骨金纹
+  fillEllipseF(g, 35.8, 11.4, 1.3, 1.0, "#ffe878"); pxF(g, 36.0, 11.2, "#ffffff"); // 沧海金眸
+  // 背脊北斗七星鎏金灵纹
+  for (const [sx, sy, sc] of [
+    [15, 10.5, "#8ef6ff"], [18.5, 9.6, "#ffe484"], [22, 9.2, "#ffffff"],
+    [25.5, 9.6, "#ffe484"], [28.5, 8.8, "#8ef6ff"], [31.5, 9.0, "#ffe484"], [34, 9.8, "#ffffff"]
+  ]) {
+    pxF(g, sx, sy, sc);
+  }
+  // 近端垂天大鹏羽翼胸鳍（多层飞羽展开）
+  for (let f = 0; f < 4; f++) {
+    const ang = 0.58 + f * 0.20;
+    const len = 10.2 - f * 1.4;
+    for (let s = 0; s <= 8; s++) {
+      const u = s / 8;
+      const fx = 26.5 - Math.cos(ang) * u * len;
+      const fy = 13.5 + Math.sin(ang) * u * len;
+      fillEllipseF(g, fx, fy, 1.6 - u * 0.7, 1.1, u < 0.55 ? "#245ea3" : u < 0.85 ? "#5ed4f2" : "#ffe680");
+    }
+  }
+  return outlineSprite(cv, "#0b1930");
+}
+
+function bakeXuanwu() {   // 灵岳玄武（v1.0.1 / v0.19.1 高精重绘）：八卦金纹墨玉龙龟 + 独立腾跃盘绕青冥灵蛇（龟蛇合体）
+  const { cv, g } = sprCtx(30, 22);
+  // 粗壮龙龟四足与利爪 + 龟尾
+  fillEllipseF(g, 4.2, 14.6, 2.2, 1.0, "#29544c");
+  for (const lx of [7.2, 16.8]) {
+    rectF(g, lx, 15.2, 3.4, 3.8, "#265248");
+    pxF(g, lx + 0.4, 19.0, "#f2cb68"); pxF(g, lx + 2.2, 19.0, "#f2cb68");
+  }
+  // 墨玉山岳巨甲（底缘甲裙 + 六边形八卦金纹穹顶）
+  fillEllipseF(g, 13.0, 12.4, 8.6, 5.2, "#1c3f38");
+  fillEllipseF(g, 12.8, 10.6, 7.2, 4.2, "#2d6356");
+  fillEllipseF(g, 12.5, 8.8, 4.8, 2.6, "#438776");
+  rectF(g, 5.2, 14.2, 15.8, 1.4, "#387364");               // 厚重甲缘护裙
+  // 龟甲八卦鎏金甲缝
+  for (const [gx, gy] of [[9.5, 10.5], [12.5, 9.2], [15.5, 10.5], [11.0, 12.4], [14.2, 12.4], [12.5, 11.0]]) {
+    pxF(g, gx, gy, "#f2c864");
+  }
+  // 威严龙龟首（伸出甲前，带龙角、金睛与颔须）
+  rectF(g, 19.8, 11.4, 3.5, 3.0, "#356e60");
+  fillEllipseF(g, 24.4, 11.8, 3.0, 2.3, "#468a78");
+  rectF(g, 24.8, 13.0, 2.6, 1.0, "#29544c");
+  pxF(g, 22.8, 9.2, "#f2c864"); pxF(g, 21.8, 8.8, "#fff2a6"); // 龙龟短角
+  pxF(g, 25.4, 11.0, "#ffe878");                              // 龟首金眸
+  // —— 盘绕龟甲并昂首吐信的青冥灵蛇（龟蛇同啸核心特征！）——
+  for (let i = 0; i <= 22; i++) {
+    const t = i / 22;
+    // 从龟甲左下斜绕过甲面中腰，再腾空昂首至龟背上方朝右前与龟首呼应
+    const sx = t < 0.55
+      ? (6.5 + (t / 0.55) * 10.5)
+      : (17.0 - Math.sin(((t - 0.55) / 0.45) * Math.PI * 0.8) * 3.2 + (t - 0.55) * 6.0);
+    const sy = t < 0.55
+      ? (13.6 - Math.sin((t / 0.55) * Math.PI * 0.5) * 5.2)
+      : (8.4 - ((t - 0.55) / 0.45) * 4.8);
+    const sr = 1.35 - Math.abs(t - 0.4) * 0.35;
+    fillEllipseF(g, sx, sy, sr, sr * 0.88, "#34b8a0");
+    pxF(g, Math.round(sx), Math.round(sy - 0.4), "#9efce8");
+  }
+  // 灵蛇昂首（位于 x=19.8, y=3.6）、金睛与绯红分叉蛇信
+  fillEllipseF(g, 20.2, 3.6, 2.2, 1.5, "#5ce0c8");
+  pxF(g, 18.6, 2.2, "#ffe878");                               // 灵蛇小金冠
+  pxF(g, 21.0, 3.2, "#fff69e");                               // 蛇眸
+  pxF(g, 22.6, 3.6, "#ff5470"); pxF(g, 23.4, 3.1, "#ff5470"); pxF(g, 23.4, 4.1, "#ff5470"); // 分叉赤信
+  return outlineSprite(cv, "#102622");
+}
+
+// ---- 飞行生灵与空中神兽两帧扑翼 + 正/背视全向高精烘焙（v1.0.1 / v0.19.1 全面重绘：彻底告别圆球毛毛虫，雕塑级东方神兽像素）----
 function bakeFlier(type, frame, vw) {
   if (type === "bird") return bakeBird(frame, vw);
-  if (type === "crane") {   // 丹顶鹤：雪羽墨翼朱砂冠
-    const { cv, g } = sprCtx(18, 13);
-    const wy = frame ? 2 : 8;
-    fillEllipseF(g, 9, 6.5, 4.2, 1.8, "#f7f9fc");
-    rectF(g, 12, 5, 4, 1.4, "#f7f9fc"); pxF(g, 15, 4.5, "#e03c3c"); // 修颈朱顶
-    pxF(g, 16.5, 5.2, "#d9a84e");                                   // 长喙
-    rectF(g, 2, 6, 3, 1, "#242834");                                // 墨尾羽
-    fillEllipseF(g, 8.5, wy, 3.4, 2.2, "#ffffff");
-    rectF(g, 6, frame ? 0.5 : 9.5, 4, 1.2, "#242834");              // 墨色羽尖
-    return outlineSprite(cv, "#3a4252");
-  }
-  if (type === "phoenix") {   // 浴火凤凰：丹朱金羽 + 华丽凤冠 + 三缕流火长翎
-    const { cv, g } = sprCtx(24, 16);
-    const wy = frame ? 3 : 11;
-    // 三道曳地金红尾翎
-    rectF(g, 1, 6, 8, 1.2, "#ff5a36"); pxF(g, 1, 6, "#ffe46b");
-    rectF(g, 2, 8.5, 7, 1.2, "#f59c2a"); pxF(g, 2, 8.5, "#fff29c");
-    rectF(g, 3, 4, 6, 1, "#f59c2a");
-    fillEllipseF(g, 13, 7.5, 4.8, 2.4, "#e8442c");
-    fillEllipseF(g, 14, 7.5, 3.0, 1.5, "#ffb838");
-    fillEllipseF(g, 18.5, 5.5, 2.2, 2.0, "#f25438");
-    rectF(g, 17, 2.5, 2, 2, "#ffd858"); pxF(g, 21, 5.5, "#ffe478"); // 金凤冠与金喙
-    pxF(g, 19, 5, "#fff8c8");
-    fillEllipseF(g, 12.5, wy, 4.6, 2.8, "#ff7830");
-    fillEllipseF(g, 12.5, frame ? 2 : 12, 3.2, 1.4, "#ffe066");
-    return outlineSprite(cv, "#6e1d14");
-  }
-  if (type === "azure_dragon") {   // 东海青龙：蜿蜒苍翠龙躯 + 金角金鬃 + 雷电龙珠
-    const { cv, g } = sprCtx(28, 16);
-    const wave = frame ? -1.2 : 1.2;
-    for (let seg = 0; seg < 7; seg++) {
-      const sx = 4 + seg * 2.8;
-      const sy = 8.5 + Math.sin(seg * 0.95 + (frame ? 1.4 : 0)) * 2.4;
-      fillEllipseF(g, sx, sy, 2.3, 2.0, seg % 2 === 0 ? "#2eb894" : "#4cd9b4");
-      pxF(g, Math.round(sx), Math.round(sy - 2), "#f4c858");        // 金色背鳍龙鬃
+  const isVert = vw === "front" || vw === "back";
+  const front = vw === "front";
+
+  if (type === "crane") {   // 丹顶仙鹤：修长S颈 + 朱砂丹顶 + 雪羽墨端飞翼 + 曳后修足
+    if (isVert) {
+      const { cv, g } = sprCtx(24, 18);
+      const wy = frame ? 4.5 : 8.5;
+      // 左右对称展翅白羽与墨色初级飞羽尖
+      for (let s = 0; s <= 7; s++) {
+        const u = s / 7;
+        fillEllipseF(g, 9.5 - u * 7.2, 8.5 + (wy - 6.5) * u, 2.2 - u * 0.8, 1.6, u > 0.72 ? "#1e222e" : "#ffffff");
+        fillEllipseF(g, 14.5 + u * 7.2, 8.5 + (wy - 6.5) * u, 2.2 - u * 0.8, 1.6, u > 0.72 ? "#1e222e" : "#ffffff");
+      }
+      fillEllipseF(g, 12, 9.2, 3.0, 3.4, "#f7f9fc");
+      if (front) {
+        rectF(g, 11.2, 3.8, 1.6, 4.5, "#222634");
+        fillEllipseF(g, 12, 3.2, 1.8, 1.7, "#ffffff");
+        rectF(g, 11.2, 1.6, 1.6, 1.1, "#e63232");             // 朱砂丹顶
+        pxF(g, 10.8, 3.2, "#141820"); pxF(g, 13.0, 3.2, "#141820");
+        rectF(g, 11.5, 4.2, 1.0, 2.0, "#e0ae4e");             // 琥珀鹤喙
+      } else {
+        fillEllipseF(g, 12, 11.5, 2.4, 1.6, "#1e222e");       // 墨色尾羽束
+        rectF(g, 11.2, 3.2, 1.6, 4.5, "#ffffff");
+        rectF(g, 11.3, 2.0, 1.4, 1.0, "#e63232");
+      }
+      rectF(g, 10.6, 12.6, 0.9, 3.5, "#384050"); rectF(g, 12.5, 12.6, 0.9, 3.5, "#384050");
+      return outlineSprite(cv, "#2c3444");
     }
-    pxF(g, 2, Math.round(8.5 + wave), "#7ef6e0");                   // 龙尾灵焰
-    fillEllipseF(g, 23, 6.8, 3.2, 2.4, "#36c49e");                  // 威严龙首
-    rectF(g, 20, 3, 1.5, 3, "#f6cf62"); pxF(g, 19, 3, "#fff4a8");   // 分叉金龙角
-    rectF(g, 24, 7.5, 3, 1.2, "#7ef6e0");                           // 飘逸龙须
-    pxF(g, 24, 6, "#fff7a8");                                       // 金睛
-    fillEllipseF(g, 26, 10.5, 1.4, 1.4, "#aef8ff");                 // 掌中雷电宝珠
-    return outlineSprite(cv, "#13473c");
+    const { cv, g } = sprCtx(24, 18);
+    // 曳后修长鹤足
+    rectF(g, 2.0, 10.2, 5.2, 0.9, "#3a4252");
+    // 墨羽尾束与雪白流线鹤躯
+    fillEllipseF(g, 6.2, 9.4, 2.4, 1.4, "#1e222e");
+    fillEllipseF(g, 10.6, 9.2, 4.4, 2.3, "#f6f9fc");
+    fillEllipseF(g, 11.0, 8.5, 3.4, 1.3, "#ffffff");
+    // 优雅 S 形鹤颈、墨色颊颈线、朱砂冠与修长金喙
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7;
+      const nx = 14.2 + t * 3.8 + Math.sin(t * Math.PI) * 0.6;
+      const ny = 8.6 - t * 3.6;
+      fillEllipseF(g, nx, ny, 1.25, 1.1, "#ffffff");
+      if (t > 0.25 && t < 0.85) pxF(g, Math.round(nx - 0.4), Math.round(ny + 0.6), "#202430");
+    }
+    fillEllipseF(g, 18.5, 4.8, 1.7, 1.5, "#ffffff");
+    rectF(g, 17.6, 3.2, 1.7, 1.1, "#e63030");                 // 鲜明丹顶
+    pxF(g, 19.0, 4.6, "#141820");
+    rectF(g, 20.0, 4.8, 2.8, 0.95, "#dfb052");                // 修长鹤喙
+    // 宽阔仙鹤飞翼（两帧上下舒展扑翼 + 黑色飞羽端）
+    const wingUp = frame === 0;
+    for (let f = 0; f < 4; f++) {
+      const tipX = 7.4 + f * 1.6;
+      const tipY = wingUp ? (2.0 + f * 0.55) : (15.4 - f * 0.5);
+      for (let s = 0; s <= 6; s++) {
+        const u = s / 6;
+        const wx = 11.4 + (tipX - 11.4) * u;
+        const wy = 8.8 + (tipY - 8.8) * u;
+        fillEllipseF(g, wx, wy, 1.5 - u * 0.45, 1.1, u > 0.74 ? "#1c202c" : "#ffffff");
+      }
+    }
+    return outlineSprite(cv, "#2e3646");
   }
-  // fairy 小仙龙：翠紫蝶翼微龙
-  const { cv, g } = sprCtx(16, 12);
-  const wy = frame ? 2.5 : 8.5;
-  fillEllipseF(g, 8, 6.5, 3.8, 1.8, "#68d8b8");
-  fillEllipseF(g, 12, 5.2, 2.0, 1.8, "#7ce8c8");
-  pxF(g, 12.8, 4.8, "#1c2030");
-  rectF(g, 2, 6, 3, 1.2, "#b884f0");
-  fillEllipseF(g, 7.5, wy, 3.0, 2.2, "#c996f8");
-  pxF(g, 7.5, wy, "#f2e6ff");
-  return outlineSprite(cv, "#2d4a58");
+
+  if (type === "phoenix") {   // 浴火凤凰（34×24 高精重绘）：三缕孔雀火眼飘带长翎 + 双层流火飞羽巨翼 + 鎏金三羽凤冠
+    if (isVert) {
+      const { cv, g } = sprCtx(32, 24);
+      const wy = frame ? 4.0 : 11.0;
+      // 华丽展翅火羽（左右各 4 支渐层赤金飞羽）
+      for (let side of [-1, 1]) {
+        for (let f = 0; f < 4; f++) {
+          const tx = 16 + side * (13.5 - f * 1.4);
+          const ty = wy + f * 2.1;
+          for (let s = 0; s <= 7; s++) {
+            const u = s / 7;
+            const px = 16 + (tx - 16) * u, py = 10.5 + (ty - 10.5) * u;
+            const col = u < 0.38 ? "#cc281e" : u < 0.72 ? "#ff6e26" : "#ffe264";
+            fillEllipseF(g, px, py, 1.7 - u * 0.5, 1.3, col);
+          }
+        }
+      }
+      // 曳地三道流火孔雀眼尾翎
+      for (const ox of [-3.6, 0, 3.6]) {
+        for (let s = 0; s <= 7; s++) {
+          const u = s / 7;
+          fillEllipseF(g, 16 + ox * (0.5 + u * 0.8), 13.5 + u * 7.5, 1.2, 1.1, u < 0.6 ? "#f24c26" : "#ffb834");
+        }
+        fillEllipseF(g, 16 + ox * 1.3, 21.0, 1.5, 1.3, "#ffd856");
+        pxF(g, Math.round(16 + ox * 1.3), 21, "#38e0c0");
+      }
+      fillEllipseF(g, 16, 11.0, 3.6, 4.0, "#e63c24");
+      fillEllipseF(g, 16, 11.4, 2.2, 2.6, "#ffae34");
+      fillEllipseF(g, 16, 5.6, 2.4, 2.2, "#f5502e");
+      // 三羽鎏金凤冠
+      rectF(g, 15.5, 1.5, 1.0, 2.8, "#ffe46c"); pxF(g, 13.8, 2.4, "#ffd24c"); pxF(g, 17.6, 2.4, "#ffd24c");
+      if (front) {
+        pxF(g, 14.6, 5.2, "#fff8b8"); pxF(g, 17.2, 5.2, "#fff8b8");
+        rectF(g, 15.4, 6.4, 1.2, 1.4, "#ffd858");
+      }
+      return outlineSprite(cv, "#5e140e");
+    }
+
+    const { cv, g } = sprCtx(34, 24);
+    const wingUp = frame === 0;
+    // 1) 三道蜿蜒流火长尾翎 + 尾端孔雀翠金火眼翎斑
+    const plumes = [
+      { y0: 11.2, amp: -2.4, len: 14.5, ph: 0.2 },
+      { y0: 12.6, amp: 1.8,  len: 15.6, ph: 1.8 },
+      { y0: 13.8, amp: 2.8,  len: 12.8, ph: 3.1 },
+    ];
+    for (let p = 0; p < plumes.length; p++) {
+      const pl = plumes[p];
+      let ex = 3, ey = 12;
+      for (let s = 0; s <= 16; s++) {
+        const u = s / 16;
+        const tx = 16.5 - u * pl.len;
+        const ty = pl.y0 + Math.sin(u * Math.PI * 1.7 + pl.ph + (frame ? 0.9 : 0)) * pl.amp + u * (p - 1) * 2.2;
+        ex = tx; ey = ty;
+        fillEllipseF(g, tx, ty, 1.15, 0.9, u < 0.45 ? "#e63b22" : u < 0.8 ? "#ff8628" : "#ffd858");
+      }
+      fillEllipseF(g, ex, ey, 1.8, 1.4, "#ff7828");
+      fillEllipseF(g, ex, ey, 1.2, 0.95, "#ffe66c");
+      pxF(g, Math.round(ex), Math.round(ey), "#36e2c4");      // 翠玉凤翎眼
+    }
+    // 2) 远端副翼（营造双翼立体景深）
+    for (let f = 0; f < 4; f++) {
+      const tx = 14.5 - f * 1.8, ty = wingUp ? (2.2 + f * 0.9) : (19.5 - f * 0.8);
+      for (let s = 0; s <= 6; s++) {
+        const u = s / 6;
+        fillEllipseF(g, 19.5 + (tx - 19.5) * u, 10.6 + (ty - 10.6) * u, 1.4, 1.1, u < 0.55 ? "#b5221a" : "#ff9428");
+      }
+    }
+    // 3) 凤凰丹朱金胸流线身躯与修长凤颈
+    fillEllipseF(g, 19.6, 12.2, 5.2, 2.8, "#d93220");
+    fillEllipseF(g, 21.2, 12.6, 3.6, 1.9, "#ffa42e");
+    pxF(g, 18.5, 15.4, "#ffd85e"); pxF(g, 20.2, 15.4, "#ffd85e"); // 收拢金爪
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7;
+      fillEllipseF(g, 23.4 + t * 2.6, 11.0 - t * 4.2, 1.8 - t * 0.3, 1.5, t < 0.5 ? "#e84226" : "#ff682c");
+    }
+    // 4) 威仪凤首、三羽鎏金凤冠与弯钩金喙
+    fillEllipseF(g, 26.8, 6.4, 2.3, 2.0, "#f5502c");
+    pxF(g, 27.6, 5.8, "#fff8b8");                             // 凤眸
+    rectF(g, 28.8, 6.2, 2.4, 1.1, "#ffd858"); pxF(g, 30.8, 6.8, "#ffb834"); // 弯金喙
+    // 华丽后掠三羽金冠
+    for (let c = 0; c < 3; c++) {
+      for (let k = 0; k < 4; k++) {
+        pxF(g, 25.8 - k * 0.9 - c * 0.4, 4.6 - k * (0.85 - c * 0.22), k >= 2 ? "#fff6a8" : "#ffd24c");
+      }
+    }
+    // 5) 近端主火翼（5 支分明赤->橙->金初级飞羽，彻底告别单块椭圆！）
+    for (let f = 0; f < 5; f++) {
+      const tipX = 11.2 + f * 2.1;
+      const tipY = wingUp ? (1.8 + f * 0.85) : (21.2 - f * 0.85);
+      for (let s = 0; s <= 8; s++) {
+        const u = s / 8;
+        const wx = 19.2 + (tipX - 19.2) * u;
+        const wy = 11.4 + (tipY - 11.4) * u;
+        const col = u < 0.36 ? "#d92b1e" : u < 0.72 ? "#ff7626" : "#ffe86e";
+        fillEllipseF(g, wx, wy, 1.65 - u * 0.55, 1.25 - u * 0.3, col);
+      }
+    }
+    return outlineSprite(cv, "#5c140e");
+  }
+
+  if (type === "azure_dragon") {   // 东海青龙（40×24 殿堂级重绘）：纤长矫健双S盘云游龙 + 鎏金腹鳞与赤金背鬣 + 四足三爪踏云 + 鹿角长须龙首 + 悬空雷电宝珠
+    if (isVert) {
+      const { cv, g } = sprCtx(28, 24);
+      const wave = frame ? -1 : 1;
+      for (let i = 0; i <= 38; i++) {
+        const t = i / 38;
+        const sx = 14 + Math.sin(t * Math.PI * 2.5 + wave * 0.45) * (7.4 * (1 - t * 0.32));
+        const sy = 2.6 + t * 14.2;
+        const r = 0.72 + Math.sin(Math.pow(t, 0.7) * Math.PI * 0.88) * 1.15;
+        fillEllipseF(g, sx, sy + r * 0.45, r * 0.85, r * 0.65, "#f3cb68");
+        fillEllipseF(g, sx, sy, r, r * 0.85, "#1b8c73");
+        fillEllipseF(g, sx, sy - r * 0.35, r * 0.72, r * 0.5, "#68ebd0");
+      }
+      rectF(g, 5.2, 12.6, 2.2, 1.2, "#24a085"); pxF(g, 4.4, 13.8, "#ffe478"); pxF(g, 5.8, 14.0, "#ffe478");
+      rectF(g, 20.6, 12.6, 2.2, 1.2, "#24a085"); pxF(g, 22.2, 13.8, "#ffe478"); pxF(g, 23.6, 14.0, "#ffe478");
+      if (front) {
+        fillEllipseF(g, 14, 15.2, 3.2, 2.7, "#2ab595");
+        fillEllipseF(g, 14, 16.6, 2.2, 1.4, "#62e3c4");
+        for (let k = 0; k < 4; k++) {
+          pxF(g, 11.4 - k * 0.75, 12.4 - k * 0.9, k >= 2 ? "#fff6a8" : "#f5c452");
+          pxF(g, 16.6 + k * 0.75, 12.4 - k * 0.9, k >= 2 ? "#fff6a8" : "#f5c452");
+        }
+        pxF(g, 9.6, 10.8, "#ffe478"); pxF(g, 18.4, 10.8, "#ffe478");
+        pxF(g, 12.2, 14.8, "#fff89c"); pxF(g, 15.8, 14.8, "#fff89c");
+        rectF(g, 7.2, 16.2, 3.8, 0.85, "#8efcf0"); rectF(g, 17.0, 16.2, 3.8, 0.85, "#8efcf0");
+        fillEllipseF(g, 14, 21.2, 1.6, 1.6, "#5cd8ff");
+        pxF(g, 14, 21.0, "#ffffff");
+      } else {
+        fillEllipseF(g, 14, 15.6, 3.0, 2.5, "#21947a");
+        fillEllipseF(g, 14, 14.8, 1.7, 2.0, "#ff7e44");
+        for (let k = 0; k < 4; k++) {
+          pxF(g, 11.4 - k * 0.75, 12.8 - k * 0.9, "#f5c452");
+          pxF(g, 16.6 + k * 0.75, 12.8 - k * 0.9, "#f5c452");
+        }
+      }
+      return outlineSprite(cv, "#0d382f");
+    }
+
+    // 侧视 40×24：纤长双S腾云游龙（半径 0.65~1.55px，双波峰大曲率蜿蜒，彻底告别粗短直筒与圆球！）
+    const { cv, g } = sprCtx(40, 24);
+    const ph = frame ? 0.65 : 0.0;
+    const spinePt = (t) => {
+      const x = 4.2 + t * 23.0;
+      const waveY = Math.sin(t * Math.PI * 2.55 - 0.55 + ph) * (3.7 * (0.62 + 0.38 * Math.sin(t * Math.PI)));
+      const neckLift = t > 0.78 ? -Math.pow((t - 0.78) / 0.22, 1.3) * 3.8 : (1 - t) * 1.4;
+      const y = 12.0 + waveY + neckLift;
+      const r = 0.62 + Math.sin(Math.pow(t, 0.65) * Math.PI * 0.90) * 0.94;
+      return { x, y, r };
+    };
+
+    // 1) 龙尾三缕苍青赤金流火尾翎
+    const p0 = spinePt(0);
+    for (let f = -1; f <= 1; f++) {
+      for (let k = 0; k <= 4; k++) {
+        const u = k / 4;
+        pxF(g, p0.x - u * 3.0, p0.y + f * u * 1.6, u > 0.65 ? "#ffd866" : (f === 0 ? "#7efcf0" : "#ff7e46"));
+      }
+    }
+
+    // 2) 背脊锯齿鎏金龙鳍鬣
+    for (let i = 4; i <= 62; i += 4) {
+      const t = i / 68;
+      const p = spinePt(t);
+      pxF(g, p.x - 0.5, p.y - p.r - 0.75, (i % 8 === 0) ? "#ff7e46" : "#ffd862");
+    }
+
+    // 3) 68 步微采样连续纤长龙躯（金腹 + 碧鳞 + 苍青脊光，丝滑连续零球感）
+    for (let i = 0; i <= 68; i++) {
+      const p = spinePt(i / 68);
+      fillEllipseF(g, p.x, p.y + p.r * 0.62, p.r * 0.88, p.r * 0.55, (i % 6 === 0) ? "#d89c38" : "#f5cf6e");
+    }
+    for (let i = 0; i <= 68; i++) {
+      const p = spinePt(i / 68);
+      fillEllipseF(g, p.x, p.y, p.r * 1.02, p.r * 0.88, "#17826b");
+      fillEllipseF(g, p.x, p.y - p.r * 0.25, p.r * 0.86, p.r * 0.58, "#2db897");
+    }
+    for (let i = 0; i <= 68; i++) {
+      const p = spinePt(i / 68);
+      pxF(g, Math.round(p.x), Math.round(p.y - p.r * 0.55), "#7ef0d4");
+      if (i % 7 === 3 && i > 10 && i < 60) {
+        pxF(g, Math.round(p.x), Math.round(p.y), "#bafff2");
+      }
+    }
+
+    // 4) 前后四足（远端暗翠副足 + 近端明翠主足 + 黄金三趾鹰爪 + 肘际祥云）
+    const pRear = spinePt(0.28);
+    const pFore = spinePt(0.74);
+    rectF(g, pRear.x + 1.4, pRear.y + 0.8, 1.1, 2.6, "#146654"); pxF(g, pRear.x + 2.0, pRear.y + 3.4, "#d9a842");
+    rectF(g, pFore.x + 1.8, pFore.y + 0.6, 1.1, 2.6, "#146654"); pxF(g, pFore.x + 2.6, pFore.y + 3.2, "#d9a842");
+    for (const [lp, dx1, dy1, dx2, dy2] of [
+      [pRear, -1.6, 2.0, -0.4, 4.2],
+      [pFore,  1.2, 2.2,  2.8, 4.0]
+    ]) {
+      pxF(g, lp.x - 1.6, lp.y + 1.4, "#9efcf2");
+      for (let s = 0; s <= 4; s++) {
+        const u = s / 4;
+        const lx = u < 0.5 ? (lp.x + dx1 * (u * 2)) : (lp.x + dx1 + (dx2 - dx1) * ((u - 0.5) * 2));
+        const ly = u < 0.5 ? (lp.y + dy1 * (u * 2)) : (lp.y + dy1 + (dy2 - dy1) * ((u - 0.5) * 2));
+        fillEllipseF(g, lx, ly, 0.95, 0.85, "#25a386");
+      }
+      const cx = lp.x + dx2, cy = lp.y + dy2;
+      pxF(g, cx + 1.1, cy - 0.4, "#ffe474");
+      pxF(g, cx + 1.2, cy + 0.7, "#ffe474");
+      pxF(g, cx,       cy + 1.1, "#f2b946");
+    }
+
+    // 5) 精雕东方苍龙首（长鹿角后掠 + 赤金脑后飞鬃 + 翘鼻长上颚 + 微张怒口 + 向前上方飘举的龙须）
+    const hp = spinePt(1.0);
+    const hx = hp.x + 0.8, hy = hp.y - 0.4;
+    for (let m = 0; m < 3; m++) {
+      pxF(g, hx - 1.6 - m * 0.8, hy + 0.2 + m * 0.4, "#ff7840");
+      pxF(g, hx - 1.8 - m * 0.8, hy - 0.7 + m * 0.3, "#ffd862");
+    }
+    for (let k = 0; k <= 5; k++) {
+      pxF(g, hx - 0.4 - k * 0.95, hy - 1.6 - k * 0.68, k >= 4 ? "#fff9c4" : "#f4c24c");
+    }
+    pxF(g, hx - 2.6, hy - 4.5, "#ffe680"); pxF(g, hx - 2.6, hy - 5.4, "#fff9c4");
+    pxF(g, hx - 4.2, hy - 3.0, "#f4c24c");
+    fillEllipseF(g, hx + 0.8, hy - 0.3, 2.2, 1.8, "#2ab595");
+    rectF(g, hx + 1.8, hy - 1.2, 3.8, 1.6, "#3ccca8");
+    pxF(g, hx + 5.6, hy - 1.6, "#7cf2d6"); pxF(g, hx + 5.6, hy - 0.8, "#4ad6b4");
+    pxF(g, hx + 2.8, hy + 0.5, "#d63c3c"); pxF(g, hx + 3.8, hy + 0.5, "#ffffff");
+    for (let j = 0; j <= 3; j++) pxF(g, hx + 1.6 + j * 0.9, hy + 1.3 + j * 0.15, "#21947a");
+    pxF(g, hx + 1.2, hy - 1.5, "#ffd862");
+    pxF(g, hx + 1.8, hy - 0.7, "#fff9a8");
+    for (let w = 1; w <= 4; w++) {
+      pxF(g, hx + 4.8 + w * 0.8, hy - 1.8 - Math.sin(w * 0.8 + ph) * 1.1, "#94fcf2");
+    }
+
+    // 6) 独立悬浮于龙首右前方的雷电龙珠（与龙口相隔清晰空气，晶莹剔透不粘连）
+    const orbX = 36.2, orbY = frame ? 12.2 : 11.2;
+    fillEllipseF(g, orbX, orbY, 1.8, 1.8, "#4cd4ff");
+    fillEllipseF(g, orbX, orbY, 1.1, 1.1, "#e0fdff");
+    pxF(g, orbX - 0.3, orbY - 0.3, "#ffffff");
+    pxF(g, orbX - 2.4, orbY + 1.6, "#9ef8ff"); pxF(g, orbX + 1.8, orbY - 2.2, "#9ef8ff");
+    return outlineSprite(cv, "#0c362d");
+  }
+
+  // fairy 幻彩蝶翼小仙龙（22×18 高精重绘）：四片幻彩眼斑蝴蝶翼 + 灵动卷尾小青龙 + 小金角与晶莹大眼
+  if (isVert) {
+    const { cv, g } = sprCtx(22, 18);
+    const spread = frame ? 0.82 : 1.0;
+    for (const side of [-1, 1]) {
+      fillEllipseF(g, 11 + side * 5.6 * spread, 6.4, 3.8 * spread, 2.6, "#b874f8");
+      fillEllipseF(g, 11 + side * 6.2 * spread, 6.2, 2.0 * spread, 1.4, "#f4d4ff");
+      pxF(g, Math.round(11 + side * 6.8 * spread), 6, "#7ef8f0");
+      fillEllipseF(g, 11 + side * 4.4 * spread, 10.6, 2.6 * spread, 2.0, "#9664e8");
+      pxF(g, Math.round(11 + side * 4.6 * spread), 10.6, "#ffd878");
+    }
+    fillEllipseF(g, 11, 9.5, 2.3, 3.4, "#5cdbb8");
+    fillEllipseF(g, 11, 5.4, 2.4, 2.1, "#7ceecc");
+    pxF(g, 9.4, 3.2, "#ffe066"); pxF(g, 12.6, 3.2, "#ffe066");
+    if (front) {
+      pxF(g, 9.8, 5.2, "#182032"); pxF(g, 12.2, 5.2, "#182032");
+      fillEllipseF(g, 11, 9.8, 1.3, 2.0, "#d8fff2");
+    }
+    fillEllipseF(g, 11, 14.4, 1.3, 1.3, "#e59eff");
+    return outlineSprite(cv, "#253e52");
+  }
+  const { cv, g } = sprCtx(22, 18);
+  const wingUp = frame === 0;
+  // 远端蝶翼
+  fillEllipseF(g, 10.2, wingUp ? 4.2 : 12.2, 2.8, 2.2, "#9a5ee2");
+  // 灵动卷曲小龙尾与尾端紫晶灵珠
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const tx = 10.0 - t * 6.6;
+    const ty = 10.6 + Math.sin(t * 3.8) * 1.6;
+    fillEllipseF(g, tx, ty, 1.5 - t * 0.8, 1.2 - t * 0.6, "#4ec9a8");
+  }
+  fillEllipseF(g, 3.0, 10.2, 1.4, 1.3, "#e89cff"); pxF(g, 2.8, 9.9, "#ffffff");
+  // 娇小圆润小龙身与奶白肚皮
+  fillEllipseF(g, 12.4, 10.2, 3.6, 2.2, "#5ad6b4");
+  fillEllipseF(g, 13.0, 11.0, 2.4, 1.1, "#d8fff0");
+  // 大眼萌龙首与微弯小金角
+  fillEllipseF(g, 16.4, 7.8, 2.6, 2.3, "#78eccb");
+  fillEllipseF(g, 18.4, 8.3, 1.4, 1.1, "#96f7dc");
+  pxF(g, 15.0, 5.2, "#ffe066"); pxF(g, 14.3, 4.6, "#fff6b0"); // 小金角
+  rectF(g, 16.8, 7.0, 1.4, 1.5, "#182034"); pxF(g, 17.2, 7.0, "#ffffff"); // 水灵大眼高光
+  pxF(g, 17.6, 8.8, "#ff94b8");                               // 腮红
+  // 近端前后双蝶翼（上大前翅 + 下圆后翅 + 幻彩眼斑）
+  const fy = wingUp ? 4.4 : 13.0;
+  const hy = wingUp ? 6.8 : 11.2;
+  fillEllipseF(g, 11.4, fy, 3.8, 2.6, "#bd78ff");
+  fillEllipseF(g, 11.2, fy - (wingUp ? 0.4 : -0.4), 2.2, 1.4, "#f4d4ff");
+  pxF(g, 10.8, Math.round(fy), "#7efaf0");
+  fillEllipseF(g, 8.4, hy, 2.4, 1.8, "#9c62eb");
+  pxF(g, 8.2, Math.round(hy), "#ffe47a");
+  return outlineSprite(cv, "#253e52");
 }
 
 const BAKE_CREATURES = {
@@ -5943,8 +6680,10 @@ function bakeCreatureVert(type, view) {
     const cx = 12;
     if (front) {
       if (type === "nine_tailed_fox") {
-        fillEllipseF(g, cx - 5, 7, 2.5, 2.2, "#f4ecff"); pxF(g, cx - 7, 6, "#ff6b96");
-        fillEllipseF(g, cx + 5, 7, 2.5, 2.2, "#f4ecff"); pxF(g, cx + 7, 6, "#ff6b96");
+        for (const [ox, oy] of [[-9.2, 10.5], [-8.6, 7.6], [-7.4, 5.0], [-5.5, 3.0], [0, 1.2], [5.5, 3.0], [7.4, 5.0], [8.6, 7.6], [9.2, 10.5]]) {
+          fillEllipseF(g, cx + ox * 0.72, oy + 1.2, 1.15, 1.35, "#f4ecff");
+          pxF(g, Math.round(cx + ox), Math.round(oy), "#ff4e84");
+        }
       }
       fillEllipseF(g, cx, 9, q.w / 2, q.hh, q.body);
       if (q.patch) fillEllipseF(g, cx, 9.5, 3.2, 2, q.patch);
@@ -5976,9 +6715,10 @@ function bakeCreatureVert(type, view) {
     } else {
       fillEllipseF(g, cx, 8, q.w / 2, q.hh + 1, q.body);
       if (type === "nine_tailed_fox") {
-        for (const ox of [-5, -2.5, 0, 2.5, 5]) {
-          fillEllipseF(g, cx + ox, 8.5, 1.8, 3.2, "#fff6ff");
-          pxF(g, Math.round(cx + ox), 5, "#ff6b96");
+        for (let ti = -4; ti <= 4; ti++) {
+          const ox = ti * 2.1, oy = 4.2 + Math.abs(ti) * 0.75;
+          fillEllipseF(g, cx + ox, oy + 3.2, 1.35, 3.0, (ti & 1) ? "#eadcff" : "#ffffff");
+          pxF(g, Math.round(cx + ox), Math.round(oy), "#ff4e84");
         }
       } else {
         const tailC = (type === "horse") ? "#2e1d14" : (type === "qilin") ? "#ff8838" : (type === "unicorn") ? "#d8b4f8" : q.body;
@@ -6095,22 +6835,26 @@ function bakeCreatureVert(type, view) {
     }
     return outlineSprite(cv, "#223040");
   }
-  if (type === "mermaid") {   // v0.5.0：人鱼正/背视（头肩 + 鳞尾分叉）
-    const { cv, g } = sprCtx(14, 14);
+  if (type === "mermaid") {   // 沧海鲛人正/背视（v1.0.1 / v0.19.1 高精版）
+    const { cv, g } = sprCtx(20, 18);
     if (front) {
-      fillEllipseF(g, 7, 3.5, 2.6, 2.6, "#f0d0b0");
-      pxF(g, 5.5, 3, "#111111"); pxF(g, 8.5, 3, "#111111");
-      fillEllipseF(g, 7, 1.6, 2.6, 1.4, "#e88a4a");       // 发
-      rectF(g, 4.5, 6, 5, 4, "#3aa88a");                   // 身
-      fillEllipseF(g, 7, 11, 2.4, 2.4, "#3aa88a");         // 尾根
-      fillEllipseF(g, 4.5, 12.5, 1.6, 1.6, "#2a8870"); fillEllipseF(g, 9.5, 12.5, 1.6, 1.6, "#2a8870");   // 尾鳍分叉
+      fillEllipseF(g, 10, 5.0, 3.6, 3.0, "#ee7844");
+      fillEllipseF(g, 10, 4.4, 2.6, 2.4, "#fae0c8");
+      pxF(g, 10, 1.8, "#ffe678");
+      pxF(g, 8.8, 4.2, "#1c324e"); pxF(g, 11.2, 4.2, "#1c324e");
+      rectF(g, 7.6, 6.8, 4.8, 3.2, "#f7dac0");
+      rectF(g, 8.0, 7.4, 4.0, 1.4, "#6edcf2");
+      fillEllipseF(g, 10, 11.8, 2.6, 2.8, "#2cb898");
+      pxF(g, 10, 11.2, "#a8fff0");
+      fillEllipseF(g, 7.0, 15.0, 2.2, 1.4, "#54e2c6"); fillEllipseF(g, 13.0, 15.0, 2.2, 1.4, "#54e2c6");
     } else {
-      fillEllipseF(g, 7, 3.5, 2.8, 2.6, "#e88a4a");        // 背视满头橙发
-      rectF(g, 4.5, 6, 5, 4, "#2f9078");
-      fillEllipseF(g, 7, 11, 2.4, 2.4, "#2f9078");
-      fillEllipseF(g, 4.5, 12.5, 1.6, 1.6, "#20705c"); fillEllipseF(g, 9.5, 12.5, 1.6, 1.6, "#20705c");
+      fillEllipseF(g, 10, 5.6, 3.8, 3.8, "#ee7844");
+      pxF(g, 10, 1.8, "#ffe678");
+      fillEllipseF(g, 10, 11.6, 2.6, 3.0, "#1e967e");
+      pxF(g, 10, 11.4, "#7ef8e4");
+      fillEllipseF(g, 7.0, 15.0, 2.2, 1.4, "#40c9ae"); fillEllipseF(g, 13.0, 15.0, 2.2, 1.4, "#40c9ae");
     }
-    return outlineSprite(cv, "#1a5a48");
+    return outlineSprite(cv, "#14473e");
   }
   if (type === "koi" || type === "moonfish") {
     const isKoi = type === "koi";
@@ -6145,31 +6889,48 @@ function bakeCreatureVert(type, view) {
     return outlineSprite(cv, "#362012");
   }
   if (type === "xuanwu") {
-    const { cv, g } = sprCtx(20, 16);
-    fillEllipseF(g, 10, 9, 7, 5, "#29544c");
-    fillEllipseF(g, 10, 6.8, 4.6, 3, "#3d786a");
-    pxF(g, 8, 7, "#f2c864"); pxF(g, 12, 7, "#7ef2d4");
-    if (front) {
-      fillEllipseF(g, 10, 2.6, 2.6, 2, "#468272");
-      pxF(g, 8.8, 2.2, "#ffe878"); pxF(g, 11.2, 2.2, "#ffe878");
-    } else {
-      rectF(g, 9, 13, 2, 2, "#468272");
+    const { cv, g } = sprCtx(24, 20);
+    fillEllipseF(g, 12, 11.4, 7.8, 5.2, "#1e423b");
+    fillEllipseF(g, 12, 9.6, 5.8, 3.6, "#326e5f");
+    pxF(g, 9.5, 9.5, "#f2c864"); pxF(g, 14.5, 9.5, "#f2c864"); pxF(g, 12, 8.2, "#f2c864");
+    // 盘绕龟背并昂首的青灵蛇
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      fillEllipseF(g, 7.5 + t * 8.5, 11.5 - t * 6.5, 1.2, 1.1, "#48d4bc");
     }
-    return outlineSprite(cv, "#122924");
+    fillEllipseF(g, 15.8, 4.2, 1.9, 1.4, "#6ef0d8");
+    pxF(g, 15.2, 3.8, "#fff69e"); pxF(g, 17.6, 4.2, "#ff5470");
+    rectF(g, 5.5, 15.0, 2.6, 2.4, "#29594e"); rectF(g, 15.9, 15.0, 2.6, 2.4, "#29594e");
+    if (front) {
+      fillEllipseF(g, 12, 14.6, 2.8, 2.2, "#468a78");
+      pxF(g, 10.6, 14.2, "#ffe878"); pxF(g, 13.4, 14.2, "#ffe878");
+    } else {
+      rectF(g, 11, 16.2, 2, 2.2, "#356e60");
+    }
+    return outlineSprite(cv, "#102622");
   }
   if (type === "kunpeng") {
-    const { cv, g } = sprCtx(38, 18);
-    if (front) {
-      fillEllipseF(g, 19, 9, 12, 6.8, "#1c3d6e");
-      fillEllipseF(g, 19, 13, 9, 2.8, "#4ca6d8");
-      fillEllipseF(g, 5, 11, 4.5, 1.8, "#3688c8"); fillEllipseF(g, 33, 11, 4.5, 1.8, "#3688c8");
-      pxF(g, 14, 7, "#8ef6ff"); pxF(g, 24, 7, "#8ef6ff"); pxF(g, 19, 6, "#ffe484");
-    } else {
-      fillEllipseF(g, 19, 9, 6, 4.5, "#1c3d6e");
-      fillEllipseF(g, 10, 6, 6.5, 3.8, "#3688c8"); fillEllipseF(g, 28, 6, 6.5, 3.8, "#3688c8");
-      fillEllipseF(g, 10, 12, 6.5, 3.5, "#2a5b9c"); fillEllipseF(g, 28, 12, 6.5, 3.5, "#2a5b9c");
+    const { cv, g } = sprCtx(40, 22);
+    // 左右垂天羽翼长鳍
+    for (const side of [-1, 1]) {
+      for (let s = 0; s <= 8; s++) {
+        const u = s / 8;
+        fillEllipseF(g, 20 + side * (7 + u * 11.5), 11.5 + u * 2.4, 2.6 - u * 1.2, 1.5, u < 0.55 ? "#245ea3" : u < 0.85 ? "#58cce8" : "#ffe480");
+      }
     }
-    return outlineSprite(cv, "#0d1e38");
+    if (front) {
+      fillEllipseF(g, 20, 11.0, 9.2, 5.8, "#183766");
+      fillEllipseF(g, 20, 8.4, 6.8, 2.8, "#2c64ab");
+      fillEllipseF(g, 20, 14.2, 7.2, 2.4, "#58cce8");
+      pxF(g, 15.2, 10.4, "#ffe878"); pxF(g, 24.8, 10.4, "#ffe878");
+      pxF(g, 20, 7.6, "#ffe484"); pxF(g, 17.5, 8.4, "#8ef6ff"); pxF(g, 22.5, 8.4, "#8ef6ff");
+    } else {
+      fillEllipseF(g, 20, 11.0, 7.4, 4.8, "#183766");
+      fillEllipseF(g, 20, 8.8, 5.2, 2.4, "#2c64ab");
+      fillEllipseF(g, 15.5, 7.2, 3.8, 2.0, "#4cb8e8"); fillEllipseF(g, 24.5, 7.2, 3.8, 2.0, "#4cb8e8");
+      pxF(g, 20, 8.6, "#ffe484");
+    }
+    return outlineSprite(cv, "#0b1930");
   }
   // fish（鱼群）：正/背视三阶银蓝小圆身 + 对称尾
   const { cv, g } = sprCtx(6, 6);
@@ -7247,11 +8008,7 @@ function _lerpByte(a, b, t) {
   return (a + (b - a) * (t < 0 ? 0 : t > 1 ? 1 : t)) | 0;
 }
 
-function _evalTerrainPixelRGB(wx, wy, season) {
-  const e0 = rawElevationAt(wx, wy);
-  const micro = (hash2((wx * 22) | 0, (wy * 22) | 0) - 0.5) * 0.012;
-  const e = e0 + micro;
-
+function _evalBaseLandSeaRGB(wx, wy, e0, e, season) {
   // 1) 深渊远洋 -> 浅海珊瑚礁湖
   if (e < ELEV.DEEP_MAX) {
     const t = Math.max(0, Math.min(1, (e - 0.10) / (ELEV.DEEP_MAX - 0.10)));
@@ -7259,10 +8016,13 @@ function _evalTerrainPixelRGB(wx, wy, season) {
   }
   if (e < ELEV.WATER_MAX) {
     const t = (e - ELEV.DEEP_MAX) / (ELEV.WATER_MAX - ELEV.DEEP_MAX);
-    // 贴岸浪花白沫镶边
     if (e >= ELEV.WATER_MAX - 0.0095) {
-      const foam = (e - (ELEV.WATER_MAX - 0.0095)) / 0.0095;
-      return [_lerpByte(62, 224, foam), _lerpByte(170, 248, foam), _lerpByte(196, 252, foam)];
+      // 若处于河流入海口河槽内，不画海岸断浪白线，令河海无缝交融
+      const rfMouth = typeof riverFieldAt === "function" ? riverFieldAt(wx, wy) : null;
+      if (!rfMouth || rfMouth.u > 1.08) {
+        const foam = (e - (ELEV.WATER_MAX - 0.0095)) / 0.0095;
+        return [_lerpByte(62, 224, foam), _lerpByte(170, 248, foam), _lerpByte(196, 252, foam)];
+      }
     }
     return [_lerpByte(26, 56, t), _lerpByte(98, 168, t), _lerpByte(156, 188, t)];
   }
@@ -7282,11 +8042,10 @@ function _evalTerrainPixelRGB(wx, wy, season) {
     ];
   }
 
-  // 3) 吉卜力等高线阶地芳草甸（结合湿度场、季节色相与西北向微地貌受光）
+  // 3) 吉卜力等高线阶地芳草甸
   if (e < ELEV.MEADOW_MAX) {
     const t = (e - ELEV.SAND_MAX) / (ELEV.MEADOW_MAX - ELEV.SAND_MAX);
     const m = moistureAt(wx, wy);
-    // 4 级柔和自然等高线草阶（无网格，纯连续等高带）
     const band = Math.floor(t * 4.2);
     const bandFrac = (t * 4.2) - band;
     const contourRim = bandFrac < 0.07 && band > 0 ? -7 : 0;
@@ -7299,7 +8058,6 @@ function _evalTerrainPixelRGB(wx, wy, season) {
     else if (season === "autumn") { r += 18; g -= 4; b -= 6; }
     else if (season === "winter") { r += 14; g += 10; b += 18; }
 
-    // 春夏原野星点野花
     const fl = hash2((wx * 19) | 0, (wy * 19) | 0);
     if (season === "spring" && fl > 0.986) return [246, 214, 118];
     if (season === "spring" && fl < 0.010) return [242, 152, 178];
@@ -7312,7 +8070,7 @@ function _evalTerrainPixelRGB(wx, wy, season) {
     ];
   }
 
-  // 4) 苍翠山麓岩坡 -> 皑皑雪峰山脊（带法线受光立体阴影）
+  // 4) 苍翠山麓岩坡 -> 皑皑雪峰山脊
   const eps = 0.35;
   const shadeSlope = (rawElevationAt(wx - eps, wy - eps) - rawElevationAt(wx + eps, wy + eps)) * 240;
   const lit = Math.max(-28, Math.min(30, shadeSlope | 0));
@@ -7326,19 +8084,72 @@ function _evalTerrainPixelRGB(wx, wy, season) {
     ];
   }
 
-  const t = Math.min(1, (e - ELEV.FOOTHILL_MAX) / 0.11);
-  if (t > 0.58 || (season === "winter" && t > 0.30)) {
+  const t = Math.min(1, (e - ELEV.FOOTHILL_MAX + (e - e0) * 1.4) / 0.12);
+  const rockR = _lerpByte(116, 154, t) + lit;
+  const rockG = _lerpByte(126, 164, t) + lit;
+  const rockB = _lerpByte(138, 178, t) + lit;
+  const snowStart = season === "winter" ? 0.22 : 0.50;
+  if (t > snowStart) {
+    const sk = Math.min(1, (t - snowStart) / 0.26);
     return [
-      Math.max(0, Math.min(255, 236 + (lit >> 1))),
-      Math.max(0, Math.min(255, 244 + (lit >> 1))),
-      Math.max(0, Math.min(255, 253 + (lit >> 1))),
+      Math.max(0, Math.min(255, _lerpByte(rockR, 236 + (lit >> 1), sk))),
+      Math.max(0, Math.min(255, _lerpByte(rockG, 244 + (lit >> 1), sk))),
+      Math.max(0, Math.min(255, _lerpByte(rockB, 252 + (lit >> 1), sk))),
     ];
   }
   return [
-    Math.max(0, Math.min(255, _lerpByte(118, 152, t) + lit)),
-    Math.max(0, Math.min(255, _lerpByte(128, 162, t) + lit)),
-    Math.max(0, Math.min(255, _lerpByte(142, 176, t) + lit)),
+    Math.max(0, Math.min(255, rockR)),
+    Math.max(0, Math.min(255, rockG)),
+    Math.max(0, Math.min(255, rockB)),
   ];
+}
+
+function _evalTerrainPixelRGB(wx, wy, season) {
+  const e0 = rawElevationAt(wx, wy);
+  const micro = (hash2((wx * 22) | 0, (wy * 22) | 0) - 0.5) * 0.012;
+  const e = e0 + micro;
+  const base = _evalBaseLandSeaRGB(wx, wy, e0, e, season);
+
+  // 5) 连续距离场自然河道像素级融合（山涧细泉 -> 翡翠深泓 -> 清浅卵石滩 -> 河海无缝交融，零圆头毛毛虫段！）
+  if (e0 >= ELEV.WATER_MAX - 0.018 && typeof riverFieldAt === "function") {
+    const rf = riverFieldAt(wx, wy);
+    if (rf) {
+      const bankJit = (hash2((wx * 26) | 0, (wy * 26) | 0) - 0.5) * 0.09;
+      const u = rf.u + bankJit;
+      const seaFade = e0 < ELEV.WATER_MAX + 0.022
+        ? Math.max(0, Math.min(1, (ELEV.WATER_MAX + 0.022 - e0) / 0.038)) : 0;
+      if (u <= 1.0) {
+        const uu = Math.max(0, u);
+        // 河心深碧苍青 -> 近岸清透浅碧
+        let rr = _lerpByte(24, 64, uu * uu);
+        let gg = _lerpByte(106, 162, uu);
+        let bb = _lerpByte(136, 172, uu);
+        // 极浅水缘透出河底卵石暖砂色，过渡温润自然
+        if (uu > 0.74) {
+          const edgeT = ((uu - 0.74) / 0.26) * 0.34;
+          rr = _lerpByte(rr, base[0], edgeT);
+          gg = _lerpByte(gg, base[1], edgeT);
+          bb = _lerpByte(bb, base[2], edgeT);
+        }
+        // 入海口平滑融入浅海天青色
+        if (seaFade > 0) {
+          rr = _lerpByte(rr, 52, seaFade);
+          gg = _lerpByte(gg, 164, seaFade);
+          bb = _lerpByte(bb, 186, seaFade);
+        }
+        return [rr, gg, bb];
+      } else if (rf.dist <= rf.width + 0.28 && e0 >= ELEV.SAND_MAX - 0.008) {
+        // 河畔湿润苔草卵石微晕，不形成生硬描边外框
+        const bk = Math.pow(1 - (rf.dist - rf.width) / 0.28, 1.5) * 0.34 * (1 - seaFade);
+        return [
+          _lerpByte(base[0], 92, bk),
+          _lerpByte(base[1], 128, bk),
+          _lerpByte(base[2], 84, bk),
+        ];
+      }
+    }
+  }
+  return base;
 }
 
 function _bakeTerrainPatch(pxIdx, pyIdx, season) {
@@ -7452,52 +8263,27 @@ function _drawRiversAndPonds(ctx, vw, vh, scale, animT) {
     }
   }
 
-  // 2) 连续样条河流（苔岸 -> 碧青深槽 -> 琉璃浅流 -> 顺流动态波纹）
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (let i = 0; i < world.rivers.length; i++) {
-    const rv = world.rivers[i];
-    if (rv.maxX < tl.x - 2 || rv.minX > br.x + 2 || rv.maxY < tl.y - 2 || rv.minY > br.y + 2) continue;
-    const sp = rv.spline;
-    if (!sp || sp.length < 2) continue;
-
-    // 河岸湿润草石护坡
-    for (let j = 0; j < sp.length - 1; j++) {
-      const a = sp[j], b = sp[j + 1];
-      if (!isRevealed(a.x, a.y) && !isRevealed(b.x, b.y)) continue;
-      const pA = worldToScreen(a.x, a.y, vw, vh), pB = worldToScreen(b.x, b.y, vw, vh);
-      const wPx = (a.w + b.w) * scale;
-      ctx.strokeStyle = "#5c7d58";
-      ctx.lineWidth = wPx + Math.max(2, scale * 0.22);
-      ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
-    }
-    // 碧玉河床主水体
-    for (let j = 0; j < sp.length - 1; j++) {
-      const a = sp[j], b = sp[j + 1];
-      if (!isRevealed(a.x, a.y) && !isRevealed(b.x, b.y)) continue;
-      const pA = worldToScreen(a.x, a.y, vw, vh), pB = worldToScreen(b.x, b.y, vw, vh);
-      const wPx = (a.w + b.w) * scale;
-      ctx.strokeStyle = "#267586";
-      ctx.lineWidth = wPx;
-      ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
-
-      ctx.strokeStyle = "#3ba3b2";
-      ctx.lineWidth = Math.max(1.2, wPx * 0.56);
-      ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
-    }
-    // 顺流跃动碎银水纹
-    ctx.strokeStyle = "rgba(225, 250, 255, 0.65)";
-    ctx.lineWidth = Math.max(1, scale * 0.08);
-    const flowShift = (animT * 1.8) % 3;
-    for (let j = 1; j < sp.length - 1; j += 3) {
-      const idx = Math.min(sp.length - 2, Math.floor(j + flowShift));
-      const a = sp[idx], b = sp[idx + 1];
-      if (!isRevealed(a.x, a.y)) continue;
-      const pA = worldToScreen(a.x, a.y, vw, vh), pB = worldToScreen(b.x, b.y, vw, vh);
-      ctx.beginPath();
-      ctx.moveTo(pA.x, pA.y);
-      ctx.lineTo((pA.x + pB.x) * 0.5, (pA.y + pB.y) * 0.5);
-      ctx.stroke();
+  // 2) 连续自然河道顺流微光丝（河水本体已无缝烘焙入连续地形标量场，此处仅叠轻柔纵向流水波光，零圆头节段！）
+  if (scale >= 9) {
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(222, 250, 255, 0.32)";
+    ctx.lineWidth = Math.max(0.85, scale * 0.045);
+    const flowShift = (animT * 2.2) % 7;
+    for (let i = 0; i < world.rivers.length; i++) {
+      const rv = world.rivers[i];
+      if (rv.maxX < tl.x - 2 || rv.minX > br.x + 2 || rv.maxY < tl.y - 2 || rv.minY > br.y + 2) continue;
+      const sp = rv.spline;
+      if (!sp || sp.length < 5) continue;
+      for (let j = 3; j < sp.length - 3; j += 7) {
+        const idx = Math.min(sp.length - 3, Math.floor(j + flowShift));
+        const a = sp[idx], b = sp[idx + 2];
+        if (!isRevealed(a.x, a.y) || rawElevationAt(a.x, a.y) < ELEV.WATER_MAX + 0.012) continue;
+        const pA = worldToScreen(a.x, a.y, vw, vh), pB = worldToScreen(b.x, b.y, vw, vh);
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pA.x + (pB.x - pA.x) * 0.55, pA.y + (pB.y - pA.y) * 0.55);
+        ctx.stroke();
+      }
     }
   }
 
@@ -7702,7 +8488,17 @@ function _drawDesirePathRoads(ctx, vw, vh, scale, isNight) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // 第一遍：路肩护缘（Tier 2 砂土暗缘 / Tier 3 青石街路缘）
+  const curveCtrl = (ed, pA, pB) => {
+    const dx = pB.x - pA.x, dy = pB.y - pA.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const bow = (hash2(ed.a * 17, ed.b * 31) - 0.5) * Math.min(scale * 0.22, len * 0.10);
+    return {
+      cx: (pA.x + pB.x) * 0.5 - (dy / len) * bow,
+      cy: (pA.y + pB.y) * 0.5 + (dx / len) * bow,
+    };
+  };
+
+  // 第一遍：温润草土融合路肩（仅 Tier 2 村道与 Tier 3 青石主街）
   for (let i = 0; i < world.roadEdges.length; i++) {
     const ed = world.roadEdges[i];
     const tier = roadTierOf(ed.traffic);
@@ -7711,13 +8507,14 @@ function _drawDesirePathRoads(ctx, vw, vh, scale, isNight) {
     const pA = worldToScreen(ed.nA.x, ed.nA.y, vw, vh);
     const pB = worldToScreen(ed.nB.x, ed.nB.y, vw, vh);
     if ((pA.x < -30 && pB.x < -30) || (pA.x > vw + 30 && pB.x > vw + 30) ||
-        (pA.y < -30 && pB.y > vh + 30)) continue;
-    ctx.strokeStyle = tier === 3 ? "#7d705a" : "rgba(128, 108, 74, 0.65)";
-    ctx.lineWidth = scale * (tier === 3 ? 0.76 : 0.56);
-    ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+        (pA.y < -30 && pB.y < -30) || (pA.y > vh + 30 && pB.y > vh + 30)) continue;
+    const c = curveCtrl(ed, pA, pB);
+    ctx.strokeStyle = tier === 3 ? "rgba(96, 92, 74, 0.70)" : "rgba(108, 102, 70, 0.42)";
+    ctx.lineWidth = scale * (tier === 3 ? 0.37 : 0.26);
+    ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.quadraticCurveTo(c.cx, c.cy, pB.x, pB.y); ctx.stroke();
   }
 
-  // 第二遍：连续路面主体（草间踏痕 / 蜿蜒砂土径 / 青石长街）
+  // 第二遍：清爽层次路面主体 + 跨溪木栈小桥 + 青石街灯
   for (let i = 0; i < world.roadEdges.length; i++) {
     const ed = world.roadEdges[i];
     const tier = roadTierOf(ed.traffic);
@@ -7725,24 +8522,44 @@ function _drawDesirePathRoads(ctx, vw, vh, scale, isNight) {
     if (!isRevealed(ed.nA.x, ed.nA.y) && !isRevealed(ed.nB.x, ed.nB.y)) continue;
     const pA = worldToScreen(ed.nA.x, ed.nA.y, vw, vh);
     const pB = worldToScreen(ed.nB.x, ed.nB.y, vw, vh);
-    ctx.strokeStyle = tier === 3 ? "#d8cab0" : tier === 2 ? "#cbb488" : "rgba(168, 152, 110, 0.46)";
-    ctx.lineWidth = scale * (tier === 3 ? 0.58 : tier === 2 ? 0.40 : 0.26);
-    ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+    if ((pA.x < -30 && pB.x < -30) || (pA.x > vw + 30 && pB.x > vw + 30) ||
+        (pA.y < -30 && pB.y < -30) || (pA.y > vh + 30 && pB.y > vh + 30)) continue;
+    const c = curveCtrl(ed, pA, pB);
+    ctx.strokeStyle = tier === 3 ? "#d8ccb4" : tier === 2 ? "#c5b088" : "rgba(154, 148, 102, 0.34)";
+    ctx.lineWidth = scale * (tier === 3 ? 0.25 : tier === 2 ? 0.17 : 0.11);
+    ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.quadraticCurveTo(c.cx, c.cy, pB.x, pB.y); ctx.stroke();
 
-    // 青石街砖缝肌理与街畔铁艺路灯
+    // 道路跨山涧细流时自动绘制精致木栈小平桥（告别泥路直接悬浮压河！）
+    if (ed.ford && scale >= 8) {
+      const fp = worldToScreen(ed.ford.x, ed.ford.y, vw, vh);
+      const blen = Math.min(1.05, Math.max(0.56, ed.ford.w * 1.95)) * scale;
+      const bwid = scale * (tier === 3 ? 0.34 : 0.27);
+      ctx.save();
+      ctx.translate(fp.x, fp.y);
+      ctx.rotate(ed.ford.ang || 0);
+      ctx.fillStyle = "rgba(12, 30, 38, 0.30)";
+      ctx.fillRect(-blen * 0.5, -bwid * 0.5 + scale * 0.07, blen, bwid);
+      ctx.fillStyle = "#6b4724";
+      ctx.fillRect(-blen * 0.5, -bwid * 0.55, blen, bwid * 1.10);
+      ctx.fillStyle = "#c2925a";
+      ctx.fillRect(-blen * 0.46, -bwid * 0.36, blen * 0.92, bwid * 0.72);
+      ctx.restore();
+    }
+
     if (tier === 3 && scale >= 13) {
-      const mx = (pA.x + pB.x) * 0.5, my = (pA.y + pB.y) * 0.5;
-      ctx.fillStyle = "#ece0c8";
-      ctx.fillRect(mx - scale * 0.08, my - scale * 0.05, scale * 0.14, scale * 0.09);
+      const mx = 0.25 * pA.x + 0.5 * c.cx + 0.25 * pB.x;
+      const my = 0.25 * pA.y + 0.5 * c.cy + 0.25 * pB.y;
+      ctx.fillStyle = "#ebe1cc";
+      ctx.fillRect(mx - scale * 0.05, my - scale * 0.035, scale * 0.09, scale * 0.06);
       if (ed.lamp) {
         const dx = pB.x - pA.x, dy = pB.y - pA.y, dn = Math.hypot(dx, dy) || 1;
-        const lx = mx - (dy / dn) * scale * 0.42;
-        const ly = my + (dx / dn) * scale * 0.42;
+        const lx = mx - (dy / dn) * scale * 0.26;
+        const ly = my + (dx / dn) * scale * 0.26;
         ctx.fillStyle = "#3f4654";
-        ctx.fillRect(lx - 1, ly - scale * 0.42, Math.max(1.5, scale * 0.08), scale * 0.44);
+        ctx.fillRect(lx - 1, ly - scale * 0.34, Math.max(1.3, scale * 0.065), scale * 0.36);
         ctx.fillStyle = isNight ? "#ffe484" : "#8fa2b8";
         ctx.beginPath();
-        ctx.arc(lx, ly - scale * 0.44, Math.max(1.8, scale * 0.11), 0, Math.PI * 2);
+        ctx.arc(lx, ly - scale * 0.36, Math.max(1.5, scale * 0.085), 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -7975,11 +8792,17 @@ function _drawBuildingEntity(ctx, b, sx, sy, scale, animT, isNight, season, sele
     ctx.stroke();
   }
 
-  // 建筑脚下柔和鹅卵石/草坪融合底垫（消除无网格建筑悬浮感，零方块边界）
-  ctx.fillStyle = "rgba(42, 58, 36, 0.24)";
+  // 建筑脚下草坪阴影底垫 + 正门暖石踏阶坪（与门前接入的小径自然衔接，浑然一体）
+  ctx.fillStyle = "rgba(38, 54, 34, 0.24)";
   ctx.beginPath();
   ctx.ellipse(sx, sy + scale * 0.05, (b.r || 0.85) * scale * 0.95, (b.r || 0.85) * scale * 0.45, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (b.type !== "dock" && b.type !== "ruin" && b.type !== "lighthouse") {
+    ctx.fillStyle = b.stone ? "rgba(204, 196, 178, 0.62)" : "rgba(194, 174, 138, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + scale * 0.20, scale * 0.34, scale * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   if (b.type === "house" || b.type === "granary") {
     const lit = isNight && ((b.id + ((world.time / 15) | 0)) % 5 !== 0);
@@ -8245,9 +9068,9 @@ function renderWorld(ctx, vw, vh, opts) {
   // 2) 连续水系层（海面波光、样条蛇曲河流、椭球荷塘）
   _drawRiversAndPonds(ctx, vw, vh, scale, animT);
 
-  // 3) 不规则有机多边形农田、多边形木栏牧场与自然渴望路径弯路网
-  _drawPolygonFarms(ctx, vw, vh, scale, animT);
+  // 3) 先绘村落路网与跨溪小木桥，再绘不规则多边形田畴与围栏牧场（田埂石边清爽完整不被路覆盖）
   _drawDesirePathRoads(ctx, vw, vh, scale, isNight);
+  _drawPolygonFarms(ctx, vw, vh, scale, animT);
   _drawPolygonPastures(ctx, vw, vh, scale);
 
   // 4) 任意角度跨海木石拱桥与城际海贸虚线航道
@@ -8369,7 +9192,9 @@ function renderWorld(ctx, vw, vh, opts) {
       const vwC = obj.face === "up" ? "back" : obj.face === "down" ? "front" : "side";
       const frame = ((obj.phase * 2) | 0) & 1;
       const spr = creatureSprite(obj.type, frame, vwC);
-      const cScale = scale * (spr.width / 16) * (meta.mythic ? 1.08 : 0.92);
+      // 高像素密度神兽（28~44px）世界尺寸温和归一：让多出的像素转化为细腻鳞羽细节而非过度膨胀体型
+      const wNorm = spr.width > 24 ? (24 + (spr.width - 24) * 0.42) / 16 : (spr.width / 16);
+      const cScale = scale * wNorm * (meta.mythic ? 1.04 : 0.92);
       const cH = cScale * (spr.height / spr.width);
       const flyOff = meta.flier ? scale * (0.85 + 0.12 * Math.sin(animT * 3.5 + obj.id)) : 0;
 

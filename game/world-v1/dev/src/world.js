@@ -202,11 +202,13 @@ function _indexRiverSegs(rv) {
   const sp = rv.spline || [];
   for (let j = 0; j < sp.length - 1; j++) {
     const a = sp[j], b = sp[j + 1];
-    const w = (a.w + b.w) * 0.5;
-    const pad = w + 0.2;
+    const vx = b.x - a.x, vy = b.y - a.y;
+    const len2 = vx * vx + vy * vy;
+    const maxW = Math.max(a.w, b.w);
+    const pad = maxW + 0.42;
     const x0 = Math.floor((Math.min(a.x, b.x) - pad) / 3), x1 = Math.floor((Math.max(a.x, b.x) + pad) / 3);
     const y0 = Math.floor((Math.min(a.y, b.y) - pad) / 3), y1 = Math.floor((Math.max(a.y, b.y) + pad) / 3);
-    const seg = { rv, ax: a.x, ay: a.y, bx: b.x, by: b.y, w, w2: w * w };
+    const seg = { rv, ax: a.x, ay: a.y, vx, vy, len2, aw: a.w, bw: b.w, maxR2: (maxW + 0.36) * (maxW + 0.36) };
     for (let by = y0; by <= y1; by++) {
       for (let bx = x0; bx <= x1; bx++) {
         const k = _rbKey(bx, by);
@@ -221,15 +223,31 @@ function rebuildRiverBuckets() {
   world.riverBuckets.clear();
   for (let i = 0; i < world.rivers.length; i++) _indexRiverSegs(world.rivers[i]);
 }
-function riverInfoAt(x, y) {
+// 连续平滑河流距离场查询（全局取最小归一化距离 u = dist / w(t)，彻底消除分段折线圆头毛毛虫节感）
+function riverFieldAt(x, y) {
   const arr = world.riverBuckets.get(_rbKey(Math.floor(x / 3), Math.floor(y / 3)));
   if (!arr) return null;
+  let bestU = Infinity, bestDist = 0, bestW = 0, bestRv = null;
   for (let i = 0; i < arr.length; i++) {
     const s = arr[i];
-    const d2 = distToSegmentSq(x, y, s.ax, s.ay, s.bx, s.by);
-    if (d2 <= s.w2) return { river: s.rv, dist: Math.sqrt(d2), width: s.w };
+    let t = s.len2 > 1e-8 ? (((x - s.ax) * s.vx + (y - s.ay) * s.vy) / s.len2) : 0;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const dx = x - (s.ax + s.vx * t), dy = y - (s.ay + s.vy * t);
+    const d2 = dx * dx + dy * dy;
+    if (d2 > s.maxR2) continue;
+    const d = Math.sqrt(d2);
+    const w = s.aw + (s.bw - s.aw) * t;
+    if (d > w + 0.34) continue;
+    const u = d / Math.max(0.12, w);
+    if (u < bestU) {
+      bestU = u; bestDist = d; bestW = w; bestRv = s.rv;
+    }
   }
-  return null;
+  return bestRv ? { river: bestRv, dist: bestDist, width: bestW, u: bestU } : null;
+}
+function riverInfoAt(x, y) {
+  const rf = riverFieldAt(x, y);
+  return (rf && rf.u <= 1.0) ? { river: rf.river, dist: rf.dist, width: rf.width } : null;
 }
 
 function pondAt(x, y) {
@@ -341,10 +359,11 @@ function carveContinuousRiver(isl) {
   }
   if (bestE < 0.50) return;
 
-  const pts = [{ x: bestX, y: bestY, w: 0.42 }];
+  // 山涧源头自纤细清泉（0.21）起步，顺势蜿蜒汇流，至入海口自然展宽为喇叭形河口（0.92）
+  const pts = [{ x: bestX, y: bestY, w: 0.21 }];
   let cx = bestX, cy = bestY;
   let dirX = Math.cos(isl.ph2), dirY = Math.sin(isl.ph2);
-  for (let step = 0; step < 32; step++) {
+  for (let step = 0; step < 34; step++) {
     const sl = slopeAt(cx, cy);
     let gx = -sl.gx, gy = -sl.gy;
     const gn = Math.hypot(gx, gy);
@@ -353,23 +372,25 @@ function carveContinuousRiver(isl) {
       const outN = Math.hypot(cx - isl.x, cy - isl.y) || 1;
       gx = (cx - isl.x) / outN; gy = (cy - isl.y) / outN;
     }
-    // 叠加正弦曲流摆动（曲水流觞蛇曲河湾）
+    // 柔和曲流摆动（山麓微曲、平原舒展蛇曲）
     const perpX = -gy, perpY = gx;
-    const meander = Math.sin(step * 0.75 + isl.ph3) * 0.42;
-    dirX = dirX * 0.35 + (gx + perpX * meander) * 0.65;
-    dirY = dirY * 0.35 + (gy + perpY * meander) * 0.65;
+    const meander = Math.sin(step * 0.62 + isl.ph3) * 0.36;
+    dirX = dirX * 0.42 + (gx + perpX * meander) * 0.58;
+    dirY = dirY * 0.42 + (gy + perpY * meander) * 0.58;
     const dn = Math.hypot(dirX, dirY) || 1;
     dirX /= dn; dirY /= dn;
 
-    cx += dirX * 1.35;
-    cy += dirY * 1.35;
+    cx += dirX * 1.28;
+    cy += dirY * 1.28;
     const e = rawElevationAt(cx, cy);
-    const w = 0.42 + Math.min(0.46, step * 0.022);
+    const frac = Math.min(1, (step + 1) / 26);
+    const estuaryBoost = e < ELEV.SAND_MAX ? Math.max(0, (ELEV.SAND_MAX - e) / 0.05) * 0.16 : 0;
+    const w = 0.21 + 0.58 * Math.pow(frac, 1.22) + estuaryBoost;
     pts.push({ x: cx, y: cy, w });
-    if (e < ELEV.WATER_MAX - 0.015) break;
+    if (e < ELEV.WATER_MAX - 0.024) break;
   }
   if (pts.length < 5) return;
-  const spline = catmullRomSpline(pts, 4);
+  const spline = catmullRomSpline(pts, 6);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (let i = 0; i < spline.length; i++) {
     const p = spline[i];

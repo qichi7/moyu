@@ -168,5 +168,5 @@ function planContinuousRoute(sx, sy, tx, ty, allowBridgePortal) {
   }
 
   // 2. 同岛海湾/池塘/山脊 12 向连续切线绕障
-  return _localContinuousSearch(sx, sy, goal.x, goal.y, 160);
+  return _localContinuousSearch(sx, sy, goal.x, goal.y, 72);
 }

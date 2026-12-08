@@ -90,7 +90,7 @@ function completeWorldTask(tk, worker) {
       stone: st && st.level >= 2,
       floors: (bType === "house" && st && st.level >= 3) ? 2 : 1,
     });
-    if (st) seedInitialTrail(st.x, st.y, b.x, b.y, 4.0);
+    if (st) connectBuildingToRoad(b, st);
     if (bType === "house") assignHomesContinuous();
     const def = BUILDING_DEFS[bType];
     if (bType !== "house") {
@@ -109,14 +109,14 @@ function completeWorldTask(tk, worker) {
   } else if (tk.type === "POLY_FARM") {
     const fm = createPolygonFarm(tk.x, tk.y, tk.meta.crop || "grain", st ? st.id : 1);
     if (fm && st) {
-      seedInitialTrail(st.x, st.y, fm.cx, fm.cy, 3.6);
+      connectFarmToRoad(fm, st);
       logThrottled(`农夫顺应地势等高线，在 (${Math.round(fm.cx)},${Math.round(fm.cy)}) 开辟出一片不规则有机${fm.crop === "coffee" ? "咖啡园" : "田畴"}。`, 22, "city");
     }
     emit("farm");
   } else if (tk.type === "POLY_PASTURE") {
     const ps = createPolygonPasture(tk.x, tk.y, st ? st.id : 1);
     if (ps) {
-      if (st) seedInitialTrail(st.x, st.y, ps.gatePos.x, ps.gatePos.y, 3.8);
+      if (st) connectSiteToRoadNetwork(ps.gatePos.x, ps.gatePos.y, st, 15.0);
       // 招引附近野生牛羊/羊驼入栏
       let added = 0;
       for (let i = 0; i < creatures.length && added < 3; i++) {
@@ -180,12 +180,13 @@ function completeWorldTask(tk, worker) {
     if (br) {
       br.progress = br.need;
       br.done = true;
-      seedInitialTrail(st ? st.x : br.x1, st ? st.y : br.y1, br.x1, br.y1, 10);
+      connectSiteToRoadNetwork(br.x1, br.y1, st, 24);
       logMsg(`跨海飞虹！连接「${br.fromName}」与「${br.toName}」的自由角度跨海木石拱桥合龙贯通！`, "city");
       recordEpic("first_bridge", "🌉", "跨海飞虹合龙", `首座任意角度跨海拱桥连通「${br.fromName}」与「${br.toName}」`, (br.x1 + br.x2) * 0.5, (br.y1 + br.y2) * 0.5);
-      // 若对岸尚未设聚落，立即登岸开拓分城
+      // 若对岸尚未设聚落，立即登岸开拓分城并将桥头接入新邦主街
       if (tk.meta.islB && !tk.meta.islB.settled) {
-        foundSettlementOnIsland(tk.meta.islB, worker ? worker.name : "先驱工匠");
+        const newSt = foundSettlementOnIsland(tk.meta.islB, worker ? worker.name : "先驱工匠");
+        if (newSt) connectSiteToRoadNetwork(br.x2, br.y2, newSt, 22);
       }
       emit("build");
     }
@@ -530,7 +531,7 @@ function plannerTick() {
     const fSite = findPolygonMeadowSite(targetS.x, targetS.y, 3.2, 15.5, 1.45);
     if (fSite) {
       if (!hasFreshWaterNear(fSite.x, fSite.y, 8.5) && pendingOf("DIG_POND") < 1) {
-        const pSite = findOrganicSite(fSite.x, fSite.y, 1.5, 5.0, 1.6, (px, py) => terrainKindAt(px, py) === "meadow");
+        const pSite = findOrganicSite(fSite.x, fSite.y, 2.6, 6.2, 2.25, (px, py) => terrainKindAt(px, py) === "meadow");
         if (pSite) addTask("DIG_POND", pSite.x, pSite.y, 10, "builder");
       }
       addTask("POLY_FARM", fSite.x, fSite.y, 10, "farmer", { crop: "grain" });
@@ -631,12 +632,14 @@ function plannerTick() {
   }
 
   // 6. 任意角度跨海木石拱桥立项与高斯土方造海
-  if (world.era >= 1 && pendingOf("BRIDGE") < 1) {
+  if (world.era >= 1 && world.bridges.length < 6 && pendingOf("BRIDGE") < 1) {
     const cand = findBestCrossSeaBridgeCandidate();
     if (cand) {
       revealLens((cand.x1 + cand.x2) * 0.5, (cand.y1 + cand.y2) * 0.5, cand.span * 0.7 + 7);
       const br = {
         id: world.nextId++,
+        islAId: cand.islA.id,
+        islBId: cand.islB.id,
         x1: cand.x1, y1: cand.y1,
         x2: cand.x2, y2: cand.y2,
         width: 1.35,
@@ -841,21 +844,22 @@ function simInit(seed) {
     builtAt: 0,
   };
   world.settlements.push(st0);
-  addBuilding("granary", sx, sy, { settlementId: st0.id, granary: true });
+  const g0 = addBuilding("granary", sx, sy, { settlementId: st0.id, granary: true });
+  connectBuildingToRoad(g0, st0);
 
-  // 初始 4 座自由散落茅舍与 2 片不规则多边形田畴 + 初生蜿蜒小径
+  // 初始 4 座自由散落茅舍与 2 片不规则多边形田畴 + 树状就近门前小径
   for (let i = 0; i < 4; i++) {
-    const hs = findOrganicSite(sx, sy, 2.4, 7.2, BUILDING_DEFS.house.r, (px, py) => terrainKindAt(px, py) === "meadow");
+    const hs = findOrganicSite(sx, sy, 2.5, 7.5, BUILDING_DEFS.house.r, (px, py) => terrainKindAt(px, py) === "meadow");
     if (hs) {
       const b = addBuilding("house", hs.x, hs.y, { settlementId: st0.id });
-      seedInitialTrail(sx, sy, b.x, b.y, 6.5);
+      connectBuildingToRoad(b, st0);
     }
   }
   for (let i = 0; i < 2; i++) {
-    const fs = findPolygonMeadowSite(sx, sy, 3.4, 12.5, 1.45);
+    const fs = findPolygonMeadowSite(sx, sy, 3.6, 12.8, 1.45);
     if (fs) {
       const fm = createPolygonFarm(fs.x, fs.y, "grain", st0.id);
-      if (fm) seedInitialTrail(sx, sy, fm.cx, fm.cy, 5.0);
+      if (fm) connectFarmToRoad(fm, st0);
     }
   }
 

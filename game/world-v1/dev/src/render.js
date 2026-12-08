@@ -61,11 +61,7 @@ function _lerpByte(a, b, t) {
   return (a + (b - a) * (t < 0 ? 0 : t > 1 ? 1 : t)) | 0;
 }
 
-function _evalTerrainPixelRGB(wx, wy, season) {
-  const e0 = rawElevationAt(wx, wy);
-  const micro = (hash2((wx * 22) | 0, (wy * 22) | 0) - 0.5) * 0.012;
-  const e = e0 + micro;
-
+function _evalBaseLandSeaRGB(wx, wy, e0, e, season) {
   // 1) 深渊远洋 -> 浅海珊瑚礁湖
   if (e < ELEV.DEEP_MAX) {
     const t = Math.max(0, Math.min(1, (e - 0.10) / (ELEV.DEEP_MAX - 0.10)));
@@ -73,10 +69,13 @@ function _evalTerrainPixelRGB(wx, wy, season) {
   }
   if (e < ELEV.WATER_MAX) {
     const t = (e - ELEV.DEEP_MAX) / (ELEV.WATER_MAX - ELEV.DEEP_MAX);
-    // 贴岸浪花白沫镶边
     if (e >= ELEV.WATER_MAX - 0.0095) {
-      const foam = (e - (ELEV.WATER_MAX - 0.0095)) / 0.0095;
-      return [_lerpByte(62, 224, foam), _lerpByte(170, 248, foam), _lerpByte(196, 252, foam)];
+      // 若处于河流入海口河槽内，不画海岸断浪白线，令河海无缝交融
+      const rfMouth = typeof riverFieldAt === "function" ? riverFieldAt(wx, wy) : null;
+      if (!rfMouth || rfMouth.u > 1.08) {
+        const foam = (e - (ELEV.WATER_MAX - 0.0095)) / 0.0095;
+        return [_lerpByte(62, 224, foam), _lerpByte(170, 248, foam), _lerpByte(196, 252, foam)];
+      }
     }
     return [_lerpByte(26, 56, t), _lerpByte(98, 168, t), _lerpByte(156, 188, t)];
   }
@@ -96,11 +95,10 @@ function _evalTerrainPixelRGB(wx, wy, season) {
     ];
   }
 
-  // 3) 吉卜力等高线阶地芳草甸（结合湿度场、季节色相与西北向微地貌受光）
+  // 3) 吉卜力等高线阶地芳草甸
   if (e < ELEV.MEADOW_MAX) {
     const t = (e - ELEV.SAND_MAX) / (ELEV.MEADOW_MAX - ELEV.SAND_MAX);
     const m = moistureAt(wx, wy);
-    // 4 级柔和自然等高线草阶（无网格，纯连续等高带）
     const band = Math.floor(t * 4.2);
     const bandFrac = (t * 4.2) - band;
     const contourRim = bandFrac < 0.07 && band > 0 ? -7 : 0;
@@ -113,7 +111,6 @@ function _evalTerrainPixelRGB(wx, wy, season) {
     else if (season === "autumn") { r += 18; g -= 4; b -= 6; }
     else if (season === "winter") { r += 14; g += 10; b += 18; }
 
-    // 春夏原野星点野花
     const fl = hash2((wx * 19) | 0, (wy * 19) | 0);
     if (season === "spring" && fl > 0.986) return [246, 214, 118];
     if (season === "spring" && fl < 0.010) return [242, 152, 178];
@@ -126,7 +123,7 @@ function _evalTerrainPixelRGB(wx, wy, season) {
     ];
   }
 
-  // 4) 苍翠山麓岩坡 -> 皑皑雪峰山脊（带法线受光立体阴影）
+  // 4) 苍翠山麓岩坡 -> 皑皑雪峰山脊
   const eps = 0.35;
   const shadeSlope = (rawElevationAt(wx - eps, wy - eps) - rawElevationAt(wx + eps, wy + eps)) * 240;
   const lit = Math.max(-28, Math.min(30, shadeSlope | 0));
@@ -140,19 +137,72 @@ function _evalTerrainPixelRGB(wx, wy, season) {
     ];
   }
 
-  const t = Math.min(1, (e - ELEV.FOOTHILL_MAX) / 0.11);
-  if (t > 0.58 || (season === "winter" && t > 0.30)) {
+  const t = Math.min(1, (e - ELEV.FOOTHILL_MAX + (e - e0) * 1.4) / 0.12);
+  const rockR = _lerpByte(116, 154, t) + lit;
+  const rockG = _lerpByte(126, 164, t) + lit;
+  const rockB = _lerpByte(138, 178, t) + lit;
+  const snowStart = season === "winter" ? 0.22 : 0.50;
+  if (t > snowStart) {
+    const sk = Math.min(1, (t - snowStart) / 0.26);
     return [
-      Math.max(0, Math.min(255, 236 + (lit >> 1))),
-      Math.max(0, Math.min(255, 244 + (lit >> 1))),
-      Math.max(0, Math.min(255, 253 + (lit >> 1))),
+      Math.max(0, Math.min(255, _lerpByte(rockR, 236 + (lit >> 1), sk))),
+      Math.max(0, Math.min(255, _lerpByte(rockG, 244 + (lit >> 1), sk))),
+      Math.max(0, Math.min(255, _lerpByte(rockB, 252 + (lit >> 1), sk))),
     ];
   }
   return [
-    Math.max(0, Math.min(255, _lerpByte(118, 152, t) + lit)),
-    Math.max(0, Math.min(255, _lerpByte(128, 162, t) + lit)),
-    Math.max(0, Math.min(255, _lerpByte(142, 176, t) + lit)),
+    Math.max(0, Math.min(255, rockR)),
+    Math.max(0, Math.min(255, rockG)),
+    Math.max(0, Math.min(255, rockB)),
   ];
+}
+
+function _evalTerrainPixelRGB(wx, wy, season) {
+  const e0 = rawElevationAt(wx, wy);
+  const micro = (hash2((wx * 22) | 0, (wy * 22) | 0) - 0.5) * 0.012;
+  const e = e0 + micro;
+  const base = _evalBaseLandSeaRGB(wx, wy, e0, e, season);
+
+  // 5) 连续距离场自然河道像素级融合（山涧细泉 -> 翡翠深泓 -> 清浅卵石滩 -> 河海无缝交融，零圆头毛毛虫段！）
+  if (e0 >= ELEV.WATER_MAX - 0.018 && typeof riverFieldAt === "function") {
+    const rf = riverFieldAt(wx, wy);
+    if (rf) {
+      const bankJit = (hash2((wx * 26) | 0, (wy * 26) | 0) - 0.5) * 0.09;
+      const u = rf.u + bankJit;
+      const seaFade = e0 < ELEV.WATER_MAX + 0.022
+        ? Math.max(0, Math.min(1, (ELEV.WATER_MAX + 0.022 - e0) / 0.038)) : 0;
+      if (u <= 1.0) {
+        const uu = Math.max(0, u);
+        // 河心深碧苍青 -> 近岸清透浅碧
+        let rr = _lerpByte(24, 64, uu * uu);
+        let gg = _lerpByte(106, 162, uu);
+        let bb = _lerpByte(136, 172, uu);
+        // 极浅水缘透出河底卵石暖砂色，过渡温润自然
+        if (uu > 0.74) {
+          const edgeT = ((uu - 0.74) / 0.26) * 0.34;
+          rr = _lerpByte(rr, base[0], edgeT);
+          gg = _lerpByte(gg, base[1], edgeT);
+          bb = _lerpByte(bb, base[2], edgeT);
+        }
+        // 入海口平滑融入浅海天青色
+        if (seaFade > 0) {
+          rr = _lerpByte(rr, 52, seaFade);
+          gg = _lerpByte(gg, 164, seaFade);
+          bb = _lerpByte(bb, 186, seaFade);
+        }
+        return [rr, gg, bb];
+      } else if (rf.dist <= rf.width + 0.28 && e0 >= ELEV.SAND_MAX - 0.008) {
+        // 河畔湿润苔草卵石微晕，不形成生硬描边外框
+        const bk = Math.pow(1 - (rf.dist - rf.width) / 0.28, 1.5) * 0.34 * (1 - seaFade);
+        return [
+          _lerpByte(base[0], 92, bk),
+          _lerpByte(base[1], 128, bk),
+          _lerpByte(base[2], 84, bk),
+        ];
+      }
+    }
+  }
+  return base;
 }
 
 function _bakeTerrainPatch(pxIdx, pyIdx, season) {
@@ -266,52 +316,27 @@ function _drawRiversAndPonds(ctx, vw, vh, scale, animT) {
     }
   }
 
-  // 2) 连续样条河流（苔岸 -> 碧青深槽 -> 琉璃浅流 -> 顺流动态波纹）
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (let i = 0; i < world.rivers.length; i++) {
-    const rv = world.rivers[i];
-    if (rv.maxX < tl.x - 2 || rv.minX > br.x + 2 || rv.maxY < tl.y - 2 || rv.minY > br.y + 2) continue;
-    const sp = rv.spline;
-    if (!sp || sp.length < 2) continue;
-
-    // 河岸湿润草石护坡
-    for (let j = 0; j < sp.length - 1; j++) {
-      const a = sp[j], b = sp[j + 1];
-      if (!isRevealed(a.x, a.y) && !isRevealed(b.x, b.y)) continue;
-      const pA = worldToScreen(a.x, a.y, vw, vh), pB = worldToScreen(b.x, b.y, vw, vh);
-      const wPx = (a.w + b.w) * scale;
-      ctx.strokeStyle = "#5c7d58";
-      ctx.lineWidth = wPx + Math.max(2, scale * 0.22);
-      ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
-    }
-    // 碧玉河床主水体
-    for (let j = 0; j < sp.length - 1; j++) {
-      const a = sp[j], b = sp[j + 1];
-      if (!isRevealed(a.x, a.y) && !isRevealed(b.x, b.y)) continue;
-      const pA = worldToScreen(a.x, a.y, vw, vh), pB = worldToScreen(b.x, b.y, vw, vh);
-      const wPx = (a.w + b.w) * scale;
-      ctx.strokeStyle = "#267586";
-      ctx.lineWidth = wPx;
-      ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
-
-      ctx.strokeStyle = "#3ba3b2";
-      ctx.lineWidth = Math.max(1.2, wPx * 0.56);
-      ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
-    }
-    // 顺流跃动碎银水纹
-    ctx.strokeStyle = "rgba(225, 250, 255, 0.65)";
-    ctx.lineWidth = Math.max(1, scale * 0.08);
-    const flowShift = (animT * 1.8) % 3;
-    for (let j = 1; j < sp.length - 1; j += 3) {
-      const idx = Math.min(sp.length - 2, Math.floor(j + flowShift));
-      const a = sp[idx], b = sp[idx + 1];
-      if (!isRevealed(a.x, a.y)) continue;
-      const pA = worldToScreen(a.x, a.y, vw, vh), pB = worldToScreen(b.x, b.y, vw, vh);
-      ctx.beginPath();
-      ctx.moveTo(pA.x, pA.y);
-      ctx.lineTo((pA.x + pB.x) * 0.5, (pA.y + pB.y) * 0.5);
-      ctx.stroke();
+  // 2) 连续自然河道顺流微光丝（河水本体已无缝烘焙入连续地形标量场，此处仅叠轻柔纵向流水波光，零圆头节段！）
+  if (scale >= 9) {
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(222, 250, 255, 0.32)";
+    ctx.lineWidth = Math.max(0.85, scale * 0.045);
+    const flowShift = (animT * 2.2) % 7;
+    for (let i = 0; i < world.rivers.length; i++) {
+      const rv = world.rivers[i];
+      if (rv.maxX < tl.x - 2 || rv.minX > br.x + 2 || rv.maxY < tl.y - 2 || rv.minY > br.y + 2) continue;
+      const sp = rv.spline;
+      if (!sp || sp.length < 5) continue;
+      for (let j = 3; j < sp.length - 3; j += 7) {
+        const idx = Math.min(sp.length - 3, Math.floor(j + flowShift));
+        const a = sp[idx], b = sp[idx + 2];
+        if (!isRevealed(a.x, a.y) || rawElevationAt(a.x, a.y) < ELEV.WATER_MAX + 0.012) continue;
+        const pA = worldToScreen(a.x, a.y, vw, vh), pB = worldToScreen(b.x, b.y, vw, vh);
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pA.x + (pB.x - pA.x) * 0.55, pA.y + (pB.y - pA.y) * 0.55);
+        ctx.stroke();
+      }
     }
   }
 
@@ -516,7 +541,17 @@ function _drawDesirePathRoads(ctx, vw, vh, scale, isNight) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // 第一遍：路肩护缘（Tier 2 砂土暗缘 / Tier 3 青石街路缘）
+  const curveCtrl = (ed, pA, pB) => {
+    const dx = pB.x - pA.x, dy = pB.y - pA.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const bow = (hash2(ed.a * 17, ed.b * 31) - 0.5) * Math.min(scale * 0.22, len * 0.10);
+    return {
+      cx: (pA.x + pB.x) * 0.5 - (dy / len) * bow,
+      cy: (pA.y + pB.y) * 0.5 + (dx / len) * bow,
+    };
+  };
+
+  // 第一遍：温润草土融合路肩（仅 Tier 2 村道与 Tier 3 青石主街）
   for (let i = 0; i < world.roadEdges.length; i++) {
     const ed = world.roadEdges[i];
     const tier = roadTierOf(ed.traffic);
@@ -525,13 +560,14 @@ function _drawDesirePathRoads(ctx, vw, vh, scale, isNight) {
     const pA = worldToScreen(ed.nA.x, ed.nA.y, vw, vh);
     const pB = worldToScreen(ed.nB.x, ed.nB.y, vw, vh);
     if ((pA.x < -30 && pB.x < -30) || (pA.x > vw + 30 && pB.x > vw + 30) ||
-        (pA.y < -30 && pB.y > vh + 30)) continue;
-    ctx.strokeStyle = tier === 3 ? "#7d705a" : "rgba(128, 108, 74, 0.65)";
-    ctx.lineWidth = scale * (tier === 3 ? 0.76 : 0.56);
-    ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+        (pA.y < -30 && pB.y < -30) || (pA.y > vh + 30 && pB.y > vh + 30)) continue;
+    const c = curveCtrl(ed, pA, pB);
+    ctx.strokeStyle = tier === 3 ? "rgba(96, 92, 74, 0.70)" : "rgba(108, 102, 70, 0.42)";
+    ctx.lineWidth = scale * (tier === 3 ? 0.37 : 0.26);
+    ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.quadraticCurveTo(c.cx, c.cy, pB.x, pB.y); ctx.stroke();
   }
 
-  // 第二遍：连续路面主体（草间踏痕 / 蜿蜒砂土径 / 青石长街）
+  // 第二遍：清爽层次路面主体 + 跨溪木栈小桥 + 青石街灯
   for (let i = 0; i < world.roadEdges.length; i++) {
     const ed = world.roadEdges[i];
     const tier = roadTierOf(ed.traffic);
@@ -539,24 +575,44 @@ function _drawDesirePathRoads(ctx, vw, vh, scale, isNight) {
     if (!isRevealed(ed.nA.x, ed.nA.y) && !isRevealed(ed.nB.x, ed.nB.y)) continue;
     const pA = worldToScreen(ed.nA.x, ed.nA.y, vw, vh);
     const pB = worldToScreen(ed.nB.x, ed.nB.y, vw, vh);
-    ctx.strokeStyle = tier === 3 ? "#d8cab0" : tier === 2 ? "#cbb488" : "rgba(168, 152, 110, 0.46)";
-    ctx.lineWidth = scale * (tier === 3 ? 0.58 : tier === 2 ? 0.40 : 0.26);
-    ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+    if ((pA.x < -30 && pB.x < -30) || (pA.x > vw + 30 && pB.x > vw + 30) ||
+        (pA.y < -30 && pB.y < -30) || (pA.y > vh + 30 && pB.y > vh + 30)) continue;
+    const c = curveCtrl(ed, pA, pB);
+    ctx.strokeStyle = tier === 3 ? "#d8ccb4" : tier === 2 ? "#c5b088" : "rgba(154, 148, 102, 0.34)";
+    ctx.lineWidth = scale * (tier === 3 ? 0.25 : tier === 2 ? 0.17 : 0.11);
+    ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.quadraticCurveTo(c.cx, c.cy, pB.x, pB.y); ctx.stroke();
 
-    // 青石街砖缝肌理与街畔铁艺路灯
+    // 道路跨山涧细流时自动绘制精致木栈小平桥（告别泥路直接悬浮压河！）
+    if (ed.ford && scale >= 8) {
+      const fp = worldToScreen(ed.ford.x, ed.ford.y, vw, vh);
+      const blen = Math.min(1.05, Math.max(0.56, ed.ford.w * 1.95)) * scale;
+      const bwid = scale * (tier === 3 ? 0.34 : 0.27);
+      ctx.save();
+      ctx.translate(fp.x, fp.y);
+      ctx.rotate(ed.ford.ang || 0);
+      ctx.fillStyle = "rgba(12, 30, 38, 0.30)";
+      ctx.fillRect(-blen * 0.5, -bwid * 0.5 + scale * 0.07, blen, bwid);
+      ctx.fillStyle = "#6b4724";
+      ctx.fillRect(-blen * 0.5, -bwid * 0.55, blen, bwid * 1.10);
+      ctx.fillStyle = "#c2925a";
+      ctx.fillRect(-blen * 0.46, -bwid * 0.36, blen * 0.92, bwid * 0.72);
+      ctx.restore();
+    }
+
     if (tier === 3 && scale >= 13) {
-      const mx = (pA.x + pB.x) * 0.5, my = (pA.y + pB.y) * 0.5;
-      ctx.fillStyle = "#ece0c8";
-      ctx.fillRect(mx - scale * 0.08, my - scale * 0.05, scale * 0.14, scale * 0.09);
+      const mx = 0.25 * pA.x + 0.5 * c.cx + 0.25 * pB.x;
+      const my = 0.25 * pA.y + 0.5 * c.cy + 0.25 * pB.y;
+      ctx.fillStyle = "#ebe1cc";
+      ctx.fillRect(mx - scale * 0.05, my - scale * 0.035, scale * 0.09, scale * 0.06);
       if (ed.lamp) {
         const dx = pB.x - pA.x, dy = pB.y - pA.y, dn = Math.hypot(dx, dy) || 1;
-        const lx = mx - (dy / dn) * scale * 0.42;
-        const ly = my + (dx / dn) * scale * 0.42;
+        const lx = mx - (dy / dn) * scale * 0.26;
+        const ly = my + (dx / dn) * scale * 0.26;
         ctx.fillStyle = "#3f4654";
-        ctx.fillRect(lx - 1, ly - scale * 0.42, Math.max(1.5, scale * 0.08), scale * 0.44);
+        ctx.fillRect(lx - 1, ly - scale * 0.34, Math.max(1.3, scale * 0.065), scale * 0.36);
         ctx.fillStyle = isNight ? "#ffe484" : "#8fa2b8";
         ctx.beginPath();
-        ctx.arc(lx, ly - scale * 0.44, Math.max(1.8, scale * 0.11), 0, Math.PI * 2);
+        ctx.arc(lx, ly - scale * 0.36, Math.max(1.5, scale * 0.085), 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -789,11 +845,17 @@ function _drawBuildingEntity(ctx, b, sx, sy, scale, animT, isNight, season, sele
     ctx.stroke();
   }
 
-  // 建筑脚下柔和鹅卵石/草坪融合底垫（消除无网格建筑悬浮感，零方块边界）
-  ctx.fillStyle = "rgba(42, 58, 36, 0.24)";
+  // 建筑脚下草坪阴影底垫 + 正门暖石踏阶坪（与门前接入的小径自然衔接，浑然一体）
+  ctx.fillStyle = "rgba(38, 54, 34, 0.24)";
   ctx.beginPath();
   ctx.ellipse(sx, sy + scale * 0.05, (b.r || 0.85) * scale * 0.95, (b.r || 0.85) * scale * 0.45, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (b.type !== "dock" && b.type !== "ruin" && b.type !== "lighthouse") {
+    ctx.fillStyle = b.stone ? "rgba(204, 196, 178, 0.62)" : "rgba(194, 174, 138, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + scale * 0.20, scale * 0.34, scale * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   if (b.type === "house" || b.type === "granary") {
     const lit = isNight && ((b.id + ((world.time / 15) | 0)) % 5 !== 0);
@@ -1059,9 +1121,9 @@ function renderWorld(ctx, vw, vh, opts) {
   // 2) 连续水系层（海面波光、样条蛇曲河流、椭球荷塘）
   _drawRiversAndPonds(ctx, vw, vh, scale, animT);
 
-  // 3) 不规则有机多边形农田、多边形木栏牧场与自然渴望路径弯路网
-  _drawPolygonFarms(ctx, vw, vh, scale, animT);
+  // 3) 先绘村落路网与跨溪小木桥，再绘不规则多边形田畴与围栏牧场（田埂石边清爽完整不被路覆盖）
   _drawDesirePathRoads(ctx, vw, vh, scale, isNight);
+  _drawPolygonFarms(ctx, vw, vh, scale, animT);
   _drawPolygonPastures(ctx, vw, vh, scale);
 
   // 4) 任意角度跨海木石拱桥与城际海贸虚线航道
@@ -1183,7 +1245,9 @@ function renderWorld(ctx, vw, vh, opts) {
       const vwC = obj.face === "up" ? "back" : obj.face === "down" ? "front" : "side";
       const frame = ((obj.phase * 2) | 0) & 1;
       const spr = creatureSprite(obj.type, frame, vwC);
-      const cScale = scale * (spr.width / 16) * (meta.mythic ? 1.08 : 0.92);
+      // 高像素密度神兽（28~44px）世界尺寸温和归一：让多出的像素转化为细腻鳞羽细节而非过度膨胀体型
+      const wNorm = spr.width > 24 ? (24 + (spr.width - 24) * 0.42) / 16 : (spr.width / 16);
+      const cScale = scale * wNorm * (meta.mythic ? 1.04 : 0.92);
       const cH = cScale * (spr.height / spr.width);
       const flyOff = meta.flier ? scale * (0.85 + 0.12 * Math.sin(animT * 3.5 + obj.id)) : 0;
 

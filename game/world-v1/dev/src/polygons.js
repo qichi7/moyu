@@ -45,6 +45,9 @@ function findOrganicSite(ax, ay, rMin, rMax, clearance, checkFn, samples) {
     if (!isRevealed(px, py)) continue;
     if (world.bldgHash.hasOverlap(px, py, clearance, 0.55)) continue;
     if (overlapsAnyPolygon(px, py, clearance + 0.35)) continue;
+    // 双向避让：新建房屋与田牧中心自动避开既有村道中线（坐落于街巷两侧而不压路）
+    const roadClear = clearance >= 1.3 ? 1.12 : Math.min(0.82, clearance * 0.65 + 0.18);
+    if (typeof distToNearestRoad === "function" && distToNearestRoad(px, py, roadClear + 0.4) < roadClear) continue;
     if (checkFn && !checkFn(px, py)) continue;
     return { x: px, y: py };
   }
@@ -66,7 +69,7 @@ function findPolygonMeadowSite(ax, ay, rMin, rMax, minClearR) {
       if (overlapsAnyPolygon(vx, vy, 0.35)) return false;
     }
     return true;
-  }, 110);
+  }, 76);
 }
 
 // 寻找紧贴海岸等高线（elev ≈ 0.39）的有机泊位与法向出海角（供栈桥码头与海岸灯塔选址）
@@ -107,14 +110,17 @@ function buildAdaptivePolygon(cx, cy, targetR, nVerts, salt) {
     const ell = 1 + (stretchA - 1) * Math.cos(2 * (ang - stretchAng));
     const maxWanted = targetR * ell * (0.88 + 0.24 * hash2(salt + i * 17, 405));
     let safeR = 0.85;
-    for (let r = 0.9; r <= maxWanted; r += 0.25) {
+    for (let r = 0.88; r <= maxWanted; r += 0.18) {
       const vx = cx + Math.cos(ang) * r;
       const vy = cy + Math.sin(ang) * r;
       const tk = terrainKindAt(vx, vy);
       if (tk !== "meadow" && tk !== "sand") break;
+      if (r > 0.96 && typeof riverFieldAt === "function") { const rf = riverFieldAt(vx, vy); if (rf && rf.dist <= rf.width + 0.15) break; }
       if (rawElevationAt(vx, vy) > ELEV.MEADOW_MAX) break;
       if (world.bldgHash.hasOverlap(vx, vy, 0.45, 0.25)) break;
       if (overlapsAnyPolygon(vx, vy, 0.34)) break;
+      // 多边形田埂外扩时顺应既有村道弧线自然收边（保底半径 1.08 后贴路留出 0.38m 路肩走廊）
+      if (r > 1.08 && typeof distToNearestRoad === "function" && distToNearestRoad(vx, vy, 0.7) < 0.38) break;
       safeR = r;
     }
     rawR[i] = { ang, r: safeR };
