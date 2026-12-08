@@ -15,11 +15,13 @@
   #ui-top {
     position: fixed; top: 0; left: 0; right: 0;
     display: flex; flex-direction: column; gap: 5px; padding: 8px 16px 7px;
-    background: rgba(10, 13, 20, 0.84); border-bottom: 1px solid #1c2333;
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    color: #cfd6e4; font-size: 13px; line-height: 1.5; z-index: 10; user-select: none;
+    background: linear-gradient(180deg, rgba(12, 17, 28, 0.88), rgba(10, 14, 23, 0.78));
+    border-bottom: 1px solid rgba(232, 217, 160, 0.16);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.36);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    color: #d6deec; font-size: 13px; line-height: 1.5; z-index: 10; user-select: none;
   }
-  #ui-top .title { font-weight: 600; color: #e8d9a0; letter-spacing: 1px; }
+  #ui-top .title { font-weight: 600; color: #f2e2ac; letter-spacing: 1.5px; text-shadow: 0 0 12px rgba(242, 226, 172, 0.22); }
   #top-info { display: flex; align-items: baseline; gap: 18px; }
   #top-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 18px; }
   /* .grp：组间 18px（外层 gap）、组内 10px（信息行）/ 5px（操作行） */
@@ -30,71 +32,77 @@
   /* .stat 定宽 + nowrap + overflow hidden：数字变长不推挤、不换行 */
   .stat { display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; flex: 0 0 auto; }
   .stat b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .stat .lab { color: #6b7688; font-size: 11px; }
+  .stat .lab { color: #7b879c; font-size: 11px; }
   .w-pop { width: 64px; }
   .w-food { width: 78px; }
   .w-house { width: 64px; }
   .w-date { width: 236px; }
   .w-era { width: 110px; }
-  .season-tag { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid #2a3448; background: #141b29; font-weight: 600; }
-  .weather-tag { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid #263146; background: #111827; color: #b8c6dc; }
+  .season-tag { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid rgba(232, 217, 160, 0.22); background: rgba(22, 30, 46, 0.85); font-weight: 600; }
+  .weather-tag { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid rgba(140, 174, 224, 0.22); background: rgba(17, 25, 40, 0.85); color: #c4d2e8; }
   #rate-box { width: 110px; }
   #speed-ctl { display: flex; gap: 5px; }
-  #zoom-ctl { display: flex; align-items: center; gap: 8px; color: #6b7688; font-size: 12px; }
+  #zoom-ctl { display: flex; align-items: center; gap: 8px; color: #7b879c; font-size: 12px; }
   #zoom-ctl b { color: #fff; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
-  #zoom-slider { width: 120px; accent-color: #4a5f8a; cursor: pointer; }
-  /* 顶栏按钮统一规格：高 24px、圆角 4px、字号 12px（hover/active 沿用 v0.6.9 配色） */
+  #zoom-slider { width: 120px; accent-color: #d6ba73; cursor: pointer; }
   #top-ctl button {
-    background: #161c2a; color: #8f9ab0; border: 1px solid #2a3448;
-    border-radius: 4px; height: 24px; padding: 0 10px; cursor: pointer; font-size: 12px;
-    transition: color 0.12s, border-color 0.12s, background 0.12s;
+    background: rgba(22, 29, 45, 0.86); color: #9da9bf; border: 1px solid rgba(120, 142, 180, 0.26);
+    border-radius: 5px; height: 24px; padding: 0 10px; cursor: pointer; font-size: 12px;
+    transition: color 0.14s, border-color 0.14s, background 0.14s, box-shadow 0.14s;
   }
-  #top-ctl button:hover { color: #dfe5f0; border-color: #3d4c68; }
-  #top-ctl button.active { background: #2c3a58; color: #fff; border-color: #4a5f8a; }
+  #top-ctl button:hover { color: #f2f5fb; border-color: rgba(232, 217, 160, 0.48); background: rgba(34, 45, 68, 0.92); }
+  #top-ctl button.active { background: linear-gradient(180deg, #36496e, #283754); color: #f6e7b8; border-color: rgba(232, 217, 160, 0.58); box-shadow: 0 0 10px rgba(232, 217, 160, 0.16); }
 
   #log-panel {
     position: fixed; left: 12px; bottom: 12px; width: 348px; max-height: 214px;
-    background: rgba(10, 13, 20, 0.85); border: 1px solid #1c2333; border-radius: 6px;
+    background: rgba(11, 16, 26, 0.78); border: 1px solid rgba(232, 217, 160, 0.15); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     padding: 8px 12px; z-index: 10; overflow: hidden;
   }
   .log-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px; }
-  #log-panel .log-title { color: #e8d9a0; font-size: 12px; letter-spacing: 1px; white-space: nowrap; }
+  #log-panel .log-title { color: #f0dfaa; font-size: 12px; letter-spacing: 1px; white-space: nowrap; font-weight: 600; }
   #log-filters { display: flex; gap: 3px; flex-wrap: nowrap; }
   .log-tab {
-    background: #121723; color: #6b7688; border: 1px solid #232c40; border-radius: 3px;
+    background: rgba(18, 24, 38, 0.85); color: #768298; border: 1px solid rgba(110, 130, 168, 0.22); border-radius: 4px;
     font-size: 10px; padding: 1px 6px; cursor: pointer; user-select: none; line-height: 1.4;
   }
-  .log-tab:hover { color: #cfd6e4; border-color: #3a4763; }
-  .log-tab.active { background: #26324c; color: #e8d9a0; border-color: #4a5f8a; }
-  #logs { max-height: 168px; overflow-y: auto; font-size: 12px; line-height: 1.7; color: #aeb7c9; }
+  .log-tab:hover { color: #dfe5f0; border-color: rgba(232, 217, 160, 0.4); }
+  .log-tab.active { background: rgba(44, 58, 88, 0.92); color: #f2e2ac; border-color: rgba(232, 217, 160, 0.5); }
+  #logs { max-height: 168px; overflow-y: auto; font-size: 12px; line-height: 1.7; color: #b7c1d4; }
   #logs::-webkit-scrollbar { width: 4px; }
-  #logs::-webkit-scrollbar-thumb { background: #2a3448; border-radius: 2px; }
-  .log-line .log-t { color: #56617a; margin-right: 6px; font-variant-numeric: tabular-nums; }
-  .log-loc { color: #d8c384; cursor: pointer; border-bottom: 1px dotted #6c6142; }
-  .log-loc:hover { color: #fff; border-bottom-color: #e8d9a0; }
-  .log-empty { color: #56617a; font-size: 11px; padding: 6px 0; }
+  #logs::-webkit-scrollbar-thumb { background: #2f3b52; border-radius: 2px; }
+  .log-line .log-t { color: #64718c; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .log-loc { color: #e6cf8e; cursor: pointer; border-bottom: 1px dotted rgba(230, 207, 142, 0.55); }
+  .log-loc:hover { color: #fff; border-bottom-color: #f2e2ac; }
+  .log-empty { color: #64718c; font-size: 11px; padding: 6px 0; }
 
   #hint {
-    position: fixed; right: 12px; bottom: 12px; color: #56617a; font-size: 11px;
-    background: rgba(10, 13, 20, 0.65); padding: 4px 10px; border-radius: 4px; z-index: 10;
+    position: fixed; right: 12px; bottom: 12px; color: #707e99; font-size: 11px;
+    background: rgba(10, 14, 24, 0.68); border: 1px solid rgba(120, 142, 180, 0.14);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 4px 10px; border-radius: 5px; z-index: 10;
   }
   #build-id {
-    border: 1px solid #3a4468; color: #8f9ab0; border-radius: 999px;
-    font-size: 10px; padding: 1px 8px; white-space: nowrap; line-height: 1.4;
+    border: 1px solid rgba(232, 217, 160, 0.34); background: rgba(232, 217, 160, 0.07); color: #e8d9a0;
+    border-radius: 999px; font-size: 10px; padding: 1px 8px; white-space: nowrap; line-height: 1.4;
   }
 
   #info-panel {
-    position: fixed; min-width: 185px; max-width: 264px;
-    background: rgba(10, 13, 20, 0.94); border: 1px solid #2a3448; border-radius: 6px;
-    padding: 8px 14px 8px 12px; color: #cfd6e4; font-size: 12px; z-index: 20;
-    line-height: 1.8; box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    position: fixed; min-width: 185px; max-width: 268px;
+    background: rgba(12, 17, 28, 0.88); border: 1px solid rgba(232, 217, 160, 0.28); border-radius: 8px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    padding: 9px 14px 9px 12px; color: #d8e0ee; font-size: 12px; z-index: 20;
+    line-height: 1.8; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
   }
   #info-panel.hidden { display: none; }
 
   #roster-panel {
     position: fixed; left: 12px; top: 78px; width: 196px; max-height: calc(100vh - 306px);
-    background: rgba(10, 13, 20, 0.88); border: 1px solid #1c2333; border-radius: 6px;
-    padding: 8px 6px; z-index: 9; overflow-y: auto; font-size: 12px; color: #aeb7c9;
+    background: rgba(11, 16, 26, 0.78); border: 1px solid rgba(232, 217, 160, 0.15); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 8px 6px; z-index: 9; overflow-y: auto; font-size: 12px; color: #b7c1d4;
   }
   #roster-panel::-webkit-scrollbar { width: 4px; }
   #roster-panel::-webkit-scrollbar-thumb { background: #2a3448; border-radius: 2px; }
@@ -137,33 +145,37 @@
   /* 世界动态面板：与左侧居民名册对称的右侧活动目录 */
   #activity-panel {
     position: fixed; right: 12px; top: 78px; width: 172px; max-height: calc(100vh - 260px);
-    background: rgba(10, 13, 20, 0.88); border: 1px solid #1c2333; border-radius: 6px;
-    padding: 8px 6px; z-index: 9; overflow-y: auto; font-size: 12px; color: #aeb7c9;
+    background: rgba(11, 16, 26, 0.78); border: 1px solid rgba(232, 217, 160, 0.15); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 8px 6px; z-index: 9; overflow-y: auto; font-size: 12px; color: #b7c1d4;
   }
   #activity-panel::-webkit-scrollbar { width: 4px; }
-  #activity-panel::-webkit-scrollbar-thumb { background: #2a3448; border-radius: 2px; }
-  #activity-panel .panel-title { color: #e8d9a0; letter-spacing: 1px; margin: 0 0 4px 6px; }
-  .act-row { padding: 2px 6px; border-radius: 3px; cursor: pointer; }
-  .act-row:hover { background: #1c2333; color: #fff; }
-  .act-row .cnt { color: #6b7688; font-variant-numeric: tabular-nums; }
+  #activity-panel::-webkit-scrollbar-thumb { background: #2f3b52; border-radius: 2px; }
+  #activity-panel .panel-title { color: #f0dfaa; letter-spacing: 1px; margin: 0 0 4px 6px; font-weight: 600; }
+  .act-row { padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+  .act-row:hover { background: rgba(34, 45, 68, 0.7); color: #fff; }
+  .act-row .cnt { color: #758298; font-variant-numeric: tabular-nums; }
   .act-row.zero { color: #4a5366; cursor: default; }
   .act-row.zero:hover { background: none; color: #4a5366; }
 
-  /* 交互式世界微缩图（v0.8.0 纯观察者导航：展示已探索疆域/聚落/船队/台风/当前视口，点击或拖拽平滑移镜） */
+  /* 交互式世界微缩图（v0.8.0 纯观察者导航；v0.11.0 星盘描金毛玻璃外框） */
   #minimap-panel {
     position: fixed; right: 12px; bottom: 42px; width: 172px;
-    background: rgba(10, 13, 20, 0.88); border: 1px solid #1c2333; border-radius: 6px;
-    padding: 7px 7px 6px; z-index: 10; font-size: 12px; color: #aeb7c9; user-select: none;
+    background: rgba(11, 16, 26, 0.78); border: 1px solid rgba(232, 217, 160, 0.18); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 7px 7px 6px; z-index: 10; font-size: 12px; color: #b7c1d4; user-select: none;
   }
   #minimap-panel .panel-title {
-    color: #e8d9a0; letter-spacing: 1px; margin: 0 0 5px 2px;
+    color: #f0dfaa; letter-spacing: 1px; margin: 0 0 5px 2px; font-weight: 600;
     display: flex; justify-content: space-between; align-items: center;
   }
-  #minimap-panel .mm-sub { color: #56617a; font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #minimap-panel .mm-sub { color: #68758f; font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; font-weight: 400; }
   #minimap-body { display: flex; flex-direction: column; gap: 4px; }
   #minimap-cv {
-    width: 156px; height: 112px; display: block; background: #05070c;
-    border: 1px solid #232c40; border-radius: 4px; cursor: crosshair;
+    width: 156px; height: 112px; display: block; background: #060913;
+    border: 1px solid rgba(232, 217, 160, 0.22); border-radius: 5px; cursor: crosshair;
     image-rendering: pixelated; touch-action: none;
   }
 
@@ -538,6 +550,7 @@
       <div class="cl-line"><b>v0.9.0 四季商帆 · 奇观与百态</b>——画面与玩法全面升级：新增春/夏/秋/冬四季节令循环与生态粒子（春花瓣、夏夜萤火虫、秋林红叶、冬霜浓烟）、昼夜太阳斜影投射、虚空夜空繁星与浅海珊瑚礁；新增篝火广场、海岸灯塔（夜间 360° 探照领航）、风车磨坊（四翼旋转惠农增产）与全域奇观星象台；新增城际海上商船队跨岛调配富余物资、居民挚友羁绊与微表情气泡；新增「📊 世界图鉴与统计」历史趋势图弹窗、「👁 沉浸观赏模式」（V 键）及 17 主题机制演示</div>
       <div class="cl-line"><b>v0.9.1 疆域连通修复</b>——修复一切探索与远航飞地断连问题：人类陆上行进与全部五类船只贴边即时点亮虚空，斑块采用光滑极坐标星形域确保已点亮版图 100% 四连通</div>
       <div class="cl-line"><b>v0.10.0 跨海通衢 · 弦歌庆典与巡礼</b>——全面重构「跨海大桥」：搜寻两岛可达海岸锚点并规划严格四连通正交折线栈道（彻底根治 45° 斜角断路与射偏）、自动跨越海中沙洲/开凿对岸林石、支持桥工接力与 30 秒工程自愈，并重绘四向自动拼接护栏望柱、深海石砌桥墩与夜航桥灯；新增文化建筑「学堂」（百工技艺从学徒晋至宗师最高提速 +35%）与「纪功碑」（镌刻城史铭文）；新增「甘霖春雨」与岁首/金秋「祈福灯会」（孔明灯升空）、顶栏天象徽章、「🎬 自动镜头巡礼」（T 键）及图鉴职业结构条</div>
+      <div class="cl-line"><b>v0.11.0 琉璃画境 · 立体微缩群岛美术升级</b>——美术风格全面焕新为吉卜力/新海诚暖绘微缩沙盘风：升级琉璃浅海四帧碎金波光、睡莲碧玉池塘、暖白石板长街（四邻自动收边路肩）、梯田嫩苗与五阶球感树冠/立体雪峰、木筋粉墙陶瓦斜顶与小烟囱民居；新增 2.5D 海岸水下礁架台阶与碧青浅湾透光、山崖环境光遮蔽（AO）、深渊星云与视差闪烁星群、昼间暖阳天光与流云地面投影、远景漂浮云絮、方向性晨昏霞光渐变、临海灯火与跨海桥灯的水面波光倒影及镜头柔焦暗角；全套观察面板同步升级为「星盘描金毛玻璃」质感</div>
     </div>
   </div>
 </div>

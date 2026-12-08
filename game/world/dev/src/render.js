@@ -163,8 +163,8 @@ const _nightGlows = [];
 const _lighthouseBeams = [];
 
 function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
-  // 背景为虚空深渊色：未生成区域（VOID）露出此色，探索到后显现海与岛屿
-  ctx.fillStyle = "#05070c";
+  // 宇宙深渊底幕（v0.11.0 群岛微缩星盘：深靛星空 + 双团柔和星云微光，已探索海陆随后自然覆盖其上）
+  ctx.fillStyle = "#060913";
   ctx.fillRect(0, 0, cw, ch);
 
   const s = TILE_PX * camera.zoom;
@@ -177,29 +177,49 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
   const t = world.time;
   const curSeason = typeof seasonOf === "function" ? seasonOf(t) : "spring";
 
-  // 昼夜与晨昏金辉强度（视觉时钟 visualTod：与模拟速度分离，封顶 10×）
   const tod = visualTod;
   let night = 0;
   if (tod < SIM.NIGHT_END) night = 1 - tod / SIM.NIGHT_END;
   else if (tod > SIM.NIGHT_START) night = (tod - SIM.NIGHT_START) / (1 - SIM.NIGHT_START);
-  // 晨曦（NIGHT_END 0.18 ± 0.055）与暮色（NIGHT_START 0.82 ± 0.055）暖金余晖
+  // 晨曦与暮色暖金余晖（扩大至 ±0.072，并区分东曦/西霞方向）
   let twilight = 0;
   const dDawn = Math.abs(tod - SIM.NIGHT_END), dDusk = Math.abs(tod - SIM.NIGHT_START);
-  if (dDawn < 0.055) twilight = 1 - dDawn / 0.055;
-  else if (dDusk < 0.055) twilight = 1 - dDusk / 0.055;
+  const isDawn = dDawn <= dDusk;
+  if (dDawn < 0.072) twilight = 1 - dDawn / 0.072;
+  else if (dDusk < 0.072) twilight = 1 - dDusk / 0.072;
 
-  // 虚空深渊夜空繁星（v0.9.0）：未探索虚空在夜间浮现微弱闪烁星群，已探索地块随后自然覆盖其上
-  if (night > 0.12) {
-    const starK = Math.min(1, (night - 0.12) / 0.55);
-    for (let i = 0; i < 46; i++) {
+  // 虚空星云晕染与视差星群（白昼隐约星芒、夜晚璀璨银河）
+  {
+    const nebK = 0.35 + 0.65 * night;
+    const n1x = cw * 0.25 + Math.sin(waveT * 0.08) * 30, n1y = ch * 0.28;
+    const ng1 = ctx.createRadialGradient && ctx.createRadialGradient(n1x, n1y, 10, n1x, n1y, Math.max(cw, ch) * 0.55);
+    if (ng1) {
+      ng1.addColorStop(0, `rgba(38,62,124,${(0.18 * nebK).toFixed(3)})`);
+      ng1.addColorStop(1, "rgba(12,18,40,0)");
+      ctx.fillStyle = ng1;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    const n2x = cw * 0.78 - Math.cos(waveT * 0.07) * 28, n2y = ch * 0.72;
+    const ng2 = ctx.createRadialGradient && ctx.createRadialGradient(n2x, n2y, 10, n2x, n2y, Math.max(cw, ch) * 0.48);
+    if (ng2) {
+      ng2.addColorStop(0, `rgba(74,48,118,${(0.15 * nebK).toFixed(3)})`);
+      ng2.addColorStop(1, "rgba(18,12,38,0)");
+      ctx.fillStyle = ng2;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+
+    const starK = 0.22 + 0.78 * Math.min(1, Math.max(0, night / 0.6));
+    for (let i = 0; i < 60; i++) {
       const hX = hash2(i + 11, 811), hY = hash2(i + 11, 812), hP = hash2(i + 11, 813);
-      const sx2 = ((hX * cw - camera.x * 1.4) % cw + cw) % cw;
-      const sy2 = ((hY * ch - camera.y * 1.4) % ch + ch) % ch;
-      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(waveT * (1.2 + hP * 2.2) + hP * 12));
-      const al = starK * tw * (0.28 + hP * 0.45);
+      const sx2 = ((hX * cw - camera.x * (0.9 + hP * 0.8)) % cw + cw) % cw;
+      const sy2 = ((hY * ch - camera.y * (0.9 + hP * 0.8)) % ch + ch) % ch;
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(waveT * (1.1 + hP * 2.3) + hP * 12));
+      const al = starK * tw * (0.26 + hP * 0.5);
       if (al < 0.04) continue;
-      const sz = hP > 0.82 ? 2 : 1.2;
-      ctx.fillStyle = i % 4 === 0 ? `rgba(255,240,204,${al.toFixed(3)})` : `rgba(206,226,255,${al.toFixed(3)})`;
+      const sz = hP > 0.84 ? 2.1 : 1.2;
+      ctx.fillStyle = i % 4 === 0 ? `rgba(255,236,192,${al.toFixed(3)})`
+        : i % 5 === 0 ? `rgba(182,224,255,${al.toFixed(3)})`
+        : `rgba(216,230,255,${al.toFixed(3)})`;
       ctx.fillRect(sx2, sy2, sz, sz);
     }
   }
@@ -689,13 +709,43 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           _nightGlows.push(px + s * 0.5, py + s * 0.5, s * 1.25, 1);
         }
 
-        // 海岸浪花：水格靠陆一侧描白沫
+        // 2.5D 立体沙盘海岸浅滩礁架与海岸浪花（v0.11.0：北岸水下台阶暗影 + 碧青浅湾透光 + 拍岸浪沫）
         if ((tile === T.WATER || tile === T.DEEP) && s >= 6) {
+          let landMask = 0;
           for (let d = 0; d < 4; d++) {
             const nb = neighborTile(x, y, d);
-            if (nb !== T.VOID && nb !== T.WATER && nb !== T.DEEP && nb !== T.BRIDGE)
-              ctx.drawImage(foamSprite(d), px, py, s + 0.5, s + 0.5);
+            if (nb !== T.VOID && nb !== T.WATER && nb !== T.DEEP && nb !== T.BRIDGE) {
+              landMask |= (1 << d);
+            }
           }
+          if (landMask) {
+            if (tile === T.WATER) {
+              ctx.fillStyle = "rgba(68,214,210,0.13)";
+              ctx.fillRect(px, py, s + 0.5, s + 0.5);
+            }
+            if (tileAt(x, y - 1) !== T.VOID && tileAt(x, y - 1) !== T.WATER &&
+                tileAt(x, y - 1) !== T.DEEP && tileAt(x, y - 1) !== T.BRIDGE) {
+              ctx.fillStyle = "rgba(10,30,56,0.28)";
+              ctx.fillRect(px, py, s + 0.5, Math.max(1.5, s * 0.17));
+            }
+            for (let d = 0; d < 4; d++) {
+              if (landMask & (1 << d)) ctx.drawImage(foamSprite(d), px, py, s + 0.5, s + 0.5);
+            }
+          }
+        }
+        // 石板大道四邻自动收边路缘石（v0.11.0：相邻道路无缝融为长街，非道路侧描立体路肩）
+        if (tile === T.PATH && s >= 9) {
+          const isRd = nt => nt === T.PATH || nt === T.BRIDGE;
+          const bSz = Math.max(1, s * 0.08);
+          if (!isRd(tileAt(x, y - 1))) { ctx.fillStyle = "rgba(248,238,216,0.34)"; ctx.fillRect(px, py, s + 0.5, bSz); }
+          if (!isRd(tileAt(x, y + 1))) { ctx.fillStyle = "rgba(78,64,46,0.34)"; ctx.fillRect(px, py + s - bSz, s + 0.5, bSz); }
+          if (!isRd(tileAt(x - 1, y))) { ctx.fillStyle = "rgba(248,238,216,0.24)"; ctx.fillRect(px, py, bSz, s + 0.5); }
+          if (!isRd(tileAt(x + 1, y))) { ctx.fillStyle = "rgba(78,64,46,0.28)"; ctx.fillRect(px + s - bSz, py, bSz, s + 0.5); }
+        }
+        // 悬崖山脚环境光遮蔽（AO 投影）
+        if (s >= 8 && tile !== T.CLIFF && tile !== T.MOUNTAIN && tileAt(x, y - 1) === T.CLIFF) {
+          ctx.fillStyle = "rgba(14,20,34,0.24)";
+          ctx.fillRect(px, py, s + 0.5, Math.max(1.5, s * 0.2));
         }
         // 草地→沙滩抖动过渡
         if (tile === T.SAND && s >= 8) {
@@ -709,7 +759,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           for (let d = 0; d < 4; d++) if (neighborTile(x, y, d) === T.CLIFF) { nearCliff = true; break; }
           if (nearCliff) {
             const ph2 = (t * 2.2 + h * 5) % 1;
-            ctx.fillStyle = `rgba(240,248,255,${0.55 - ph2 * 0.3})`;
+            ctx.fillStyle = `rgba(240,248,255,${0.58 - ph2 * 0.3})`;
             for (let i = 0; i < 3; i++) {
               ctx.fillRect(px + s * (0.15 + i * 0.28), py + s * ((ph2 + i * 0.3) % 0.7), s * 0.14, s * 0.3);
             }
@@ -989,24 +1039,29 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     const spr = shipSprite(kind);
     const L = Math.max(10, s * (sh.trade ? 1.26 : 1.15)) * (sh.boat ? 0.7 : 1);
     const W2 = L * spr.height / spr.width;
-    // 船尾航迹波纹（行驶中沿船尾张开两道渐隐浪沫）
+    // 船首破浪白沫与船尾双层碧青 V 字航迹波纹（v0.11.0）
     if (moving && s >= 8) {
       const ca = Math.cos(sh.ang), sa = Math.sin(sh.ang);
-      for (let wi = 1; wi <= 3; wi++) {
-        const phW = ((waveT * 2.4 + wi * 0.33) % 1);
-        const back = L * (0.45 + phW * 0.85);
-        const spread = W2 * (0.18 + phW * 0.42);
-        const al = (1 - phW) * 0.36;
+      const bowSz = Math.max(1.6, s * 0.11);
+      ctx.fillStyle = "rgba(235,250,255,0.62)";
+      ctx.fillRect(px + ca * L * 0.44 - bowSz * 0.5, py + sa * L * 0.44 - bowSz * 0.5, bowSz, bowSz);
+      for (let wi = 1; wi <= 4; wi++) {
+        const phW = ((waveT * 2.4 + wi * 0.25) % 1);
+        const back = L * (0.42 + phW * 1.05);
+        const spread = W2 * (0.16 + phW * 0.52);
+        const al = (1 - phW) * 0.44;
         const wx = px - ca * back, wy = py - sa * back;
-        const sz = Math.max(1.5, s * 0.1);
-        ctx.fillStyle = `rgba(232,245,255,${al.toFixed(2)})`;
+        const sz = Math.max(1.6, s * 0.11);
+        ctx.fillStyle = `rgba(96,218,224,${(al * 0.65).toFixed(2)})`;
+        ctx.fillRect(wx - sz * 0.6, wy - sz * 0.6, sz * 1.2, sz * 1.2);
+        ctx.fillStyle = `rgba(236,248,255,${al.toFixed(2)})`;
         ctx.fillRect(wx - sa * spread - sz / 2, wy + ca * spread - sz / 2, sz, sz);
         ctx.fillRect(wx + sa * spread - sz / 2, wy - ca * spread - sz / 2, sz, sz);
       }
     }
-    // 船影
-    ctx.fillStyle = "rgba(0,0,0,0.25)";
-    ctx.beginPath(); ctx.ellipse(px, py + W2 * 0.35, L * 0.42, W2 * 0.32, 0, 0, 7); ctx.fill();
+    // 船体水下柔和投影
+    ctx.fillStyle = "rgba(8,26,48,0.32)";
+    ctx.beginPath(); ctx.ellipse(px + s * 0.04, py + W2 * 0.36, L * 0.44, W2 * 0.33, 0, 0, 7); ctx.fill();
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(sh.ang);
@@ -1067,13 +1122,20 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     const view = face === "down" ? "front" : face === "up" ? "back" : "side";
     const flip = face === "left";
 
-    ctx.fillStyle = "rgba(0,0,0,0.35)";
-    ctx.beginPath(); ctx.ellipse(px, py + s * 0.22, r * 1.05, r * 0.42, 0, 0, 7); ctx.fill();
+    // 2.5D 双层柔和脚底接触影（v0.11.0）
+    ctx.fillStyle = "rgba(18,24,16,0.22)";
+    ctx.beginPath(); ctx.ellipse(px + r * 0.12, py + s * 0.23, r * 1.28, r * 0.52, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(12,16,12,0.34)";
+    ctx.beginPath(); ctx.ellipse(px, py + s * 0.22, r * 0.86, r * 0.34, 0, 0, 7); ctx.fill();
 
     if (a === selected && s >= 6) {
-      ctx.strokeStyle = "rgba(255,255,255,0.9)";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.ellipse(px, py + s * 0.12, r * 2.2, r * 1.5, 0, 0, 7); ctx.stroke();
+      const pulse = 0.85 + 0.15 * Math.sin(waveT * 4.2);
+      ctx.strokeStyle = "rgba(246,216,126,0.45)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(px, py + s * 0.14, r * 2.35 * pulse, r * 1.55 * pulse, 0, 0, 7); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,248,214,0.92)";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(px, py + s * 0.14, r * 2.15 * pulse, r * 1.42 * pulse, 0, 0, 7); ctx.stroke();
     }
 
     const look = agentLook(a.id);
@@ -1254,71 +1316,141 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     }
   }
 
-  // 晨昏暖金余晖 + 夜间遮罩 + 窗灯/月光花/篝火柔光晕 + 海岸灯塔旋转探照光锥 + 夏夜萤火虫
+  // 昼间暖阳天光、流云投影与远景云絮（v0.11.0：全部走渐变 fillRect，零 rand、零额外 arc）
+  if (night < 0.55) {
+    const dayK = (1 - night / 0.55) * (world.storm ? 0.25 : world.rain ? 0.35 : 1);
+    const sunX = cw * (0.12 + Math.min(1, Math.max(0, (tod - 0.18) / 0.64)) * 0.76);
+    const sg = ctx.createRadialGradient && ctx.createRadialGradient(sunX, ch * 0.06, 10, sunX, ch * 0.06, Math.max(cw, ch) * 0.62);
+    if (sg) {
+      sg.addColorStop(0, `rgba(255,238,186,${(0.11 * dayK).toFixed(3)})`);
+      sg.addColorStop(0.5, `rgba(255,220,152,${(0.04 * dayK).toFixed(3)})`);
+      sg.addColorStop(1, "rgba(255,210,140,0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    for (let ci = 0; ci < 3; ci++) {
+      const hA = hash2(ci + 311, 981), hB = hash2(ci + 311, 982);
+      const cr = Math.max(cw, ch) * (0.16 + hB * 0.1);
+      const cx2 = ((hA * (cw + cr * 2) + waveT * (7 + ci * 2.5) - camera.x * s * 0.12) % (cw + cr * 2) + (cw + cr * 2)) % (cw + cr * 2) - cr;
+      const cy2 = ((hB * (ch + cr * 1.4) + waveT * (2.2 + ci) - camera.y * s * 0.12) % (ch + cr * 1.4) + (ch + cr * 1.4)) % (ch + cr * 1.4) - cr * 0.7;
+      const cg = ctx.createRadialGradient && ctx.createRadialGradient(cx2 + cr * 0.18, cy2 + cr * 0.22, cr * 0.1, cx2 + cr * 0.18, cy2 + cr * 0.22, cr);
+      if (cg) {
+        cg.addColorStop(0, `rgba(10,24,46,${(0.075 * dayK).toFixed(3)})`);
+        cg.addColorStop(1, "rgba(10,24,46,0)");
+        ctx.fillStyle = cg;
+        ctx.fillRect(cx2 - cr, cy2 - cr, cr * 2.2, cr * 2.2);
+      }
+      if (s <= 22 && !world.rain) {
+        const wg = ctx.createRadialGradient && ctx.createRadialGradient(cx2, cy2, cr * 0.06, cx2, cy2, cr * 0.78);
+        if (wg) {
+          wg.addColorStop(0, `rgba(255,253,246,${(0.13 * dayK).toFixed(3)})`);
+          wg.addColorStop(0.55, `rgba(244,248,255,${(0.055 * dayK).toFixed(3)})`);
+          wg.addColorStop(1, "rgba(244,248,255,0)");
+          ctx.fillStyle = wg;
+          ctx.fillRect(cx2 - cr, cy2 - cr, cr * 2, cr * 2);
+        }
+      }
+    }
+  }
+
+  // 新海诚式方向性晨昏霞光 + 深海蓝夜幕 + 灯火水面倒影 + 灯塔探照光锥 + 夏夜萤火虫
   if (twilight > 0) {
-    ctx.fillStyle = `rgba(235,140,72,${(twilight * 0.085).toFixed(3)})`;
+    ctx.fillStyle = `rgba(238,138,76,${(twilight * 0.045).toFixed(3)})`;
     ctx.fillRect(0, 0, cw, ch);
+    const tg = ctx.createLinearGradient ? ctx.createLinearGradient(isDawn ? cw : 0, ch * 0.85, isDawn ? 0 : cw, ch * 0.12) : null;
+    if (tg) {
+      tg.addColorStop(0, `rgba(255,142,78,${(twilight * 0.14).toFixed(3)})`);
+      tg.addColorStop(0.5, `rgba(226,118,116,${(twilight * 0.075).toFixed(3)})`);
+      tg.addColorStop(1, `rgba(82,74,158,${(twilight * 0.095).toFixed(3)})`);
+      ctx.fillStyle = tg;
+      ctx.fillRect(0, 0, cw, ch);
+    }
   }
   if (night > 0) {
-    ctx.fillStyle = `rgba(12,18,48,${(night * 0.45).toFixed(3)})`;
+    ctx.fillStyle = `rgba(10,17,46,${(night * 0.44).toFixed(3)})`;
     ctx.fillRect(0, 0, cw, ch);
     if (_nightGlows.length > 0) {
-      const kGlow = Math.min(1, Math.max(0, (night - 0.25) / 0.5));
+      const kGlow = Math.min(1, Math.max(0, (night - 0.22) / 0.5));
       for (let gi = 0; gi < _nightGlows.length; gi += 4) {
         const gx = _nightGlows[gi], gy = _nightGlows[gi + 1], gr = _nightGlows[gi + 2], gKind = _nightGlows[gi + 3];
-        const g = ctx.createRadialGradient(gx, gy, gr * 0.08, gx, gy, gr);
+        const g = ctx.createRadialGradient(gx, gy, gr * 0.07, gx, gy, gr);
         if (gKind === 1) {
-          g.addColorStop(0, `rgba(165,205,255,${(0.26 * kGlow).toFixed(3)})`);
-          g.addColorStop(1, "rgba(165,205,255,0)");
+          g.addColorStop(0, `rgba(165,212,255,${(0.30 * kGlow).toFixed(3)})`);
+          g.addColorStop(1, "rgba(165,212,255,0)");
         } else if (gKind === 2) {
           const fl = 0.9 + 0.12 * Math.sin(waveT * 7.5 + gx * 0.1);
-          g.addColorStop(0, `rgba(255,168,76,${(0.34 * kGlow * fl).toFixed(3)})`);
-          g.addColorStop(0.5, `rgba(240,120,48,${(0.14 * kGlow * fl).toFixed(3)})`);
+          g.addColorStop(0, `rgba(255,174,82,${(0.40 * kGlow * fl).toFixed(3)})`);
+          g.addColorStop(0.5, `rgba(244,124,52,${(0.16 * kGlow * fl).toFixed(3)})`);
           g.addColorStop(1, "rgba(240,110,40,0)");
         } else {
-          g.addColorStop(0, `rgba(255,206,120,${(0.22 * kGlow).toFixed(3)})`);
-          g.addColorStop(1, "rgba(255,180,80,0)");
+          g.addColorStop(0, `rgba(255,214,128,${(0.27 * kGlow).toFixed(3)})`);
+          g.addColorStop(1, "rgba(255,184,84,0)");
         }
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(gx, gy, gr, 0, 7); ctx.fill();
+        // 临海灯火与跨海桥灯的水面波光倒影（v0.11.0）
+        if (s >= 10) {
+          const wx = Math.floor((gx - ox) / s), wy = Math.floor((gy - oy) / s) + 1;
+          const wt = tileAt(wx, wy);
+          if (wt === T.WATER || wt === T.DEEP) {
+            for (let ri = 0; ri < 3; ri++) {
+              const rw = Math.max(2, s * (0.28 - ri * 0.06));
+              const rx = gx - rw * 0.5 + Math.sin(waveT * 3.4 + ri * 1.9 + wx) * s * 0.08;
+              const ry = oy + wy * s + s * (0.14 + ri * 0.24);
+              ctx.fillStyle = gKind === 1
+                ? `rgba(165,216,255,${((0.22 - ri * 0.05) * kGlow).toFixed(3)})`
+                : `rgba(255,212,122,${((0.26 - ri * 0.06) * kGlow).toFixed(3)})`;
+              ctx.fillRect(rx, ry, rw, Math.max(1.2, s * 0.07));
+            }
+          }
+        }
       }
     }
-    // 海岸灯塔夜间 360° 旋转探照光束（v0.9.0：穿透夜海的双层柔光扇锥）
     if (_lighthouseBeams.length > 0) {
       const bK = Math.min(1, (night - 0.18) / 0.5);
       for (let li = 0; li < _lighthouseBeams.length; li += 4) {
         const lx = _lighthouseBeams[li], ly = _lighthouseBeams[li + 1];
         const ls = _lighthouseBeams[li + 2], lh = _lighthouseBeams[li + 3];
         const bAng = waveT * 0.82 + lh * 6.2832;
-        const bLen = ls * 7.5;
+        const bLen = ls * 7.8;
         const lg = ctx.createRadialGradient(lx, ly, ls * 0.15, lx, ly, bLen);
-        lg.addColorStop(0, `rgba(255,244,186,${(0.34 * bK).toFixed(3)})`);
-        lg.addColorStop(0.45, `rgba(255,232,150,${(0.14 * bK).toFixed(3)})`);
+        lg.addColorStop(0, `rgba(255,246,192,${(0.36 * bK).toFixed(3)})`);
+        lg.addColorStop(0.45, `rgba(255,232,152,${(0.15 * bK).toFixed(3)})`);
         lg.addColorStop(1, "rgba(255,224,130,0)");
         ctx.fillStyle = lg;
         ctx.beginPath();
         ctx.moveTo(lx, ly);
-        ctx.arc(lx, ly, bLen, bAng - 0.21, bAng + 0.21);
+        ctx.arc(lx, ly, bLen, bAng - 0.22, bAng + 0.22);
         ctx.closePath();
         ctx.fill();
       }
     }
-    // 夏夜萤火虫（v0.9.0：夜间遮罩之上闪烁的黄绿微光）
     if (curSeason === "summer" && night > 0.22 && s >= 8) {
       const fK = Math.min(1, (night - 0.22) / 0.45);
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 20; i++) {
         const hA = hash2(i + 221, 871), hB = hash2(i + 221, 872), hC = hash2(i + 221, 873);
         const ppx = ((hA * cw + Math.sin(waveT * (0.7 + hB * 0.6) + i * 2.1) * 28) % cw + cw) % cw;
         const ppy = ((hC * ch + Math.cos(waveT * (0.6 + hA * 0.5) + i * 1.7) * 22) % ch + ch) % ch;
         const glow = 0.5 + 0.5 * Math.sin(waveT * (2.6 + hB * 2.2) + hC * 12);
-        const al = fK * glow * 0.78;
+        const al = fK * glow * 0.82;
         if (al < 0.08) continue;
-        ctx.fillStyle = `rgba(206,255,118,${al.toFixed(2)})`;
-        ctx.fillRect(ppx, ppy, 2.0, 2.0);
+        ctx.fillStyle = `rgba(212,255,122,${al.toFixed(2)})`;
+        ctx.fillRect(ppx, ppy, 2.1, 2.1);
       }
     }
   }
 
-  // 天象叠加层（v0.6.14/15）：台风 + 流星——昼夜暗化之后的尾声层
+  // 沙盘微缩镜头柔焦暗角（v0.11.0：聚焦视口中央岛群）
+  {
+    const vg = ctx.createRadialGradient && ctx.createRadialGradient(cw * 0.5, ch * 0.5, Math.min(cw, ch) * 0.36, cw * 0.5, ch * 0.5, Math.hypot(cw, ch) * 0.56);
+    if (vg) {
+      vg.addColorStop(0, "rgba(5,9,20,0)");
+      vg.addColorStop(1, `rgba(4,8,18,${(0.18 + night * 0.14).toFixed(3)})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+  }
+
+  // 天象叠加层（v0.6.14/15 + v0.10.0）：台风 + 流星 + 甘霖 + 祈福孔明灯
   drawSkyEvents();
 }

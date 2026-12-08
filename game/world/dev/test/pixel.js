@@ -890,5 +890,52 @@ assert(v0100Render.sprOk && v0100Render.ok,
   "跨海大桥四向拼接精灵、学堂/纪功碑、甘霖雨幕与祈福孔明灯场景渲染无异常（v0.10.0）" +
   (v0100Render.err ? "（" + v0100Render.err + "）" : ""));
 
+const v0110Render = vm.runInContext(`
+  (() => {
+    const pathStats = sprStats(tileSprite(T.PATH, 0, 0));
+    const pondStats = sprStats(pondSprite(0));
+    const boatStats = sprStats(shipSprite("boat"));
+    const merchStats = sprStats(shipSprite("merchant"));
+    const caravelStats = sprStats(shipSprite("ship"));
+    const sx = world.store.x, sy = world.store.y;
+    const spots = [
+      { x: sx + 2, y: sy + 2, t: T.PATH },
+      { x: sx + 3, y: sy + 2, t: T.PATH },
+      { x: sx + 4, y: sy + 2, t: T.CLIFF },
+      { x: sx + 4, y: sy + 3, t: T.GRASS },
+      { x: sx + 5, y: sy + 2, t: T.BONFIRE },
+      { x: sx + 5, y: sy + 3, t: T.WATER },
+    ];
+    const orig = spots.map(p => tileAt(p.x, p.y));
+    spots.forEach(p => setTile(p.x, p.y, p.t));
+    world.bonfires.push({ x: sx + 5, y: sy + 2 });
+    const savedTime = world.time;
+    let ok = true, err = "", linearGradCount = 0;
+    try {
+      const c = __freshCtx();
+      const origLin = c.createLinearGradient;
+      c.createLinearGradient = function(...args) {
+        linearGradCount++;
+        return origLin ? origLin.apply(this, args) : c.createRadialGradient(0, 0, 1, 0, 0, 10);
+      };
+      // 破晓霞光（visualTod=0.22）、正午流云（0.50）与子夜临水倒影（0.96）三帧全覆盖
+      drawScene(c, 1280, 800, agents[0], null, SIM.NIGHT_END, 1.8);
+      drawScene(c, 1280, 800, agents[0], null, 0.5, 3.6);
+      drawScene(c, 1280, 800, agents[0], null, 0.96, 5.2);
+    } catch (e) { ok = false; err = e.message; }
+    world.time = savedTime;
+    world.bonfires.pop();
+    spots.forEach((p, i) => setTile(p.x, p.y, orig[i]));
+    return {
+      ok, err, linearGradCount,
+      artRich: pathStats.colors >= 3 && pondStats.colors >= 4 &&
+               boatStats.colors >= 5 && merchStats.colors >= 5 && caravelStats.colors >= 5,
+    };
+  })()
+`, ctx);
+assert(v0110Render.ok && v0110Render.artRich && v0110Render.linearGradCount >= 1,
+  "琉璃暖绘微缩沙盘美术升级（v0.11.0）：碎石路牙/碧池睡莲/精绘帆船/立体浅湾礁架/朝暮天际渐变/临水灯火倒影渲染无异常" +
+  (v0110Render.err ? "（" + v0110Render.err + "）" : ""));
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

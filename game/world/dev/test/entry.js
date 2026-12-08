@@ -267,6 +267,10 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
   assert(uiOk && kpiHtml.includes("总人口") && kpiHtml.includes("跨海桥") && jobsHtml.includes("aj-bar") &&
     listHtml.includes("跨海大桥") && listHtml.includes("弦歌学堂") && listHtml.includes("文明纪功碑"),
     "世界图鉴（含跨海大桥/学堂/纪功碑/职业条）、沉浸模式与镜头巡礼开关无异常（v0.10.0）" + (uiErr ? "（" + uiErr + "）" : ""));
+
+  const v11Ok = verParts[0] > 0 || verParts[1] >= 11;
+  assert(v11Ok && html.includes("backdrop-filter") && html.includes("v0.11.0") && html.includes("琉璃画境"),
+    "v0.11.0 琉璃画境微缩沙盘美术升级、星盘描金毛玻璃 UI 与更新日志校验通过");
 }
 
 process.exitCode = failed ? 1 : 0;

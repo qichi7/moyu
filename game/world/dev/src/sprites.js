@@ -104,15 +104,20 @@ function outlineSprite(cv, color) {
   return cv;
 }
 
-// ---- 程序化地面纹理：底色 + hash 碎点（4 个 hash 变体天然错开）----
+// ---- 程序化地面纹理：暖绘色阶 + 自然簇状草叶/砂砾微肌理（4 个 hash 变体天然错开）----
 function bakeGround(v, bright, base, dark, light) {
   return sprGet(`g${base}_${v}_${bright}`, () => {
     const { cv, g } = sprCtx(SPR, SPR);
     rectF(g, 0, 0, SPR, SPR, shade(base, bright));
     for (let y = 0; y < SPR; y++) for (let x = 0; x < SPR; x++) {
       const hh = hash2(x * 7 + v * 131, y * 13 + v * 57);
-      if (hh < 0.09) pxF(g, x, y, shade(dark, bright));
-      else if (hh > 0.93) pxF(g, x, y, shade(light, bright));
+      if (hh < 0.085) {
+        pxF(g, x, y, shade(dark, bright));
+        if (hh < 0.035 && y > 0) pxF(g, x, y - 1, shade(dark, bright * 1.03));
+      } else if (hh > 0.915) {
+        pxF(g, x, y, shade(light, bright));
+        if (hh > 0.965 && x < 15) pxF(g, x + 1, y, shade(light, bright * 1.04));
+      }
     }
     return cv;
   });
@@ -125,83 +130,86 @@ function groundCopy(v, bright, base, dark, light) {
   return { cv, g };
 }
 
-// ---- 水面：底色 + 逐帧漂移的波纹短划（frame 0..3，暂停即冻结）----
-// 三个颜色参数均为最终 CSS 色值（调用方完成 shade），禁止把 rgb(...) 再喂给 shade()
+// ---- 水面：通透海蓝底色 + 双层波光涟漪 + 四帧连续碎金闪烁（frame 0..3，暂停即冻结）----
 function bakeWater(v, frame, baseCol, waveCol, glintCol, dashN) {
   const { cv, g } = sprCtx(SPR, SPR);
   rectF(g, 0, 0, SPR, SPR, baseCol);
   for (let i = 0; i < dashN; i++) {
     const wy = (i * 5 + v * 3 + frame * 2) % 15;
     const wx = (i * 9 + v * 5 + frame * 3) % 10;
-    rectF(g, wx, wy, 5 - (i % 2), 1, waveCol);
+    const wLen = 5 - (i % 2);
+    rectF(g, wx, wy, wLen, 1, waveCol);
+    if (glintCol && ((i + frame + v) & 1) === 0 && wy + 1 < 16) {
+      pxF(g, wx + 1, wy, glintCol);
+    }
   }
-  if (glintCol && frame === 3) {
-    pxF(g, (v * 5 + 3) % 15, (v * 11 + 5) % 15, glintCol);
-    pxF(g, (v * 7 + 9) % 15, (v * 3 + 11) % 15, glintCol);
+  if (glintCol) {
+    const gx = (v * 5 + frame * 4 + 2) % 14 + 1;
+    const gy = (v * 7 + frame * 3 + 3) % 14 + 1;
+    pxF(g, gx, gy, glintCol);
   }
   return cv;
 }
 
 // ============================================================
-// 地表点阵模板（'.' 透明）
+// 地表点阵模板（'.' 透明；v0.11.0 升级吉卜力球感五阶受光树冠与立体山脊）
 // ============================================================
 const TREE_ROWS = [
   "................",
   ".....dddddd.....",
-  "...ddbbbbbbdd...",
-  "..dbbbaaaaaad...",
-  ".dbbbaaaaaaaad..",
+  "...ddhhhhbbdd...",
+  "..dhhhhbbbbbad..",
+  ".dhhhbbbbbaaaad.",
+  ".dhhbbbbbaaaaad.",
+  ".dbbbaaabaaaaad.",
   ".dbbaaaaaaaaaad.",
-  ".dbaaaaaaaaaaad.",
-  ".dbaaaaaaaaaaad.",
-  "..dbaaaaaaaad...",
-  "..dbaaaaaaad....",
-  "...ddaaadd......",
-  ".....dddt.......",
+  "..dbaaaaaaaaad..",
+  "..ddaaaaaaaadd..",
+  "...ddddtddddd...",
   "......ttt.......",
-  "......ttt.......",
-  ".....tttt.......",
+  "......ttk.......",
+  "......ttk.......",
+  ".....ttttk......",
   "................",
 ];
-const TREE_PAL = { d: "#142f18", b: "#2e6b35", a: "#1d4a22", t: "#5a3a1e" };
+const TREE_PAL = { d: "#173d1c", h: "#6ec456", b: "#45983c", a: "#2a6d2c", t: "#734827", k: "#4b2d16" };
 
 const MTN_SNOW = [
   "................",
   ".......ss.......",
-  "......ssss......",
-  "......ssll......",
-  ".....ssllll.....",
-  ".....sllllld....",
-  "....sllllllld...",
-  "....slllllllld..",
-  "...slllllllllld.",
-  "...sllllllllllld",
-  "..slllllllllllld",
-  "..slllllllllllld",
-  ".sllllllllllllld",
-  ".sllllllllllllld",
-  "slllllllllllllld",
+  "......sssi......",
+  ".....sssiid.....",
+  ".....ssiilld....",
+  "....shhlllldd...",
+  "....hhhllllldd..",
+  "...hhhhlllllldd.",
+  "...hhhlllllllldd",
+  "..hhhhllllllllld",
+  "..hhhllllllldddd",
+  ".hhhhllllllddddk",
+  ".hhhlllllllddddk",
+  "hhhhlllllldddddk",
   "................",
 ];
 const MTN_BARE = [
   "................",
   "................",
-  ".......ll.......",
-  "......llll......",
-  ".....llllld.....",
-  ".....lllllld....",
-  "....lllllllld...",
-  "....llllllllld..",
-  "...llllllllllld.",
-  "...lllllllllllld",
-  "..llllllllllllld",
-  "..llllllllllllld",
-  ".lllllllllllllld",
-  ".lllllllllllllld",
-  "llllllllllllllld",
+  ".......hl.......",
+  "......hhld......",
+  ".....hhllld.....",
+  ".....hhlllld....",
+  "....hhhllllld...",
+  "....hhhlllllld..",
+  "...hhhhllllllld.",
+  "...hhhlllllllldd",
+  "..hhhhllllllllld",
+  "..hhhllllllldddd",
+  ".hhhhllllllddddk",
+  ".hhhlllllllddddk",
+  "hhhhlllllldddddk",
   "................",
 ];
-const MTN_PAL = { s: "#eceff4", l: "#8d9099", d: "#5c606a" };
+const MTN_PAL = { s: "#f4f8ff", i: "#c6d7ec", h: "#a5afbf", l: "#7d8798", d: "#555f70", k: "#3d4452" };
 
 const CAVE_ROWS = [
   "................",
@@ -221,19 +229,19 @@ const CAVE_ROWS = [
   "................",
   "................",
 ];
-const CAVE_PAL = { o: "#26262d", "0": "#0a0a10", r: "#45454e" };
+const CAVE_PAL = { o: "#2c2f3b", "0": "#090b12", r: "#525868" };
 
 const BUSH_ROWS = [
   "................",
   "................",
   "................",
   ".....mmmmm......",
-  "...mmMMMMMmm....",
-  "..mmMMMMMMMmm...",
+  "...mmHHHMMmm....",
+  "..mmHHMMMMMmm...",
+  "..mHMMMMMMMMm...",
   "..mMMMMMMMMMm...",
-  "..mMMMMMMMMMm...",
-  "..mmMMMMMMMm....",
-  "...mmmmmmm......",
+  "..mmMMMMMMmm....",
+  "...mmmmmmmm.....",
   "................",
   "................",
   "................",
@@ -241,27 +249,27 @@ const BUSH_ROWS = [
   "................",
   "................",
 ];
-const BUSH_PAL = { m: "#255020", M: "#2e5a28" };
+const BUSH_PAL = { m: "#1f4d22", M: "#387c35", H: "#5fb44d" };
 
 const FRUIT_ROWS = [
   "................",
   "....dddddd......",
-  "..ddhhggggdd....",
-  ".dhhggggggggd...",
-  ".dhggggggggggd..",
+  "..ddhhhgggdd....",
+  ".dhhhhggggggd...",
+  ".dhhgggggggggd..",
   ".dhggggggggggd..",
   ".dgggggggggggd..",
-  "..dggggggggd....",
-  "...ddggggdd.....",
+  "..dgggggggggd...",
+  "...dddgggddd....",
   ".....dddt.......",
-  "......ttt.......",
-  "......ttt.......",
-  ".....tttt.......",
+  "......ttk.......",
+  "......ttk.......",
+  ".....ttttk......",
   "................",
   "................",
   "................",
 ];
-const FRUIT_PAL = { d: "#24471f", h: "#4a8a45", g: "#3a7038", t: "#5a3a1e" };
+const FRUIT_PAL = { d: "#1c451e", h: "#74c85a", g: "#428e3a", t: "#734827", k: "#4b2d16" };
 
 // ============================================================
 // tile sprite 入口
@@ -275,52 +283,78 @@ function tileSprite(tile, eTier, v) {
 
 function bakeTileArt(tile, v, bright) {
   switch (tile) {
-    case T.GRASS: return bakeGround(v, bright, "#5e8c4f", "#4d7842", "#6f9c5e");
-    case T.SAND:  return bakeGround(v, bright, "#cfc08a", "#b8a86e", "#e2d6a2");
-    case T.PATH:  return bakeGround(v, bright, "#b09a72", "#9a8862", "#c6b28a");
+    case T.GRASS: return bakeGround(v, bright, "#58994e", "#44803e", "#74b861");
+    case T.SAND: {
+      const { cv, g } = groundCopy(v, bright, "#dec992", "#c4ad74", "#f2e4b8");
+      const ry = 4 + (v * 3) % 7;
+      rectF(g, 2 + (v % 3), ry, 6, 1, shade("#cfb87e", bright));
+      rectF(g, 7 - (v % 2), (ry + 5) % 14 + 1, 5, 1, shade("#eddca8", bright));
+      return cv;
+    }
+    case T.PATH: {
+      const { cv, g } = sprCtx(SPR, SPR);
+      rectF(g, 0, 0, 16, 16, shade("#9f8e73", bright));
+      const stones = [
+        [1, 1, 6, 4, "#d2c3a6"], [8, 1, 7, 4, "#c7b799"],
+        [0, 6, 4, 4, "#c5b597"], [5, 6, 6, 4, "#d6c8ac"], [12, 6, 4, 4, "#ccbda0"],
+        [1, 11, 7, 4, "#cec0a3"], [9, 11, 6, 4, "#d4c6a9"],
+      ];
+      for (let i = 0; i < stones.length; i++) {
+        const s0 = stones[(i + v) % stones.length];
+        const [sx, sy, sw, sh, col] = stones[i];
+        rectF(g, sx, sy, sw, sh, shade(s0[4] || col, bright));
+        rectF(g, sx, sy, sw, 1, shade("#e6dac1", bright));
+        rectF(g, sx, sy + sh - 1, sw, 1, shade("#87775e", bright));
+      }
+      return cv;
+    }
     case T.SITE: {
-      const { cv, g } = groundCopy(v, bright, "#c9b98a", "#b3a374", "#d9cba0");
+      const { cv, g } = groundCopy(v, bright, "#d2c295", "#b8a779", "#e4d6ad");
       for (const [sx, sy] of [[2, 2], [13, 2], [2, 13], [13, 13]])
-        pxF(g, sx, sy, shade("#8a6236", bright));   // 四角 stake
+        rectF(g, sx, sy, 2, 2, shade("#8a6236", bright));
       return cv;
     }
     case T.TREE: {
-      const { cv, g } = groundCopy(v, bright, "#2f5e33", "#28502c", "#376a3c");
+      const { cv, g } = groundCopy(v, bright, "#468342", "#376d35", "#57984e");
       stampArt(g, (v & 1) ? mirrorRows(TREE_ROWS) : TREE_ROWS, TREE_PAL, bright);
       return cv;
     }
     case T.MOUNTAIN: {
-      const { cv, g } = groundCopy(v, bright, "#7a7d84", "#6b6e75", "#8a8d95");
+      const { cv, g } = groundCopy(v, bright, "#6e7888", "#5c6575", "#838d9e");
       let rows = v < 2 ? MTN_SNOW : MTN_BARE;
       if (v & 1) rows = mirrorRows(rows);
       stampArt(g, rows, MTN_PAL, bright);
       return cv;
     }
     case T.CAVE: {
-      const { cv, g } = groundCopy(v, bright, "#3a3a42", "#323239", "#45454e");
+      const { cv, g } = groundCopy(v, bright, "#434856", "#363a47", "#535969");
       stampArt(g, CAVE_ROWS, CAVE_PAL, bright);
       return cv;
     }
     case T.CLIFF: {
       const { cv, g } = sprCtx(SPR, SPR);
-      rectF(g, 0, 0, 16, 16, shade("#62666e", bright));
-      rectF(g, 0, 0, 16, 3, shade("#787c85", bright));    // 顶部亮缘
-      rectF(g, 0, 13, 16, 3, shade("#53565e", bright));   // 底部深裂带
-      for (let i = 0; i < 4; i++) {                        // 竖向裂隙
-        const cx2 = (v * 3 + i * 4 + ((i * v) % 3)) % 15;
-        const y0 = 3 + ((v * 5 + i * 7) % 6);
-        rectF(g, cx2, y0, 1, 4 + ((i + v) % 4), shade("#3a3d45", bright));
+      rectF(g, 0, 0, 16, 16, shade("#606978", bright));
+      rectF(g, 0, 0, 16, 2, shade("#8c96a6", bright));
+      rectF(g, 0, 2, 16, 2, shade("#757f8f", bright));
+      rectF(g, 0, 12, 16, 4, shade("#48505e", bright));
+      for (let i = 0; i < 4; i++) {
+        const cx2 = (v * 3 + i * 4 + ((i * v) % 3)) % 14 + 1;
+        const y0 = 3 + ((v * 5 + i * 7) % 5);
+        rectF(g, cx2, y0, 1, 5 + ((i + v) % 4), shade("#353b47", bright));
+        pxF(g, cx2 - 1, y0 + 1, shade("#798394", bright));
       }
       return cv;
     }
     case T.FARM: {
       const { cv, g } = sprCtx(SPR, SPR);
-      rectF(g, 0, 0, 16, 16, shade("#9c7a46", bright));    // 翻耕的土
+      rectF(g, 0, 0, 16, 16, shade("#94693f", bright));
       for (let r = 0; r < 3; r++) {
-        const y = 2 + r * 5;
-        rectF(g, 1, y + 2, 14, 2, shade("#6fae4e", bright));   // 苗行
-        rectF(g, 1, y + 2, 14, 1, shade("#86c464", bright));   // 苗尖亮
-        rectF(g, 0, y + 4, 16, 1, shade("#84673a", bright));   // 垄沟
+        const y = 1 + r * 5;
+        rectF(g, 0, y, 16, 3, shade("#aa7b4d", bright));
+        rectF(g, 1, y + 1, 14, 2, shade("#62a842", bright));
+        rectF(g, 2, y + 1, 12, 1, shade("#8ed160", bright));
+        for (let x = 2; x < 14; x += 3) pxF(g, x, y, shade("#bde67a", bright));
+        rectF(g, 0, y + 4, 16, 1, shade("#78522f", bright));
       }
       return cv;
     }
@@ -441,22 +475,31 @@ function bakeTileArt(tile, v, bright) {
       return cv;
     }
   }
-  return bakeGround(v, bright, "#5e8c4f", "#4d7842", "#6f9c5e");   // 兜底：未覆盖 tile 用草地
+  return bakeGround(v, bright, "#58994e", "#44803e", "#74b861");   // 兜底：未覆盖 tile 用草地
 }
 
-// ---- 水面动画 sprite 入口 ----
+// ---- 水面动画 sprite 入口（v0.11.0 琉璃海蓝与碧玉池塘）----
 function waterSprite(tile, eTier, v, frame) {
   const bright = ELEV_TIERS[eTier] * V_BRIGHT[v];
   return sprGet(`w${tile}_${eTier}_${v}_${frame}`, () => {
     if (tile === T.DEEP)
-      return bakeWater(v, frame, shade("#123a5e", bright), shade("#1a476e", bright), false, 2);
-    return bakeWater(v, frame, shade("#235d96", bright), shade("#3172ae", bright), shade("#dff2fc", bright), 3);
+      return bakeWater(v, frame, shade("#0f3760", bright), shade("#1a5085", bright), shade("#4f8bc2", bright), 2);
+    return bakeWater(v, frame, shade("#1e6aa8", bright), shade("#3589c8", bright), shade("#e2f6ff", bright), 3);
   });
 }
 function pondSprite(v, frame) {
   const base = POND_VARIANTS[v];
-  return sprGet(`p${v}_${frame}`, () =>
-    bakeWater(v, frame, base, shade(base, 1.22), "#dff2fc", 2));
+  return sprGet(`p${v}_${frame}`, () => {
+    const cv = bakeWater(v, frame, base, shade(base, 1.24), "#dff7f0", 2);
+    if ((v & 1) === 0) {
+      const g = cv.getContext("2d");
+      const lx = v === 0 ? 4 : 10, ly = v === 0 ? 5 : 10;
+      rectF(g, lx, ly, 2, 2, "#4ea356");
+      pxF(g, lx, ly, "#7ed078");
+      if (v === 0) pxF(g, lx + 1, ly - 1, "#f7b6cc");
+    }
+    return cv;
+  });
 }
 
 // ---- 浆果丛 / 果树：果量分档（world.berryStock）----
@@ -466,73 +509,86 @@ function propSprite(kind, eTier, v, stock) {
     kind === "berry" ? bakeBerry(v, bright, stock) : bakeFruit(v, bright, stock));
 }
 function bakeBerry(v, bright, stock) {
-  const { cv, g } = groundCopy(v, bright, "#3e6b35", "#356030", "#46783c");
+  const { cv, g } = groundCopy(v, bright, "#4c8a44", "#3c7236", "#5fa254");
   stampArt(g, (v & 1) ? mirrorRows(BUSH_ROWS) : BUSH_ROWS, BUSH_PAL, bright);
   const spots = (v & 1) ? [[6, 5], [9, 7], [7, 9]] : [[6, 5], [10, 6], [7, 8]];
   for (let i = 0; i < Math.min(3, stock); i++) {
-    pxF(g, spots[i][0], spots[i][1], shade("#c23b3b", bright));
-    pxF(g, spots[i][0] + 1, spots[i][1], shade("#e06060", bright));
+    pxF(g, spots[i][0], spots[i][1], shade("#d13b47", bright));
+    pxF(g, spots[i][0] + 1, spots[i][1], shade("#ff7882", bright));
   }
   return cv;
 }
 function bakeFruit(v, bright, stock) {
-  const { cv, g } = groundCopy(v, bright, "#4a7a3a", "#406a32", "#548a44");
+  const { cv, g } = groundCopy(v, bright, "#508e46", "#3f7537", "#64a657");
   stampArt(g, (v & 1) ? mirrorRows(FRUIT_ROWS) : FRUIT_ROWS, FRUIT_PAL, bright);
   const spots = (v & 1) ? [[5, 5], [9, 4], [7, 8]] : [[5, 4], [10, 6], [7, 8]];
   for (let i = 0; i < Math.min(3, stock); i++) {
-    pxF(g, spots[i][0], spots[i][1], shade("#e8a13b", bright));
-    pxF(g, spots[i][0], spots[i][1] - 1, shade("#f4c06a", bright));
+    pxF(g, spots[i][0], spots[i][1], shade("#ea922e", bright));
+    pxF(g, spots[i][0], spots[i][1] - 1, shade("#ffd278", bright));
   }
   return cv;
 }
 
-// ---- 房屋：楼层(1-3) × 石砌 × 粮仓 × 夜间亮窗，参数化烘焙（画布 16×28，向上探出屋顶）----
+// ---- 房屋：楼层(1-3) × 石砌 × 粮仓 × 夜间亮窗（16×28，暖绘木筋粉墙与陶瓦斜顶，v0.11.0）----
 function houseSprite(floors, stone, granary, lit) {
   return sprGet(`h${floors}_${stone ? 1 : 0}${granary ? 1 : 0}${lit ? 1 : 0}`, () => {
     const H = 28;
     const { cv, g } = sprCtx(SPR, H);
-    const wallCol = stone ? "#c8cdd4" : "#e8dcc0";
-    const wallDark = stone ? "#aeb4bd" : "#d0c2a4";
-    const roofCol = granary ? "#d9a441" : (stone ? "#5d6b7a" : "#b0502e");
-    const roofDark = shade(roofCol, 0.8);
-    // 墙体：楼底固定在 tile 底（y=27），楼层越高墙顶越往上
+    const wallCol = stone ? "#d2d9e2" : "#f2e7cf";
+    const wallDark = stone ? "#aeb7c4" : "#d8c8a9";
+    const frameCol = stone ? "#8590a0" : "#7d5533";
+    const roofCol = granary ? "#de9f38" : (stone ? "#4e6480" : "#c45434");
+    const roofLit = shade(roofCol, 1.15);
+    const roofDark = shade(roofCol, 0.78);
     const wallTop = floors >= 3 ? 6 : floors >= 2 ? 10 : 14;
     const roofBot = wallTop + 2;
     const roofTop = Math.max(0, wallTop - 6);
     rectF(g, 2, wallTop, 12, 28 - wallTop, wallCol);
-    rectF(g, 12, wallTop, 2, 28 - wallTop, wallDark);          // 右侧阴影柱
-    rectF(g, 2, 26, 12, 1, shade(wallCol, 0.72));              // 墙脚阴影
-    if (stone) for (let y = wallTop + 3; y < 26; y += 3) rectF(g, 2, y, 12, 1, "#aeb4bd");  // 石缝
-    // 屋顶（梯形，右坡阴影）
+    rectF(g, 12, wallTop, 2, 28 - wallTop, wallDark);
+    rectF(g, 2, wallTop, 1, 28 - wallTop, frameCol);
+    rectF(g, 13, wallTop, 1, 28 - wallTop, shade(frameCol, 0.82));
+    rectF(g, 2, roofBot, 12, 1, shade(wallCol, 0.72));          // 檐下投影
+    rectF(g, 1, 26, 14, 2, stone ? "#788292" : "#8b7d6b");      // 石砌台基
+    if (stone) {
+      for (let y = wallTop + 3; y < 26; y += 3) rectF(g, 3, y, 10, 1, "#b4becb");
+    } else if (floors >= 2) {
+      for (let fl = 1; fl < floors; fl++) rectF(g, 2, 26 - fl * 4 - 1, 12, 1, "#8d633e");
+    }
     for (let y = roofTop; y < roofBot; y++) {
       const k = (y - roofTop) / (roofBot - roofTop);
       const half = 2 + Math.round(k * 6);
-      rectF(g, 8 - half, y, half * 2, 1, roofCol);
+      rectF(g, 8 - half, y, half * 2, 1, (y & 1) ? roofCol : roofLit);
       rectF(g, 9, y, Math.max(0, half - 1), 1, roofDark);
     }
-    rectF(g, 6, roofTop - 1, 5, 1, roofCol);                   // 屋脊
-    // 门（粮仓宽门）
-    if (granary) { rectF(g, 5, 21, 6, 7, "#4a2e18"); rectF(g, 5, 21, 6, 1, "#5c3a20"); }
-    else { rectF(g, 6, 21, 4, 7, "#4a2e18"); rectF(g, 6, 21, 4, 1, "#5c3a20"); }
-    // 窗（楼层 ≥2：上层每层两窗；夜间亮黄）
+    rectF(g, 6, Math.max(0, roofTop - 1), 5, 1, roofLit);
+    if (!granary && !stone) rectF(g, 10, Math.max(0, roofTop - 1), 2, 3, "#8c7d70"); // 小烟囱
+    if (granary) {
+      rectF(g, 5, 20, 6, 7, "#4d2f18"); rectF(g, 5, 20, 6, 1, "#6b4323");
+      pxF(g, 7, 23, "#e8be66"); pxF(g, 8, 23, "#e8be66");
+    } else {
+      rectF(g, 6, 21, 4, 6, "#4d2f18"); rectF(g, 6, 20, 4, 1, "#6b4323");
+      pxF(g, 9, 24, "#e6be6a");
+      const win1 = lit ? "#ffe27a" : "#4a6488";
+      rectF(g, 3, 21, 2, 2, win1); rectF(g, 3, 23, 2, 1, frameCol);
+    }
     if (floors >= 2) {
-      const win = lit ? "#ffd966" : "#46587a";
+      const win = lit ? "#ffe27a" : "#4a6488";
       for (let fl = 0; fl < floors - 1; fl++) {
         const wy = 21 - (fl + 1) * 4;
         rectF(g, 4, wy, 2, 2, win); rectF(g, 10, wy, 2, 2, win);
+        if (lit) { pxF(g, 4, wy, "#fff7c8"); pxF(g, 10, wy, "#fff7c8"); }
       }
     }
-    if (granary) rectF(g, 4, roofBot, 8, 1, "#f0c060");        // 粮仓檐口金线
+    if (granary) rectF(g, 3, roofBot, 10, 1, "#f4c864");
     return cv;
   });
 }
 
 // ============================================================
 // 小人：分层像素系统（head rows2-7 / body rows8-12 / pants rows13-15，脚底锚定 row15）
-// 渲染叠加顺序：pants → 背包 → body → head；各层独立缓存，缓存键含全部视觉输入
 // ============================================================
-const AGENT_SKINS  = ["#f2d9b8", "#e6c39a", "#c99b6f"];                              // 肤色 3 档
-const AGENT_SHIRTS = ["#e8e2d2","#c96f4a","#4a6fa0","#6f8f4a","#c9a24a","#8a5a8a","#4a8a8a","#a05a5a","#5a6a7a","#7a6a4a"]; // 日常衣 10 色
+const AGENT_SKINS  = ["#f5dec0", "#e8c59c", "#cc9e72"];
+const AGENT_SHIRTS = ["#f0e8d8","#d66846","#4674ab","#64964c","#d9a648","#8c5b94","#3e8f8e","#b55358","#586d85","#8a6e4b"];
 const AGENT_PANTS  = ["#3a4a6b","#5a4632","#6b3a3a","#3d5a46","#4a4a52","#6b5a3a"]; // 裤色 6 档
 const AGENT_HAIRS  = ["#2a2018","#4a3220","#6b4a2a","#c9a05a","#8a3a2a"];            // 发色 5 档
 const HAIR_STYLES_F = ["long", "bun", "short", "hat"];   // 女：长发/发髻+头花/短发/草帽
@@ -1765,48 +1821,69 @@ function shipSprite(kind) {
   return sprGet(`s${kind}`, () => {
     if (kind === "boat") {
       const { cv, g } = sprCtx(18, 12);
-      rectF(g, 2, 6, 14, 3, "#5c6470");
-      rectF(g, 1, 6, 1, 1, "#5c6470"); rectF(g, 16, 6, 1, 1, "#5c6470");
-      rectF(g, 2, 6, 14, 1, "#6e7682");              // 舷缘亮线
-      rectF(g, 4, 9, 10, 1, "#454c56");
-      rectF(g, 9, 1, 1, 5, "#3a3f48");               // 桅杆
-      rectF(g, 10, 1, 3, 2, "#8fa3b8");              // 小旗
-      return outlineSprite(cv, "#20242c");
+      rectF(g, 2, 7, 13, 2, "#8c5a32");               // 暖雪松木渔舟船身
+      rectF(g, 1, 7, 1, 1, "#a46d3e"); rectF(g, 15, 6, 2, 2, "#a46d3e");
+      rectF(g, 2, 6, 13, 1, "#c48d56");               // 阳光舷缘亮木线
+      rectF(g, 3, 9, 11, 1, "#5c391e");               // 吃水暗线
+      rectF(g, 4, 10, 9, 1, "#c9eef8");               // 水线碎浪白边
+      rectF(g, 6, 7, 2, 1, "#dfad63");                // 小桨座与渔篓高光
+      rectF(g, 9, 1, 1, 5, "#4a331d");                // 轻木桅杆
+      rectF(g, 10, 2, 3, 3, "#faf3e3");               // 三角小风帆
+      rectF(g, 10, 2, 2, 1, "#ffffff");
+      rectF(g, 7, 1, 2, 1, "#5ba4cf");                // 蔚蓝风向小旗
+      return outlineSprite(cv, "#24180d");
     }
     if (kind === "merchant" || kind === "merchantH") {
       const { cv, g } = sprCtx(28, 19);
-      rectF(g, 3, 12, 22, 3, "#845a2e");             // 宽腹商船船体
-      rectF(g, 1, 12, 2, 2, "#9c6e3a"); rectF(g, 25, 11, 2, 3, "#9c6e3a");
-      rectF(g, 4, 15, 20, 1, "#5c3e1e");
-      rectF(g, 2, 11, 23, 1, "#d9a84e");             // 鎏金舷线
-      rectF(g, 6, 9, 4, 3, "#b88444"); rectF(g, 10, 10, 3, 2, "#c24b38"); // 甲板货箱与酒桶
-      rectF(g, 14, 2, 1, 10, "#4a3520");             // 主桅
+      rectF(g, 2, 11, 4, 2, "#9c6e3a");               // 高耸船尾楼
+      rectF(g, 2, 10, 3, 1, "#e3b55a");               // 船尾鎏金栏杆与尾灯
+      rectF(g, 1, 10, 1, 1, "#ffe588");
+      rectF(g, 3, 12, 21, 3, "#845a2e");              // 宽腹商船桃花心木船体
+      rectF(g, 24, 11, 2, 3, "#9c6e3a");              // 昂扬船首
+      rectF(g, 26, 10, 2, 1, "#6b4924");              // 斜伸船首斜桅
+      rectF(g, 4, 15, 19, 1, "#57391b");              // 龙骨水线阴影
+      rectF(g, 5, 16, 17, 1, "#bfe9f7");              // 碧浪水线高光
+      rectF(g, 3, 11, 21, 1, "#e0b054");              // 鎏金舷线
+      rectF(g, 8, 13, 1, 1, "#f5d378"); rectF(g, 13, 13, 1, 1, "#f5d378"); rectF(g, 18, 13, 1, 1, "#f5d378"); // 黄铜舷窗
+      rectF(g, 6, 9, 4, 2, "#bf8a49"); rectF(g, 10, 10, 3, 1, "#c94e3a"); // 甲板货箱与红布包裹
+      rectF(g, 14, 1, 1, 10, "#4a331c");              // 主桅
       if (kind === "merchant") {
-        for (let y = 3; y < 11; y++) {
-          const w = 2 + Math.round((y - 3) * 0.85);
-          const stripe = ((y - 3) >> 1) % 2 === 0 ? "#f4ecda" : "#cf4a38";
-          rectF(g, 15, y, w, 1, stripe);             // 红白条纹商帆
+        for (let y = 2; y < 11; y++) {
+          const w = 2 + Math.round(Math.sin(((y - 2) / 8) * Math.PI) * 3.2 + (y - 2) * 0.55);
+          const isCream = ((y - 2) >> 1) % 2 === 0;
+          const base = isCream ? "#f7efe0" : "#d44b38";
+          const hi = isCream ? "#fffdf7" : "#e8634f";
+          rectF(g, 15, y, w, 1, base);                // 鼓风弧面红白条纹大商帆
+          rectF(g, 15 + Math.max(0, w - 2), y, Math.min(2, w), 1, hi);
         }
-        rectF(g, 11, 2, 3, 2, "#f0c24c");            // 金色商旗
+        rectF(g, 11, 1, 3, 2, "#f2c54e");             // 金色燕尾商旗
       }
-      return outlineSprite(cv, "#2a1c0e");
+      return outlineSprite(cv, "#26180b");
     }
     const { cv, g } = sprCtx(26, 18);
-    const hull = "#7a5a30", hullD = "#5c4426";
-    rectF(g, 3, 11, 20, 3, hull);
-    rectF(g, 1, 12, 2, 1, hull); rectF(g, 23, 11, 2, 2, hull);   // 船头艉收角
-    rectF(g, 3, 14, 20, 1, hullD);
-    rectF(g, 2, 11, 22, 1, "#8f6c3c");              // 舷缘亮线
-    rectF(g, 13, 2, 1, 9, "#4a3520");               // 桅杆
+    rectF(g, 2, 10, 3, 2, "#8f6938");                 // 轻快船尾甲板
+    rectF(g, 3, 11, 19, 3, "#7a572e");                // 远航卡拉维尔帆船船体
+    rectF(g, 1, 11, 2, 2, "#664723"); rectF(g, 22, 10, 2, 3, "#946d3b");
+    rectF(g, 24, 9, 2, 1, "#5c4020");                 // 船首斜桅
+    rectF(g, 3, 14, 19, 1, "#52391c");
+    rectF(g, 4, 15, 17, 1, "#c4ecf8");                // 破浪水线白沫
+    rectF(g, 3, 11, 20, 1, "#c99a52");                // 暖金木舷缘
+    rectF(g, 8, 12, 1, 1, "#f0cf7b"); rectF(g, 16, 12, 1, 1, "#f0cf7b"); // 铜舷窗
+    rectF(g, 13, 2, 1, 9, "#47311b");                 // 主桅
     if (kind === "ship" || kind === "rescue") {
-      const sail = kind === "rescue" ? "#d9483b" : "#f0ead8";
+      const isRescue = kind === "rescue";
+      const sailShade = isRescue ? "#c43a2d" : "#e3d7be";
+      const sailMain = isRescue ? "#e35344" : "#f7f1e1";
+      const sailHi = isRescue ? "#f77668" : "#fffdf7";
       for (let y = 3; y < 10; y++) {
-        const w = 1 + Math.round((y - 3) * 0.8);
-        rectF(g, 14, y, w, 1, sail);                // 帆（右张）
+        const w = 2 + Math.round(Math.sin(((y - 3) / 6) * Math.PI) * 2.2 + (y - 3) * 0.5);
+        rectF(g, 14, y, w, 1, sailMain);              // 饱满弧形鼓风帆面
+        rectF(g, 14, y, 1, 1, sailShade);
+        rectF(g, 14 + Math.max(1, w - 2), y, 1, 1, sailHi);
       }
-      rectF(g, 11, 2, 2, 1, "#e8d9a0");             // 桅顶旗
+      rectF(g, 10, 2, 3, 1, isRescue ? "#ffd966" : "#e8c872"); // 飘扬桅顶长旗
     }
-    return outlineSprite(cv, "#2a1e10");
+    return outlineSprite(cv, "#261a0d");
   });
 }
 

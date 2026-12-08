@@ -16,7 +16,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.10.0";
+const BUILD_ID = "v0.11.0";
 
 // tile 类型
 const T = {
@@ -34,28 +34,28 @@ const T = {
 };
 
 const TILE_META = {
-  [T.VOID]:     { name: "虚空", color: "#0a0d13", walk: false, h: 0 },
-  [T.DEEP]:     { name: "深海", color: "#123a5e", walk: false, bridgeable: true, hp: 8 },
-  [T.WATER]:    { name: "浅海", color: "#235d96", walk: false, fillable: true, bridgeable: true, fillTo: T.SAND, hp: 8 },
-  [T.SAND]:     { name: "沙滩", color: "#cfc08a", walk: true, h: 0 },
-  [T.GRASS]:    { name: "草地", color: "#5e8c4f", walk: true, h: 0 },
-  [T.TREE]:     { name: "森林", color: "#2f5e33", walk: false, diggable: true, digTo: T.GRASS, hp: 4 },
-  [T.MOUNTAIN]: { name: "山",   color: "#7a7d84", walk: false, diggable: true, digTo: T.GRASS, hp: 16 },
-  [T.FARM]:     { name: "农田", color: "#a5b04a", walk: true, h: 0 },
-  [T.HOUSE]:    { name: "房屋", color: "#8a5a33", walk: false, h: 0 },
-  [T.PATH]:     { name: "道路", color: "#b09a72", walk: true, h: 0 },
-  [T.SITE]:     { name: "工地", color: "#c9b98a", walk: true, h: 0 },
-  [T.BRIDGE]:   { name: "木桥", color: "#a97b48", walk: true, h: 0 },
-  [T.BERRY]:    { name: "浆果丛", color: "#3e6b35", walk: true, h: 0 },
-  [T.FRUIT]:    { name: "果树", color: "#4a7a3a", walk: true, h: 0 },
-  [T.PASTURE]:  { name: "牧场", color: "#9a8a5a", walk: true, h: 0 },
-  [T.CAVE]:     { name: "洞穴", color: "#2d2d34", walk: false, h: 0 },
-  [T.CLIFF]:    { name: "悬崖", color: "#62666e", walk: false, h: 0 },
-  [T.FENCE]:    { name: "围栏", color: "#7a5a2e", walk: false, h: 0 },
-  [T.QUARRY]:   { name: "采石场", color: "#8d8478", walk: true, h: 0 },
-  [T.SANDPIT]:  { name: "沙场", color: "#d8c890", walk: true, h: 0 },
-  [T.DOCK]:     { name: "码头", color: "#8a6a42", walk: true, h: 0 },
-  [T.WELL]:     { name: "水井",   color: "#8f9aa3", walk: false, h: 0 },
+  [T.VOID]:     { name: "虚空", color: "#070b14", walk: false, h: 0 },
+  [T.DEEP]:     { name: "深海", color: "#0f3760", walk: false, bridgeable: true, hp: 8 },
+  [T.WATER]:    { name: "浅海", color: "#1e6aa8", walk: false, fillable: true, bridgeable: true, fillTo: T.SAND, hp: 8 },
+  [T.SAND]:     { name: "沙滩", color: "#dec992", walk: true, h: 0 },
+  [T.GRASS]:    { name: "草地", color: "#58994e", walk: true, h: 0 },
+  [T.TREE]:     { name: "森林", color: "#2c6634", walk: false, diggable: true, digTo: T.GRASS, hp: 4 },
+  [T.MOUNTAIN]: { name: "山",   color: "#768090", walk: false, diggable: true, digTo: T.GRASS, hp: 16 },
+  [T.FARM]:     { name: "农田", color: "#9eb84c", walk: true, h: 0 },
+  [T.HOUSE]:    { name: "房屋", color: "#b85c38", walk: false, h: 0 },
+  [T.PATH]:     { name: "道路", color: "#c2b194", walk: true, h: 0 },
+  [T.SITE]:     { name: "工地", color: "#d2c295", walk: true, h: 0 },
+  [T.BRIDGE]:   { name: "木桥", color: "#b5834d", walk: true, h: 0 },
+  [T.BERRY]:    { name: "浆果丛", color: "#3d7438", walk: true, h: 0 },
+  [T.FRUIT]:    { name: "果树", color: "#48833c", walk: true, h: 0 },
+  [T.PASTURE]:  { name: "牧场", color: "#a49660", walk: true, h: 0 },
+  [T.CAVE]:     { name: "洞穴", color: "#303340", walk: false, h: 0 },
+  [T.CLIFF]:    { name: "悬崖", color: "#5f6876", walk: false, h: 0 },
+  [T.FENCE]:    { name: "围栏", color: "#825f32", walk: false, h: 0 },
+  [T.QUARRY]:   { name: "采石场", color: "#91897d", walk: true, h: 0 },
+  [T.SANDPIT]:  { name: "沙场", color: "#e0cf98", walk: true, h: 0 },
+  [T.DOCK]:     { name: "码头", color: "#947146", walk: true, h: 0 },
+  [T.WELL]:     { name: "水井",   color: "#8f9ca8", walk: false, h: 0 },
   [T.BREWERY]:  { name: "酒坊",   color: "#7a4a3a", walk: false, h: 0 },
   [T.PRESS]:    { name: "压榨坊", color: "#6a7a4a", walk: false, h: 0 },
   [T.ROASTERY]: { name: "烘焙坊", color: "#5a4a3a", walk: false, h: 0 },
