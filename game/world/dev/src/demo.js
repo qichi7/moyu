@@ -16,12 +16,12 @@ const STAGE_TILES = {
   b: T.BERRY, "!": T.SITE,
   m: T.MOUNTAIN, f: T.FRUIT, n: T.MOONBLOOM,   // v0.6.13：小写字符扩充（山/果树/月光花）
   "1": T.BONFIRE, "2": T.LIGHTHOUSE, "3": T.WINDMILL, "4": T.OBSERVATORY, // v0.9.0 地标奇观
-  "5": T.ACADEMY, "6": T.MONUMENT, "7": T.HOTSPRING, // v0.10.0~v0.14.0 学堂/纪功碑/山麓温泉
+  "5": T.ACADEMY, "6": T.MONUMENT, "7": T.HOTSPRING, "8": T.RUIN, "9": T.MUSEUM, // v0.10.0~v0.14.0 学堂/纪功碑/山麓温泉
 };
 // 底锚建筑（16×24~28 向上探出）走 buildingSprite/houseSprite；其余走 tileSprite；水走 waterSprite 动画
 const STAGE_BUILDINGS = new Set([T.HOUSE, T.WELL, T.BREWERY, T.PRESS, T.ROASTERY,
   T.PAVILION, T.THEATER, T.ARENA, T.PARK_GATE, T.FERRIS, T.CAROUSEL, T.COASTER,
-  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY, T.ACADEMY, T.MONUMENT, T.HOTSPRING]);
+  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY, T.ACADEMY, T.MONUMENT, T.HOTSPRING, T.RUIN, T.MUSEUM]);
 
 // ---- 绘制小工具 ----
 function dBar2(g, x, y, w, h, ratio, color, label) {
@@ -1335,6 +1335,56 @@ const DEMO_TOPICS = [
       { type: "label", t0: 12.5, t1: 15.8, at: [16, 9.2], text: "🐢 玄武镇海丰渔 · 🐋 北冥鲲鹏顺风护航 ×1.22", color: "#82e8ff" },
     ],
   },
+  {
+    id: "relics", name: "古迹考古与藏品阁", desc: "远岛深山上古秘境 / 探险考古奇遇 / 文明藏品阁与师徒传艺", dur: 16,
+    stage: {
+      rows: [
+        "DDDDWWWWWWWWWWWWWWDDDDDDDD",
+        "DDWWWWSSSSSSSSWWWWWWDDDDDD",
+        "DWWWSSGGGGGGGGSSWWWWWWDDDD",
+        "DWWSSGG9GYGGG5GSSWWSSSSWDD",
+        "DWWSSGGGYYGGGGGSSWSSGGSSWD",
+        "DWWSSGGHYYHGGGGSBBBGGGGSWD",
+        "DWWSSGGGGYGGGGGSSWSGG8GSWD",
+        "DWWWSSGGGGGGGGSSWWSSmmSSWD",
+        "DDWWWWSSSSSSSSWWWWWWSSSSWD",
+        "DDDDWWWWWWWWWWWWWWWWWWWWDD",
+        "DDDDWWSSSSSSWWWWWWWWWWWWDD",
+        "DDDDWSSG8mmSSWWWWWWWWWWWDD",
+        "DDDDWWSSSSSSWWWWWWWWWWWWDD",
+      ],
+    },
+    steps: [
+      { t: 0, text: "远洋未知岛屿与深山高地沉睡着星陨观星祭坛、沧海古石神龛与山海摩崖石窟三类上古遗迹秘境。" },
+      { t: 4.5, text: "探险家跨海执镐勘探（SURVEY），逐层发掘触发考古奇遇：出土传世至宝，或破译古碑顿悟、引瑞兽共鸣。" },
+      { t: 9.5, text: "城邦建成鎏金重檐「文明藏品阁」，十二传世奇珍入阁奉藏后永久激活全境视野、航速省粮、农耕与建造福祉。" },
+      { t: 13.0, text: "居民入阁瞻仰开阔眼界，百工宗师亦在街巷工坊倾囊指点后辈（师徒传艺），匠心与文明薪火相传。" },
+    ],
+    actors: [
+      { kind: "man", look: 5, age: 29, moves: [
+        { t0: 0, t1: 4.2, from: [9.0, 5.2], to: [20.2, 6.2] },
+        { t0: 4.2, t1: 9.2, from: [20.2, 6.2], to: [20.4, 6.2], work: true },
+        { t0: 9.2, t1: 13.5, from: [20.4, 6.2], to: [7.6, 4.2] },
+        { t0: 13.5, t1: 16, from: [7.6, 4.2], to: [7.2, 4.2] },
+      ] },
+      { kind: "man", look: 2, age: 64, moves: [
+        { t0: 0, t1: 16, from: [12.5, 4.2], to: [11.8, 4.2] },
+      ] },
+      { kind: "man", look: 9, sex: "f", age: 14, moves: [
+        { t0: 0, t1: 16, from: [13.6, 4.4], to: [12.8, 4.4] },
+      ] },
+      { kind: "animal", type: "qilin", moves: [
+        { t0: 6.5, t1: 16, from: [22.0, 5.4], to: [20.6, 5.2] },
+      ] },
+    ],
+    fx: [
+      { type: "label", t0: 0.3, t1: 4.4, at: [20.5, 4.8], text: "🗿 远岛与深山上古遗迹秘境", color: "#8ef7ec" },
+      { type: "spark", t0: 4.5, t1: 9.0, at: [21.0, 6.0] },
+      { type: "label", t0: 5.0, t1: 9.4, at: [19.5, 4.6], text: "⛏ 考古奇遇：出土【🧭青铜璇玑星盘】！", color: "#ffe28a" },
+      { type: "label", t0: 9.6, t1: 13.2, at: [8.5, 2.0], text: "🏛 入藏文明藏品阁 · 全境探险视野 +2", color: "#ffe699" },
+      { type: "label", t0: 13.0, t1: 15.8, at: [12.8, 3.0], text: "★ 百工宗师师徒传艺 · 匠心传承", color: "#9bf2c8" },
+    ],
+  }
 ];
 
 // ---- 加载期自检断言（v0.6.13）：逐主题沙盘 13 行 × 等宽、actors/fx 坐标落在 [0,25]×[0,12] ----

@@ -543,7 +543,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
                  tile === T.PAVILION || tile === T.THEATER || tile === T.ARENA ||
                  tile === T.PARK_GATE || tile === T.FERRIS || tile === T.CAROUSEL || tile === T.COASTER ||
                  tile === T.BONFIRE || tile === T.LIGHTHOUSE || tile === T.WINDMILL || tile === T.OBSERVATORY ||
-                 tile === T.ACADEMY || tile === T.MONUMENT || tile === T.HOTSPRING) {
+                 tile === T.ACADEMY || tile === T.MONUMENT || tile === T.HOTSPRING || tile === T.RUIN || tile === T.MUSEUM) {
         let onWater = false;
         const parks = world.parks;
         if (parks && parks.length) {
@@ -646,6 +646,24 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
             ctx.fillStyle = `rgba(255,244,176,${(gl * 0.85).toFixed(2)})`;
             ctx.fillRect(px + s * 0.5 - mSz * 0.5, py - s * 0.38 - mSz * 0.5, mSz, mSz);
           }
+        } else if (tile === T.RUIN && s >= 8) {
+          // 上古遗迹秘境悬浮符文灵光（v0.16.0：未发掘时青金灵韵更盛，仅用 fillRect 保光栅测试契约）
+          for (let rp = 0; rp < 3; rp++) {
+            const cyc = (waveT * 0.65 + h * 5 + rp * 0.33) % 1;
+            const al = 0.25 + 0.45 * Math.sin(cyc * Math.PI);
+            const rSz = Math.max(1.4, s * 0.09);
+            ctx.fillStyle = rp === 2 ? `rgba(255,232,142,${al.toFixed(2)})` : `rgba(116,245,232,${al.toFixed(2)})`;
+            ctx.fillRect(
+              px + s * (0.28 + rp * 0.22) + Math.sin(waveT * 1.9 + rp * 2.1 + h * 9) * s * 0.08,
+              py + s * 0.22 - cyc * s * 0.56, rSz, rSz
+            );
+          }
+        } else if (tile === T.MUSEUM && s >= 9) {
+          // 文明藏品阁鎏金宝顶瑞光与檐下宫灯暖辉（v0.16.0）
+          const gl = 0.38 + 0.34 * Math.sin(waveT * 2.1 + h * 11);
+          const mSz = Math.max(1.5, s * 0.10);
+          ctx.fillStyle = `rgba(255,242,168,${gl.toFixed(2)})`;
+          ctx.fillRect(px + s * 0.5 - mSz * 0.5, py - s * 0.62 - mSz * 0.5, mSz, mSz);
         } else if (tile === T.HOTSPRING && s >= 8) {
           // 山麓温泉氤氲水汽与碧波微光（v0.14.0：冬季蒸汽更浓）
           const steamMul = curSeason === "winter" ? 1.45 : 1;
@@ -682,6 +700,8 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           else if (tile === T.ACADEMY) _nightGlows.push(px + s * 0.5, py + s * 0.38, s * 1.65, 0);
           else if (tile === T.MONUMENT) _nightGlows.push(px + s * 0.5, py + s * 0.24, s * 1.45, 0);
           else if (tile === T.HOTSPRING) _nightGlows.push(px + s * 0.5, py + s * 0.42, s * 1.6, 0);
+          else if (tile === T.RUIN) _nightGlows.push(px + s * 0.5, py + s * 0.25, s * 1.75, 1);
+          else if (tile === T.MUSEUM) _nightGlows.push(px + s * 0.5, py + s * 0.22, s * 2.05, 0);
           else _nightGlows.push(px + s * 0.5, py + s * 0.4, s * 1.3, 0);
         }
       } else {

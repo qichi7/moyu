@@ -328,6 +328,17 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
     html.includes("山海神兽与珍稀") && html.includes("山海图志") &&
     html.includes("v0.15.0") && html.includes("山海灵境"),
     "v0.15.0 山海灵境（第 21 主题山海神兽与百态演示、山海图志面板、更新日志与版本号）校验通过");
+
+  const v16Info = vm.runInContext(`({
+    nTopics: DEMO_TOPICS.length,
+    hasRelics: DEMO_TOPICS.some(t => t.id === "relics"),
+    nCatalog: typeof RELIC_CATALOG !== "undefined" ? RELIC_CATALOG.length : 0,
+  })`, entryCtx);
+  const v16Ok = verParts[0] > 0 || verParts[1] >= 16;
+  assert(v16Ok && v16Info.nTopics >= 22 && v16Info.hasRelics && v16Info.nCatalog === 12 &&
+    html.includes("data-atab=\"relics\"") && html.includes("上古秘境与藏品") &&
+    html.includes("v0.16.0") && html.includes("古迹寻踪"),
+    "v0.16.0 古迹寻踪（第 22 主题古迹考古演示、12 传世藏品目录、图鉴上古秘境与藏品分页及更新日志）校验通过");
 }
 
 process.exitCode = failed ? 1 : 0;

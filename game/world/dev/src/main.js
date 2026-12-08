@@ -489,7 +489,7 @@
     };
   };
 
-  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", SHOAL: "抛石筑浅", DREDGE: "疏浚航道", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑", HOTSPRING: "开辟山麓温泉" };
+  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", SHOAL: "抛石筑浅", DREDGE: "疏浚航道", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑", HOTSPRING: "开辟山麓温泉", SURVEY: "考古勘探", MUSEUM: "兴建文明藏品阁" };
   const STATE_CN = { walk: "赶路中", eat: "进食", sleep: "酣睡", work: "干活", idle: "闲逛", voyage: "航海中", drink: "喝水", play: "游玩中" };
   const SETTLE_CN = ["定居点", "村庄", "城镇", "城市"];
   const SHIP_STATE_CN = { sailing: "远航开拓中", return: "调头返航中", stranded: "补给耗尽 · 待援", rescue: "驰援送粮中", fishing: "近海捕捞中", fishingReturn: "满舱归港中", trading: "跨海商贸航行中", docked: "停泊休整" };
@@ -518,6 +518,7 @@
     if (world.monuments) for (const mn of world.monuments) if (Math.abs(mn.x - s.x) + Math.abs(mn.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 5;
     if (world.hotsprings) for (const hs of world.hotsprings) if (Math.abs(hs.x - s.x) + Math.abs(hs.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += 4;
     if (world.observatories) for (const ob of world.observatories) if (Math.abs(ob.x - s.x) + Math.abs(ob.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
+    if (world.museums) for (const mu of world.museums) if (Math.abs(mu.x - s.x) + Math.abs(mu.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += (typeof hasHousedRelic === "function" && hasHousedRelic("prosper") ? 16 : 6);
     return score;
   }
 
@@ -713,6 +714,31 @@
       const mn = (world.monuments || []).find(m => m.x === tx && m.y === ty);
       lines.push(mn && mn.title ? `铭文：${escHtml(mn.title)}` : "文明纪功碑 · 聚落繁荣 +5");
       lines.push(`先民荣光：${SIM.MONUMENT_R} 格内居民心情衰减 ×${SIM.MONUMENT_DECAY_FACTOR}`);
+    } else if (t === T.RUIN) {
+      const ru = (typeof ruinAt === "function" && ruinAt(tx, ty)) || null;
+      const themeCN = { altar: "星陨观星祭坛", shrine: "沧海古石神龛", tablet: "山海摩崖石窟" };
+      if (ru) {
+        lines.push(`秘境名号：${escHtml(ru.name)}（${themeCN[ru.theme] || "太古遗迹"}）`);
+        lines.push(`地貌归属：${escHtml(ru.origin || "远方秘境")}${ru.discoverer ? " · 首见者：" + escHtml(ru.discoverer) : ""}`);
+        lines.push(ru.surveyed
+          ? `考古进度：已勘探 ${ru.strata || 1} / ${ru.maxStrata || 2} 文化层${(ru.strata || 1) < (ru.maxStrata || 2) ? "（后续可深层复勘奇遇）" : "（已探明全部古层）"}`
+          : "考古进度：尚未发掘 · 静候探险家勘探触发考古奇遇");
+        if (ru.relicId && typeof RELIC_CATALOG !== "undefined") {
+          const rm = RELIC_CATALOG.find(k => k.id === ru.relicId);
+          if (rm) lines.push(`出土至宝：${rm.icon}${escHtml(rm.name)}（${escHtml(rm.eraTag)}）`);
+        }
+      } else {
+        lines.push("太古先民遗留的秘境石阵，探险家勘探可发掘传世奇珍。");
+      }
+    } else if (t === T.MUSEUM) {
+      const housed = (world.relics || []).filter(r => r.housed);
+      const totalCat = typeof RELIC_CATALOG !== "undefined" ? RELIC_CATALOG.length : 12;
+      lines.push(`人文奇观 · 聚落繁荣 +${typeof hasHousedRelic === "function" && hasHousedRelic("prosper") ? 16 : 6}`);
+      lines.push(`馆藏奇珍：已奉藏 ${housed.length} / ${totalCat} 件上古传世藏品`);
+      lines.push(`教化光环：${SIM.MUSEUM_R || 10} 格内心情 +${SIM.MUSEUM_MOOD || 0.36}/s · 百工技艺进修 ×1.15`);
+      if (housed.length) {
+        lines.push("镇馆之宝：" + housed.slice(0, 4).map(r => r.icon + escHtml(r.name)).join("、") + (housed.length > 4 ? ` 等${housed.length}件` : ""));
+      }
     } else if (t === T.HOTSPRING) {
       lines.push(`疗愈地标 · 聚落繁荣 +4`);
       lines.push(`氤氲暖汤：${SIM.HOTSPRING_R} 格内精力 +${SIM.HOTSPRING_ENERGY}/s · 心情 +${SIM.HOTSPRING_MOOD}/s（凛冬 ×1.35）· 消融抑郁`);
@@ -839,6 +865,7 @@
       a.academyNear ? "学堂耳濡" : "",
       a.monumentNear ? "丰碑荣光" : "",
       a.hotspringNear ? "温泉氤氲" : "",
+      a.museumNear ? "藏品阁熏陶" : "",
       (a.mythicNear && CREATURE_META[a.mythicNear]) ? (CREATURE_META[a.mythicNear].name + "祥瑞") : "",
       a.rescuing && a.rescuing.carriedBy === a ? (CREATURE_META[a.rescuing.type] ? "搬运" + CREATURE_META[a.rescuing.type].name : "搬运动物") : "",
       a.mount ? "骑乘中" : "",
@@ -898,6 +925,11 @@
       `<div class="ip-line">${traits}${favJoy}</div>` +
       `<div class="ip-line">住所：<b>${home}</b></div>` +
       friendLine +
+      (a.mentor ? (() => {
+        const lm = agents.find(x => !x.dead && ((a.mentorId && x.id === a.mentorId) || x.name === a.mentor));
+        return `<div class="ip-line">师承：${lm ? `<span class="ip-link" data-fid="${lm.id}" title="点击查看恩师">${escHtml(a.mentor)} ★</span>` : `<span class="ip-tag">${escHtml(a.mentor)}（故）</span>`}</div>`;
+      })() : "") +
+      ((a.relicsFound || 0) > 0 ? `<div class="ip-line">考古功勋：<b>发掘上古奇珍 ${a.relicsFound} 件</b></div>` : "") +
       clanLine +
       parents +
       kidsLine +
@@ -1641,6 +1673,7 @@
       } else {
         cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">🌉 跨海大桥（未立项）</div><div class="ac-desc">城邦时代（L2 城镇）邻近已命名岛屿（中心距 ≤68）自动选线架设</div></div></div>`);
       }
+      addW(world.museums, "文明藏品阁", "城邦时代（人口 ≥18）或出土上古文物后自动兴建", "🏛");
       addW(world.observatories, "星象台奇观", "文明时代（L3 城市）且人口 ≥28 自动规划", "🔭");
       addW(world.monuments, "文明纪功碑", "城邦时代（L2 城镇）且人口 ≥24 自动树立", "🏛");
       addW(world.academies, "弦歌学堂", "城邦时代（L1 村庄以上）且人口 ≥14 自动兴建", "📜");
@@ -1649,6 +1682,24 @@
       addW(world.lighthouses, "海岸灯塔", "城邦时代（L2 城镇）沿海聚落人口 ≥18", "🗼");
       addW(world.windmills, "风车磨坊", "城邦时代（L2 城镇）农耕聚落人口 ≥16", "🌾");
       addW(world.bonfires, "篝火广场", "定居时代（L1 村庄）总人口 ≥20", "🔥");
+    } else if (atlasTab === "relics") {
+      const rels = world.relics || [];
+      const mus0 = (world.museums && world.museums[0]) || null;
+      for (const r of rels) {
+        const fx = (r.housed && mus0) ? mus0.x : (r.ruinX !== undefined ? r.ruinX : 0);
+        const fy = (r.housed && mus0) ? mus0.y : (r.ruinY !== undefined ? r.ruinY : 0);
+        const stBadge = r.housed ? `🏛 奉藏于「${escHtml(r.museumCity || (mus0 && mus0.city) || "主城")}」藏品阁` : "⏳ 待藏品阁落成入藏";
+        cards.push(`<div class="atlas-card clickable" data-atile="1" data-fx="${fx}" data-fy="${fy}"><div><div class="ac-title" style="color:#ffd978">${r.icon} ${escHtml(r.name)} · <span style="font-size:11px;color:#8be0d8">${escHtml(r.eraTag)}</span></div><div class="ac-desc">${stBadge} · ${escHtml(r.finder || "探险家")} 发掘于「${escHtml(r.ruinName || "古迹")}」<br>${escHtml(r.blessing)}</div></div><span class="ac-go">瞻仰 ⌖</span></div>`);
+      }
+      const ruins = world.ruins || [];
+      for (const ru of ruins) {
+        if (tileAt(ru.x, ru.y) !== T.RUIN) continue;
+        const stTxt = ru.surveyed ? `⛏ 已勘探 ${ru.strata || 1}/${ru.maxStrata || 2} 层` : "🔮 秘境未发掘（待考古）";
+        cards.push(`<div class="atlas-card clickable" data-atile="1" data-fx="${ru.x}" data-fy="${ru.y}"><div><div class="ac-title">🗿 ${escHtml(ru.name)}（${escHtml(ru.origin || "远方秘境")}）</div><div class="ac-desc">${stTxt}${ru.discoverer ? " · 首见：" + escHtml(ru.discoverer) : ""} · (${ru.x}, ${ru.y})</div></div><span class="ac-go">飞往 ⌖</span></div>`);
+      }
+      if (!cards.length) {
+        cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">尚未发现上古遗迹秘境与传世藏品</div><div class="ac-desc">随着探险家扬帆点亮远洋未知岛屿与深山幽谷，将陆续发现上古遗迹并触发考古奇遇</div></div></div>`);
+      }
     } else if (atlasTab === "fleet") {
       const activeShips = world.ships.filter(s => s.state !== "docked");
       for (let i = 0; i < world.ships.length; i++) {

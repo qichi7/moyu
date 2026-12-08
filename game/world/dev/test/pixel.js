@@ -1018,5 +1018,33 @@ assert(v0150Render.ok && v0150Render.elderDiff && v0150Render.spOk,
   "山海灵境美术升级（v0.15.0）：全龄幼童/银髯老者区分、九大珍兽与五大山海神兽三视图及灵韵光环渲染无异常" +
   (v0150Render.err ? "（" + v0150Render.err + "）" : ""));
 
+
+const v0160Render = vm.runInContext(`
+  (() => {
+    const b0 = buildingSprite(T.RUIN, 0), b1 = buildingSprite(T.RUIN, 1), b2 = buildingSprite(T.RUIN, 2);
+    const r0 = sprStats(b0), r1 = sprStats(b1), r2 = sprStats(b2);
+    const mu = sprStats(buildingSprite(T.MUSEUM, 0));
+    const diff = (a, b) => { for (let i = 0; i < a._buf.length; i++) if (a._buf[i] !== b._buf[i]) return true; return false; };
+    const sprOk = r0.opaque >= 60 && r1.opaque >= 60 && r2.opaque >= 60 && mu.opaque >= 100 &&
+                  diff(b0, b1) && diff(b1, b2);
+    const rx = world.store.x + 3, ry = world.store.y - 2;
+    const oldA = tileAt(rx, ry), oldB = tileAt(rx + 1, ry);
+    setTile(rx, ry, T.RUIN);
+    setTile(rx + 1, ry, T.MUSEUM);
+    let ok = true, err = "";
+    try {
+      const c = __freshCtx();
+      drawScene(c, 1280, 800, null, null, 0.45, 3.3);
+      drawScene(c, 1280, 800, null, null, 0.96, 4.7);
+    } catch (e) { ok = false; err = e.message; }
+    setTile(rx, ry, oldA);
+    setTile(rx + 1, ry, oldB);
+    return { ok, err, sprOk };
+  })()
+`, ctx);
+assert(v0160Render.ok && v0160Render.sprOk,
+  "古迹寻踪美术升级（v0.16.0）：上古遗迹三变体与鎏金重檐文明藏品阁烘焙非空互异、昼夜灵韵渲染无异常" +
+  (v0160Render.err ? "（" + v0160Render.err + "）" : ""));
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

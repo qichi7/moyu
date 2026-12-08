@@ -1,6 +1,6 @@
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.15.0";
+const BUILD_ID = "v0.16.0";
 
 // tile 类型
 const T = {
@@ -16,6 +16,7 @@ const T = {
   BONFIRE: 37, LIGHTHOUSE: 38, WINDMILL: 39, OBSERVATORY: 40,       // v0.9.0 地标与奇观：篝火广场/海岸灯塔/风车磨坊/星象台
   ACADEMY: 41, MONUMENT: 42,                                        // v0.10.0 文化与传承：学堂/纪功碑
   HOTSPRING: 43,                                                    // v0.14.0 疗愈地标：山麓温泉
+  RUIN: 44, MUSEUM: 45,                                             // v0.16.0 古迹寻踪：上古遗迹秘境/文明藏品阁
 };
 
 const TILE_META = {
@@ -63,6 +64,8 @@ const TILE_META = {
   [T.ACADEMY]:  { name: "学堂",   color: "#54768c", walk: false, h: 0 },
   [T.MONUMENT]: { name: "纪功碑", color: "#c9be9e", walk: false, h: 0 },
   [T.HOTSPRING]:{ name: "山麓温泉", color: "#5cb8ba", walk: false, h: 0 },
+  [T.RUIN]:     { name: "上古遗迹", color: "#6d8778", walk: false, h: 0 },
+  [T.MUSEUM]:   { name: "文明藏品阁", color: "#a86838", walk: false, h: 0 },
 };
 
 const WORLD_W = 240, WORLD_H = 180;   // 仅作语义参考：无限地图时代初始生成以主岛原点为中心（genWorld），无固定区域
@@ -176,8 +179,8 @@ const SIM = {
   THEATER_POP_MIN: 10,        // 戏台/斗兽场人口门槛（era≥2，每城各一座）
   PARK_POP_MIN: 16,           // 游乐园人口门槛（era≥3，全域唯一）
   PARK_SIZE: 3,               // 游乐园边长（3×3）
-  PLAY_MOOD: { gazebo: 12, theater: 18, arena: 20, hotspring: 24, park: 35 },   // 各设施游玩心情回复
-  PLAY_TIME: { gazebo: 3, theater: 5, arena: 6, hotspring: 5, park: 8 },        // 游玩驻留秒数
+  PLAY_MOOD: { gazebo: 12, theater: 18, arena: 20, hotspring: 24, museum: 26, park: 35 },   // 各设施游玩心情回复
+  PLAY_TIME: { gazebo: 3, theater: 5, arena: 6, hotspring: 5, museum: 5, park: 8 },        // 游玩驻留秒数
   PLAY_SEEK: 70,              // 心情低于此会想去玩（<45 必去；45~70 看心情掷骰）
   PLAY_CD: 120,               // 玩过一次的冷却（防一直赖在游乐设施里）
   CHEER_TIME: 300,            // 尽兴而归：游乐园余韵时长（期间心情衰减 ×CHEER）
@@ -292,7 +295,44 @@ const SIM = {
   KUNPENG_SHIP_R: 24,         // 北冥鲲鹏顺风护航半径（格）
   KUNPENG_SHIP_FAST: 1.22,    // 鲲鹏航迹圈内船速倍率
   KUNPENG_PROV_FACTOR: 0.75,  // 鲲鹏航迹圈内远航补给消耗倍率
+  // ---- 上古遗迹秘境、探险家考古奇遇与文明藏品阁（v0.16.0：全 hash2 确定性，零 rand 消耗）----
+  RUIN_ISLAND_CHANCE: 0.72,   // 远洋未知岛屿伴生上古遗迹秘境概率
+  RUIN_MOUNTAIN_CHANCE: 0.0055,// 远方深山高地伴生上古遗迹秘境概率（距原点 ≥22 格）
+  RUIN_RESURVEY_CD: 160,      // 已发掘遗迹再次触发深层考古奇遇冷却秒数（最多 3 层文化层）
+  MUSEUM_POP_MIN: 18,         // 文明藏品阁人口门槛（era≥2 或已出土藏品且 era≥1）
+  MUSEUM_R: 10,               // 藏品阁人文教化光环半径（格）：圈内心情回甘、百工进修加速
+  MUSEUM_MOOD: 0.36,          // 藏品阁光环每秒心情回复
+  MENTOR_SKILL_MIN: 0.72,     // 百工师徒传艺导师熟练度门槛
+  MENTOR_GAIN: 0.0045,        // 师徒传艺每秒额外技艺成长
 };
+
+// 上古文明十二传世藏品名录（v0.16.0：确定性出土、入藏文明藏品阁后赋予全境/城邦被动加成）
+const RELIC_CATALOG = [
+  { id: "astrolabe", icon: "🧭", name: "青铜璇玑星盘", eraTag: "星陨纪元", bonusKey: "reveal",
+    lore: "镌刻二十八宿与沧海潮汐的青铜浑仪，指针随北辰微光自转。", blessing: "入阁加持：全域探险点亮视野 +2 格" },
+  { id: "pearl",     icon: "🔮", name: "沧海鲛人夜明珠", eraTag: "归墟古国", bonusKey: "shipProv",
+    lore: "出自远洋渊薮的莹白宝珠，暗夜生辉如满月映波。", blessing: "入阁加持：远航船队补给消耗 ×0.90" },
+  { id: "plow",      icon: "🌾", name: "神农百草青玉耜", eraTag: "炎黄先民", bonusKey: "farm",
+    lore: "温润青玉雕琢的古农具，刃口仍萦绕生生不息的谷物灵气。", blessing: "入阁加持：全境农田作物生长速度 ×1.08" },
+  { id: "carpenter", icon: "📐", name: "鲁班天工玄铁矩", eraTag: "百工盛世", bonusKey: "build",
+    lore: "严丝合缝的古工匠曲尺与墨斗，内藏榫卯营造秘要。", blessing: "入阁加持：全境建造与跨海架桥工效 ×1.10" },
+  { id: "jade",      icon: "📿", name: "蓬莱万年暖阳璧", eraTag: "蓬莱仙洲", bonusKey: "mood",
+    lore: "触手生温的羊脂古玉璧，纹饰如云霞流转，令人心神宁和。", blessing: "入阁加持：藏品阁光环心情回甘 +40% 且消融抑郁" },
+  { id: "chime",     icon: "🔔", name: "东皇太一鎏金钟", eraTag: "云梦古朝", bonusKey: "festival",
+    lore: "双音青铜编钟，轻叩则金声玉振，余音回荡群岛。", blessing: "入阁加持：岁时庆典与观演喜悦效果 ×1.25" },
+  { id: "compass",   icon: "⛵", name: "轩辕司南定海盘", eraTag: "拓海先驱", bonusKey: "shipSpeed",
+    lore: "天然磁石琢成的司南勺，纵遇迷雾风暴亦直指航向。", blessing: "入阁加持：全境远航船、渔船与商船航速 ×1.07" },
+  { id: "tablet",    icon: "📜", name: "山海河图洛书卷", eraTag: "太古洪荒", bonusKey: "skill",
+    lore: "玉简编联的古地理与百工图谱，记载山川脉络与匠作真解。", blessing: "入阁加持：全境居民百工技艺研习成长 ×1.18" },
+  { id: "cauldron",  icon: "🏺", name: "大禹九牧镇海鼎", eraTag: "九州盟约", bonusKey: "prosper",
+    lore: "铸有山川奇兽纹饰的三足重鼎，镇守城邦气运。", blessing: "入阁加持：藏品阁所在聚落繁荣度 +10" },
+  { id: "shuttle",   icon: "🪡", name: "嫘祖云锦流光梭", eraTag: "桑麻古邦", bonusKey: "trade",
+    lore: "金丝镶玉的织锦飞梭，见证上古丝绸海贸的繁华。", blessing: "入阁加持：商船抵港欢腾喜悦 +4 且海贸装货富余度提升" },
+  { id: "flame",     icon: "🔥", name: "祝融不灭琉璃灯", eraTag: "燧人遗泽", bonusKey: "nightEnergy",
+    lore: "封存地脉火精的古琉璃宫灯，千年不熄，驱散寒夜疲惫。", blessing: "入阁加持：全境居民夜间精力损耗 ×0.90" },
+  { id: "conch",     icon: "🐚", name: "北冥潮音碧玉螺", eraTag: "沧溟神族", bonusKey: "fish",
+    lore: "螺旋内壁隐现潮汐符文的碧玉海螺，吹响可引鱼群汇聚。", blessing: "入阁加持：渔船起网速度与海岸捕鱼效率提升" },
+];
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）
 const SCHED = { decideBudget: Infinity };

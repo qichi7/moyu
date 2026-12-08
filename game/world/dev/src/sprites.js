@@ -300,6 +300,21 @@ function bakeTileArt(tile, v, bright) {
       rectF(g, 7 - (v % 2), (ry + 5) % 14 + 1, 5, 1, shade("#eddca8", bright));
       return cv;
     }
+    case T.RUIN: {
+      const { cv, g } = groundCopy(v, bright, "#4e8448", "#3d6d39", "#659e58");
+      rectF(g, 2, 3, 12, 10, shade("#7d8782", bright));
+      rectF(g, 3, 4, 10, 8, shade("#969f98", bright));
+      pxF(g, 4, 5, shade("#58964e", bright)); pxF(g, 11, 10, shade("#58964e", bright));
+      pxF(g, 7, 7, shade("#6ee8d8", bright));
+      return cv;
+    }
+    case T.MUSEUM: {
+      const { cv, g } = groundCopy(v, bright, "#589c4e", "#45823e", "#76bc62");
+      rectF(g, 1, 2, 14, 13, shade("#cfc6b4", bright));
+      rectF(g, 2, 3, 12, 11, shade("#e3dac8", bright));
+      rectF(g, 7, 10, 2, 5, shade("#b84332", bright));
+      return cv;
+    }
     case T.PATH: {
       const { cv, g } = sprCtx(SPR, SPR);
       rectF(g, 0, 0, 16, 16, shade("#9f8e73", bright));
@@ -1778,7 +1793,7 @@ function riverSprite(v, frame) {
 // 工坊/娱乐/奇观地标建筑：16×24~28 画布，底部 16 行锚定 tile、上部向上探出；v=hash 变体（0-3）
 function buildingSprite(tile, v) {
   return sprGet(`bd${tile}_${v}`, () => {
-    const H = (tile === T.LIGHTHOUSE) ? 28 : (tile === T.WINDMILL || tile === T.OBSERVATORY || tile === T.ACADEMY || tile === T.MONUMENT) ? 26 : 24;
+    const H = (tile === T.LIGHTHOUSE || tile === T.MUSEUM) ? 28 : (tile === T.WINDMILL || tile === T.OBSERVATORY || tile === T.ACADEMY || tile === T.MONUMENT || tile === T.RUIN) ? 26 : 24;
     const { cv, g } = sprCtx(SPR, H);
     const y0 = H - 16;   // tile 顶对应画布 y=y0
     if (tile === T.WELL) {   // 青瓦井亭 + 苔石圆井 + 辘轳木桶
@@ -2004,6 +2019,70 @@ function buildingSprite(tile, v) {
       rectF(g, 7, y0 - 6, 2, 2, "#e8be58");                           // 鎏金宝顶
       pxF(g, 7, y0 - 7, "#fff2a6"); pxF(g, 8, y0 - 7, "#fff2a6");
       pxF(g, 2, y0 + 12, "#d9483b"); pxF(g, 13, y0 + 12, "#d9483b");  // 台角祈福红绸
+    } else if (tile === T.RUIN) {   // 上古遗迹秘境（v0.16.0）：16×26 三类古迹变体（星陨祭坛/沧海神龛/山海石窟）
+      const kind = v % 3;
+      rectF(g, 1, y0 + 12, 14, 3, "#646e6a");
+      rectF(g, 2, y0 + 10, 12, 3, "#7f8a84");
+      rectF(g, 3, y0 + 9, 10, 2, "#9ca69e");
+      rectF(g, 2, y0 + 12, 3, 2, "#4f8a4c"); rectF(g, 11, y0 + 11, 3, 2, "#5ca054");
+      if (kind === 0) {
+        rectF(g, 2, y0 + 1, 2, 10, "#b8c0ba"); rectF(g, 2, y0 + 1, 1, 10, "#dce4de");
+        rectF(g, 12, y0 + 4, 2, 7, "#adb6b0"); rectF(g, 12, y0 + 4, 1, 7, "#d2dad4");
+        pxF(g, 2, y0 + 1, "#5ca054"); pxF(g, 13, y0 + 4, "#4f8a4c");
+        fillEllipseF(g, 8, y0 + 9.5, 4.2, 2.0, "#4c756e");
+        fillEllipseF(g, 8, y0 + 9.5, 2.8, 1.3, "#7cebe0");
+        rectF(g, 7, y0 - 1, 2, 5, "#4fd4c8");
+        rectF(g, 6, y0, 4, 3, "#7af5e8");
+        pxF(g, 7, y0 + 1, "#e8ffff"); pxF(g, 8, y0, "#ffffff");
+        pxF(g, 5, y0 - 2, "#ffe68a"); pxF(g, 10, y0 + 2, "#ffe68a");
+      } else if (kind === 1) {
+        rectF(g, 3, y0, 2, 10, "#9aa6a8"); rectF(g, 11, y0 + 2, 2, 8, "#8c989a");
+        rectF(g, 3, y0 - 2, 7, 2, "#b4c0c2"); rectF(g, 4, y0 - 3, 5, 1, "#d2dede");
+        pxF(g, 9, y0 - 2, "#5ca054"); pxF(g, 3, y0 + 4, "#4f8a4c");
+        fillEllipseF(g, 8, y0 + 6.5, 2.6, 2.4, "#38b8cc");
+        fillEllipseF(g, 7.6, y0 + 6.2, 1.6, 1.4, "#92f4ff");
+        pxF(g, 7, y0 + 6, "#ffffff");
+        rectF(g, 6, y0 + 9, 4, 1, "#e0b458");
+      } else {
+        fillEllipseF(g, 8, y0 + 4, 5.5, 6.2, "#5e6868");
+        fillEllipseF(g, 7.5, y0 + 3.5, 4.4, 5.0, "#758080");
+        rectF(g, 5, y0 - 1, 6, 10, "#3a6b5c");
+        rectF(g, 6, y0, 4, 8, "#4e8c78");
+        pxF(g, 7, y0 + 1, "#ffd878"); pxF(g, 8, y0 + 2, "#ffd878");
+        pxF(g, 7, y0 + 4, "#7af5e8"); pxF(g, 8, y0 + 5, "#ffd878");
+        rectF(g, 4, y0 - 2, 3, 2, "#589c50"); rectF(g, 10, y0 + 1, 3, 2, "#4b8444");
+      }
+    } else if (tile === T.MUSEUM) {   // 文明藏品阁（v0.16.0）：16×28 汉白玉丹陛 + 朱漆雕柱 + 琉璃金瓦重檐楼阁 + 宝物展窗
+      rectF(g, 1, y0 + 12, 14, 4, "#c5bdb0");
+      rectF(g, 1, y0 + 11, 14, 2, "#ebe5d8");
+      rectF(g, 6, y0 + 11, 4, 5, "#a83228");
+      rectF(g, 7, y0 + 11, 2, 5, "#d94e3b");
+      pxF(g, 6, y0 + 11, "#f0c868"); pxF(g, 9, y0 + 11, "#f0c868");
+      rectF(g, 2, y0 + 4, 12, 7, "#8c2b22");
+      rectF(g, 2, y0 + 4, 1, 7, "#b83c30"); rectF(g, 13, y0 + 4, 1, 7, "#b83c30");
+      rectF(g, 6, y0 + 5, 1, 6, "#b83c30"); rectF(g, 9, y0 + 5, 1, 6, "#b83c30");
+      rectF(g, 3, y0 + 6, 3, 3, "#26364a");
+      pxF(g, 4, y0 + 7, "#74f2e2"); pxF(g, 4, y0 + 8, "#e6bd6a");
+      rectF(g, 10, y0 + 6, 3, 3, "#26364a");
+      pxF(g, 11, y0 + 7, "#ffd86e"); pxF(g, 11, y0 + 8, "#f0a04b");
+      rectF(g, 7, y0 + 6, 2, 5, "#5c1a14");
+      pxF(g, 7, y0 + 8, "#ffd86e"); pxF(g, 8, y0 + 8, "#ffd86e");
+      rectF(g, 0, y0 + 3, 16, 1, "#c8861e");
+      rectF(g, 1, y0 + 2, 14, 1, "#e6a832");
+      rectF(g, 2, y0 + 1, 12, 1, "#f5c654");
+      pxF(g, 0, y0 + 2, "#ffe28a"); pxF(g, 15, y0 + 2, "#ffe28a");
+      rectF(g, 3, y0 - 3, 10, 4, "#963026");
+      rectF(g, 5, y0 - 2, 6, 2, "#1f2d46");
+      rectF(g, 6, y0 - 2, 4, 1, "#ffe48f");
+      pxF(g, 4, y0 - 1, "#ffcf6e"); pxF(g, 11, y0 - 1, "#ffcf6e");
+      rectF(g, 1, y0 - 4, 14, 1, "#c8861e");
+      rectF(g, 2, y0 - 5, 12, 1, "#e6a832");
+      rectF(g, 3, y0 - 6, 10, 1, "#f5c654");
+      rectF(g, 5, y0 - 7, 6, 1, "#ffd970");
+      rectF(g, 6, y0 - 8, 4, 1, "#e6a832");
+      pxF(g, 1, y0 - 5, "#ffe28a"); pxF(g, 14, y0 - 5, "#ffe28a");
+      rectF(g, 7, y0 - 10, 2, 2, "#fff2a8");
+      pxF(g, 7, y0 - 11, "#ffffff");
     } else if (tile === T.HOTSPRING) {   // 山麓温泉（v0.14.0）：16×24 苔岩山石 + 竹笕引泉 + 翡翠暖汤池 + 桧木汤桶与红枫石灯
       // 后景山麓叠石与青苔（探出 tile 顶部 y0-3 .. y0+6）
       fillEllipseF(g, 6, y0 + 3, 5, 4.5, "#636c75");

@@ -17,7 +17,7 @@ const TASK_DEFAULT_NEED = { BUILD: 10, FARM: 9, GATHER: 4, HUNT: 6, PASTURE: 16,
   SHOAL: 7, DREDGE: 8,
   WELL: 12, BREWERY: 18, PRESS: 14, ROASTERY: 16, FETCH_WATER: 4, PRESS_JUICE: 6, BREW_BEER: 8, BREW_COFFEE: 7,
   GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20,
-  BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28, ACADEMY: 20, MONUMENT: 24, HOTSPRING: 18 };
+  BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28, ACADEMY: 20, MONUMENT: 24, HOTSPRING: 18, SURVEY: 14, MUSEUM: 24 };
 // 工程资源消耗：架桥耗木材、造陆耗沙土、筑浅耗石材（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
 // 制作型任务耗水/粮/豆（非联合库存：完工时从所属城市库存扣除，tasksTake 领取时同步过滤——不足跳过省工）
 const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 }, SHOAL: { stone: 1 },
@@ -32,7 +32,7 @@ function tasksAdd(t) {
   if (t.type === "BUILD" || t.type === "FARM" || t.type === "PASTURE" ||
       t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
       t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY" ||
-      t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING") {
+      t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING" || t.type === "MUSEUM") {
     t._origTile = tileAt(t.x, t.y);
     setTile(t.x, t.y, T.SITE); // 立项即圈地（记录原地面供冻结放弃还原，如沙滩灯塔工地）
   }
@@ -70,7 +70,8 @@ function taskJobPref(t) {
     case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
     case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
-    case "ACADEMY": case "MONUMENT": case "HOTSPRING": return "BUILD";
+    case "ACADEMY": case "MONUMENT": case "HOTSPRING": case "MUSEUM": case "MUSEUM": return "BUILD";
+    case "SURVEY": return "EXPLORE";
     case "CAPTURE": return t.creature && t.creature.type === "fish" ? "FISH" : "HUNT";
     case "HUNT": return "HUNT";
     case "FISH": return "FISH";
@@ -135,7 +136,7 @@ function tasksTake(agent) {
     }
     const d = Math.abs(t.x - ax) + Math.abs(t.y - ay);
     const pref = t._pref !== undefined ? t._pref : (t._pref = taskJobPref(t));
-    const jobMatch = myJob && pref === myJob ? 1 : 0;
+    const jobMatch = tp === "SURVEY" ? ((agent.job === "explorer" || agent.hobby === "explore") ? 1 : 0) : (myJob && pref === myJob ? 1 : 0);
     const age = now - (t.born !== undefined ? t.born : now);   // 任务老化：立项越久越优先，远任务不饿死
     const crisis = (tp === "DIG" && t.res === "wood") ? crisisWood : 0;
     const natl = tp === "BRIDGE" && t.corridor ? (t.corridor.bridgeKey ? 2800 : 1500) : 0;
@@ -155,7 +156,7 @@ function taskToolOf(t) {
     case "FISH": return "rod";
     case "FARM": return "hoe";
     case "DIG": return t.res === "stone" ? "pick" : "axe";
-    case "DREDGE": return "pick";
+    case "DREDGE": case "SURVEY": return "pick";
     case "BUILD": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT":
     case "EXCAV": case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
@@ -609,6 +610,104 @@ function tasksFinish(t, agent, was) {
       }
       logMsg(`${title}巍然耸立，铭刻先民筚路蓝缕之功！`);
       emit("build-done");
+      break;
+    }
+    case "MUSEUM": {
+      setTile(t.x, t.y, T.MUSEUM);
+      if (!world.museums) world.museums = [];
+      const sc = ownerSettle(t.x, t.y);
+      const cname = sc ? sc.name : "主城";
+      if (!world.museums.some(m => m.x === t.x && m.y === t.y)) {
+        world.museums.push({ x: t.x, y: t.y, city: cname, builtAt: world.time });
+      }
+      let newlyHoused = 0;
+      for (const r of (world.relics || [])) {
+        if (!r.housed) { r.housed = true; r.museumCity = cname; newlyHoused++; }
+      }
+      logMsg(newlyHoused > 0
+        ? `鎏金飞檐！「${cname}」建成文明藏品阁，先期出土的 ${newlyHoused} 件上古奇珍正式入阁奉藏，福祉泽被全境！`
+        : `鎏金飞檐！「${cname}」落成文明藏品阁，静候探险家自远洋与深山迎回上古遗珍。`);
+      emit("build-done");
+      break;
+    }
+    case "SURVEY": {
+      if (!world.ruins) world.ruins = [];
+      if (!world.relics) world.relics = [];
+      let ruin = (typeof ruinAt === "function" && ruinAt(t.x, t.y)) || null;
+      if (!ruin && typeof registerRuin === "function") ruin = registerRuin(t.x, t.y, "秘境古迹", false);
+      if (!ruin) break;
+      world.surveyCount = (world.surveyCount || 0) + 1;
+      ruin.strata = (ruin.strata || 0) + 1;
+      ruin.lastSurveyAt = world.time;
+      const aname = agent ? agent.name : "探险家";
+      if (!ruin.discoverer) ruin.discoverer = aname;
+      const unfound = (typeof RELIC_CATALOG !== "undefined" ? RELIC_CATALOG : []).filter(rc => !world.relics.some(er => er.id === rc.id));
+      if (!ruin.surveyed && unfound.length > 0) {
+        ruin.surveyed = true;
+        ruin.foundAt = world.time;
+        const pickIdx = (hash2(t.x * 173 + world.relics.length * 37, t.y * 293 + 11) * unfound.length) | 0;
+        const meta = unfound[Math.max(0, Math.min(unfound.length - 1, pickIdx))];
+        let nearMus = null, bestMd = Infinity;
+        for (const m of (world.museums || [])) {
+          const md = Math.abs(m.x - t.x) + Math.abs(m.y - t.y);
+          if (md < bestMd) { bestMd = md; nearMus = m; }
+        }
+        const housed = !!nearMus;
+        const museumCity = nearMus ? nearMus.city : null;
+        const rec = {
+          id: meta.id, name: meta.name, icon: meta.icon, eraTag: meta.eraTag,
+          bonusKey: meta.bonusKey, lore: meta.lore, blessing: meta.blessing,
+          finder: aname, ruinName: ruin.name, ruinX: ruin.x, ruinY: ruin.y,
+          foundAt: world.time, housed, museumCity,
+        };
+        world.relics.push(rec);
+        ruin.relicId = meta.id;
+        if (agent) {
+          agent.relicsFound = (agent.relicsFound || 0) + 1;
+          agent.mood = 100;
+          agent.skill = Math.min(1, (agent.skill || 0) + 0.18);
+        }
+        logMsg(`考古奇遇！${aname} 在${ruin.origin}「${ruin.name}」发掘出${meta.eraTag}至宝【${meta.icon}${meta.name}】${housed ? `，已迎入「${museumCity}」文明藏品阁奉藏` : "，待文明藏品阁建成后即可入阁陈列"}！`);
+        emit("relic-found", rec);
+      } else {
+        ruin.surveyed = true;
+        if (!ruin.foundAt) ruin.foundAt = world.time;
+        const roll = (hash2(t.x * 97 + ruin.strata * 53, t.y * 191 + 7) * 4) | 0;
+        const sc = ownerSettle(t.x, t.y) || nearestSettlement(t.x, t.y);
+        if (roll === 0) {
+          if (agent) {
+            agent.skill = Math.min(1, (agent.skill || 0) + 0.26);
+            agent.mood = 100;
+          }
+          logMsg(`考古奇遇！${aname} 在「${ruin.name}」深层破译上古百工碑铭，豁然顿悟、技艺大进！`);
+        } else if (roll === 1) {
+          if (agent) {
+            agent.hunger = 100; agent.thirst = 100; agent.energy = 100; agent.mood = 100;
+            agent.cheerT = Math.max(agent.cheerT || 0, 220);
+            grantCarry(agent, "food", 6);
+          }
+          logMsg(`考古奇遇！${aname} 在「${ruin.name}」秘窟饮下千年灵泉甘露，疲乏尽消并采得古灵果归仓！`);
+          return null;
+        } else if (roll === 2 && sc) {
+          const stk = ensureStock(sc);
+          stk.stone += 10; stk.wood += 10; stk.food += 12;
+          jointStockDirty();
+          logMsg(`考古奇遇！${aname} 开启「${ruin.name}」尘封古仓，大批良材与精石运抵「${sc.name}」！`);
+        } else {
+          const mythPool = ["qilin", "nine_tailed_fox", "phoenix"];
+          const mk = mythPool[(hash2(t.x + 31, t.y + ruin.strata * 17) * mythPool.length) | 0];
+          const liveM = creatures.filter(c => !c.dead && c.type === mk).length;
+          const capM = (SIM.SPECIES_CAP && SIM.SPECIES_CAP[mk]) || 3;
+          const sp = neighborsOf(t.x, t.y).find(q => walkable(q.x, q.y));
+          if (sp && liveM < capM) {
+            spawnCreature(sp.x, sp.y, mk);
+            logMsg(`考古奇遇！「${ruin.name}」古祭坛霞光共鸣，引来瑞兽${CREATURE_META[mk] ? CREATURE_META[mk].name : mk}降临秘境！`);
+          } else {
+            if (agent) { agent.mood = 100; agent.skill = Math.min(1, (agent.skill || 0) + 0.16); }
+            logMsg(`考古奇遇！${aname} 拓印「${ruin.name}」残卷星图，满怀喜悦而归。`);
+          }
+        }
+      }
       break;
     }
     case "HOTSPRING": {

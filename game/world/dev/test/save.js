@@ -283,6 +283,21 @@ assert(world.logSeq === snap.logSeq && JSON.stringify(world.logs) === JSON.strin
     agents[0] && agents[0].gen === 4 && agents[0].fatherId === 2 && agents[0].motherId === 3,
     "v0.14.0：山麓温泉地标、双虹极光天象与居民世代宗族谱系往返无损还原");
 
+  {
+    registerRuin(40, -35, "深山幽谷秘境", true);
+    world.museums.push({ x: world.store.x + 2, y: world.store.y + 1, city: "主城", builtAt: 120 });
+    world.relics.push({ id: "astrolabe", name: "青铜璇玑星盘", icon: "🧭", eraTag: "星陨纪元", bonusKey: "reveal", lore: "古星盘", blessing: "视野+2", finder: agents[0].name, ruinName: "星陨观星祭坛", ruinX: 40, ruinY: -35, foundAt: 130, housed: true, museumCity: "主城" });
+    world.surveyCount = 3;
+    agents[0].mentor = "鲁班"; agents[0].relicsFound = 2;
+    const snap16 = saveExport();
+    world.ruins = []; world.museums = []; world.relics = []; world.surveyCount = 0;
+    agents[0].mentor = null; agents[0].relicsFound = 0;
+    const ok16 = saveImport(snap16);
+    assert(ok16 && world.ruins.length >= 1 && world.museums.length >= 1 &&
+      world.relics.some(r => r.id === "astrolabe" && r.housed) &&
+      world.surveyCount === 3 && agents[0].mentor === "鲁班" && agents[0].relicsFound === 2,
+      "v0.16.0：上古遗迹、文明藏品阁、十二传世文物与师徒传艺谱系往返无损还原");
+  }
   console.log("---- save.js 断言结束 ----");
   __done();
 

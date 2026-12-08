@@ -13,6 +13,7 @@ function spawnAgent(x, y, native, opts) {
 onEvent("discovery", isl => {
   carveRiver(isl);                                 // 显现的岛可能带河流
   populateIslandCreatures(Math.round(isl.x), Math.round(isl.y), Math.ceil(isl.r));   // 岛上兽群
+  if (typeof trySpawnIslandRuin === "function") trySpawnIslandRuin(isl);   // 远洋未知岛屿伴生上古遗迹秘境（零 rand）
   if (rand() >= 0.6) return;                       // 60% 的发现岛有原住民
   let born = 0;
   for (let i = 0; i < 30 && born < 2 + randInt(0, 2); i++) {
@@ -741,6 +742,39 @@ function plannerTick() {
         if (b) { tasksAdd({ type: "HOTSPRING", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
       }
     }
+    // ⑦ 文明藏品阁（v0.16.0：era≥2·pop≥18 或已出土文物且 era≥1，首座立于第一大城，文明时代藏品≥5 可立分阁）
+    const musList = world.museums || [];
+    const wantMus = ((world.era >= 2 && pop >= (SIM.MUSEUM_POP_MIN || 18)) ||
+                     (world.era >= 1 && (world.relics || []).length > 0 && pop >= 12))
+      ? (world.era >= 3 && (world.relics || []).length >= 5 && world.settlements.length >= 2 ? 2 : 1) : 0;
+    if (musList.length < wantMus && tasksPending("MUSEUM").length < 1 && world.settlements.length > 0) {
+      const candCities = world.settlements.slice().sort((a, b) => ((b.level || 0) * 100 + (sPop.get(b) || 0)) - ((a.level || 0) * 100 + (sPop.get(a) || 0)));
+      for (const tc of candCities) {
+        if (musList.some(m => ownerSettle(m.x, m.y) === tc) || settlementFacility(tc, T.MUSEUM)) continue;
+        const g = world.houses.find(h => h.granary && ownerSettle(h.x, h.y) === tc) || tc;
+        const b = expandSpot(g, 2, 10, T.GRASS, busyL);
+        if (b) {
+          tasksAdd({ type: "MUSEUM", x: b.x, y: b.y });
+          busyL.add(b.x + "," + b.y);
+          logMsg(`规划署在「${tc.name}」选址兴建「文明藏品阁」，以奉藏远古遗珍、教化四方居民！`);
+          break;
+        }
+      }
+    }
+    // ⑧ 上古遗迹考古勘探立项（v0.16.0：对已显现且邻接可走格的未发掘/可深层复勘遗迹自动派发 SURVEY 任务）
+    if (world.ruins && world.ruins.length > 0 && tasksPending("SURVEY", true).length < 3) {
+      for (let ri = 0; ri < world.ruins.length; ri++) {
+        const ru = world.ruins[ri];
+        if (tileAt(ru.x, ru.y) !== T.RUIN) continue;
+        const canDeep = ru.surveyed && (ru.strata || 0) < (ru.maxStrata || 3) &&
+                        (world.time - (ru.lastSurveyAt || -999) >= (SIM.RUIN_RESURVEY_CD || 160));
+        if (ru.surveyed && !canDeep) continue;
+        if (tasks.list.some(tk => !tk.done && tk.type === "SURVEY" && tk.x === ru.x && tk.y === ru.y)) continue;
+        if (!(walkable(ru.x + 1, ru.y) || walkable(ru.x - 1, ru.y) || walkable(ru.x, ru.y + 1) || walkable(ru.x, ru.y - 1))) continue;
+        tasksAdd({ type: "SURVEY", x: ru.x, y: ru.y });
+        if (tasksPending("SURVEY", true).length >= 3) break;
+      }
+    }
     // ⑥ 星象台奇观（era≥3·pop≥28，全域唯一）：流星观星喜悦翻倍 + 探险点亮视野 +3 + 城市繁荣度 +8
     if (world.era >= 3 && pop >= (SIM.OBSERVATORY_POP_MIN || 28) && world.observatories.length === 0 &&
         tasksPending("OBSERVATORY").length < 1 && world.settlements.length > 0) {
@@ -968,7 +1002,7 @@ function plannerTick() {
         t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
         t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA" ||
         t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY" ||
-        t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING")) {
+        t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING" || t.type === "MUSEUM")) {
       for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
       if (t.type === "FILL") {
         if (tileAt(t.x, t.y) === T.SITE) setTile(t.x, t.y, T.WATER);
@@ -998,7 +1032,7 @@ function plannerTick() {
     // 追踪/采集/基础设施类冻结放弃（v0.5.0+v0.9.1）：跨海不可达目标按累计冻结时长撤销；
     // BRIDGE 是国家工程不放弃（对岸终将接通），圈地类建筑沿用上方 revert 规则
     const giveUpAt = { HUNT: 180, CAPTURE: 180, GATHER: 180, FISH: 180, FETCH_WATER: 180, PLANT: 180, PLANT_BERRY: 180,
-      EXCAV: 180, DOCK: 180, QUARRY: 180, SANDPIT: 180, FERRIS: 180, CAROUSEL: 180, COASTER: 180, DIG: 300 }[t.type];
+      EXCAV: 180, DOCK: 180, QUARRY: 180, SANDPIT: 180, FERRIS: 180, CAROUSEL: 180, COASTER: 180, SURVEY: 180, DIG: 300 }[t.type];
     if (giveUpAt && t.freezeTotal >= giveUpAt) {
       for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
       tasks.list.splice(i, 1);
@@ -1176,7 +1210,7 @@ function farmTick(dt) {
     const sMul = (SIM.SEASON_FARM && SIM.SEASON_FARM[seasonOf()]) || 1;
     const wm = windmillNear(f.x, f.y);
     const wMul = wm ? (SIM.WINDMILL_FARM_FAST || 1.2) : 1;
-    const rMul = (raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1) * (dragonBless ? (SIM.DRAGON_FARM_FAST || 1.25) : 1);
+    const rMul = (raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1) * (dragonBless ? (SIM.DRAGON_FARM_FAST || 1.25) : 1) * (typeof hasHousedRelic === "function" && hasHousedRelic("farm") ? 1.08 : 1);
     f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1) * sMul * wMul * rMul;
     // 咖啡田走独立成熟周期与产出：产咖啡豆（不产粮，不进粮食产能口径）
     if (f.grow >= (f.crop === "coffee" ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY)) {
@@ -1397,7 +1431,7 @@ const _BUILDER_TASK_TYPES = new Set([
   "BUILD", "BRIDGE", "FILL", "SHOAL", "DREDGE", "EXCAV", "PASTURE", "DOCK", "QUARRY", "SANDPIT",
   "PLANT", "PLANT_BERRY", "WELL", "BREWERY", "PRESS", "ROASTERY",
   "GAZEBO", "THEATER", "ARENA", "PARK", "FERRIS", "CAROUSEL", "COASTER",
-  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT", "HOTSPRING",
+  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT", "HOTSPRING", "MUSEUM",
 ]);
 
 // 劳动力市场：职业随需求平滑流转——零待办的职业逐渐转出，最缺工的职业逐渐补入
@@ -1798,7 +1832,7 @@ function seaMorphTick() {
     const p = ck.indexOf(",");
     const bx = (+ck.slice(0, p)) * CHUNK, by = (+ck.slice(p + 1)) * CHUNK;
     for (let r = 0; r < 2 && morphed < 3; r++) {
-      const ly = (slot * 2 + r) & (CHUNK - 1);
+      const ly = (slot * 2 + ((slot / nKeys) | 0) * 3 + r) & (CHUNK - 1);
       for (let c0 = 0; c0 < CHUNK && morphed < 3; c0++) {
         const lx = (c0 * 7 + slot) & (CHUNK - 1);
         tryCell(bx + lx, by + ly, ci * 64 + r * 32 + c0, false);

@@ -44,6 +44,10 @@ const world = {
   academies: [],        // [{x,y}] 学堂（v0.10.0）
   monuments: [],        // [{x,y,city,title,builtAt}] 纪功碑（v0.10.0）
   hotsprings: [],       // [{x,y}] 山麓温泉（v0.14.0）
+  ruins: [],            // [{x,y,theme,name,origin,surveyed,strata,relicId,discoverer,foundAt,lastSurveyAt}] 上古遗迹秘境（v0.16.0）
+  museums: [],          // [{x,y,city,builtAt}] 文明藏品阁（v0.16.0）
+  relics: [],           // [{id,name,icon,eraTag,bonusKey,lore,blessing,finder,ruinName,foundAt,housed,museumCity}] 出土传世藏品（v0.16.0）
+  surveyCount: 0,       // 累计完成考古勘探奇遇次数（v0.16.0）
   tradeCount: 0,        // 累计完成城际海贸航次（v0.9.0）
   festivalCount: 0,     // 累计举办岁时庆典次数（v0.10.0）
   maxGen: 1,            // 文明最高延续世代（v0.14.0）
@@ -295,6 +299,90 @@ function monumentNear(x, y, rad) {
   }
   return false;
 }
+function museumNear(x, y, rad) {
+  const list = world.museums;
+  if (!list || !list.length) return false;
+  const r = rad || SIM.MUSEUM_R || 10, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function hasHousedRelic(bonusKey) {
+  if (!world.museums || !world.museums.length || !world.relics || !world.relics.length) return false;
+  for (let i = 0; i < world.relics.length; i++) {
+    const r = world.relics[i];
+    if (r.housed && r.bonusKey === bonusKey) return true;
+  }
+  return false;
+}
+function ruinAt(x, y) {
+  const list = world.ruins;
+  if (!list || !list.length) return null;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].x === x && list[i].y === y) return list[i];
+  }
+  return null;
+}
+const _RUIN_PRE = ["太古", "星陨", "归墟", "云梦", "蓬莱", "昆仑", "沧溟", "玄昊", "幽都", "羲和"];
+const _RUIN_SUF = {
+  altar: ["观星祭坛", "璇玑石阵", "祈天圣坛", "曜日古坛"],
+  shrine: ["沧海神龛", "碧玉古祠", "潮音圣殿", "鲛人遗宫"],
+  tablet: ["山海石窟", "饕餮摩崖", "藏书秘窟", "龙纹古碑"],
+};
+function registerRuin(x, y, origin, placeTile) {
+  if (!world.ruins) world.ruins = [];
+  for (let i = 0; i < world.ruins.length; i++) {
+    if (Math.hypot(world.ruins[i].x - x, world.ruins[i].y - y) < 12) return null;
+  }
+  const themes = ["altar", "shrine", "tablet"];
+  const theme = themes[(hash2(x * 131 + 7, y * 257 + 19) * 3) | 0] || "altar";
+  const pre = _RUIN_PRE[(hash2(x * 71 + 11, y * 193 + 23) * _RUIN_PRE.length) | 0];
+  const sufArr = _RUIN_SUF[theme];
+  const suf = sufArr[(hash2(x * 197 + 31, y * 89 + 43) * sufArr.length) | 0];
+  if (placeTile) setTile(x, y, T.RUIN);
+  const rec = {
+    x, y, theme,
+    name: pre + suf,
+    origin: origin || "远洋孤岛",
+    surveyed: false,
+    strata: 0,
+    maxStrata: 2 + ((hash2(x + 409, y + 613) * 2) | 0),
+    relicId: null,
+    discoverer: null,
+    foundAt: 0,
+    lastSurveyAt: -999,
+  };
+  world.ruins.push(rec);
+  return rec;
+}
+function trySpawnIslandRuin(isl) {
+  if (!isl || isl._ruinChecked) return null;
+  isl._ruinChecked = true;
+  const ix = Math.round(isl.x), iy = Math.round(isl.y);
+  if (Math.hypot(ix, iy) < 18 || (isl.r || 0) < 4.2) return null;
+  if (hash2(ix * 313 + 17, iy * 577 + 29) > (SIM.RUIN_ISLAND_CHANCE || 0.72)) return null;
+  const maxR = Math.max(3, Math.floor((isl.r || 6) * 0.75));
+  let best = null, bestScore = -1e9;
+  for (let dy = -maxR; dy <= maxR; dy++) {
+    for (let dx = -maxR; dx <= maxR; dx++) {
+      if (dx * dx + dy * dy > maxR * maxR) continue;
+      const x = ix + dx, y = iy + dy;
+      const t = tileAt(x, y);
+      if (t !== T.GRASS && t !== T.TREE) continue;
+      if (nearAny(x, y, [T.HOUSE, T.SITE, T.RUIN], 2)) continue;
+      const walkN = (walkable(x + 1, y) ? 1 : 0) + (walkable(x - 1, y) ? 1 : 0) +
+                    (walkable(x, y + 1) ? 1 : 0) + (walkable(x, y - 1) ? 1 : 0);
+      if (walkN < 1) continue;
+      const mtnNear = nearAny(x, y, [T.MOUNTAIN, T.CLIFF, T.TREE], 1) ? 3 : 0;
+      const sc = mtnNear + walkN * 0.5 + hash2(x * 53, y * 97);
+      if (sc > bestScore) { bestScore = sc; best = { x, y }; }
+    }
+  }
+  if (!best) return null;
+  return registerRuin(best.x, best.y, isl.name ? ("「" + isl.name + "」秘境") : "远洋秘境岛", true);
+}
 function hotspringNear(x, y, rad) {
   const list = world.hotsprings;
   if (!list || !list.length) return false;
@@ -359,6 +447,7 @@ function shipNavMul(s, hx, hy) {
   if (lighthouseNear(s.x, s.y)) m *= (SIM.LIGHTHOUSE_SHIP_FAST || 1.18);
   if (dockDeepChannelNear(s.x, s.y)) m *= (SIM.DOCK_CHANNEL_FAST || 1.12);
   if (kunpengNear(s.x, s.y)) m *= (SIM.KUNPENG_SHIP_FAST || 1.22);
+  if (hasHousedRelic("shipSpeed")) m *= 1.07;
   return m;
 }
 // 查询某格所属的跨海大桥工程（v0.10.0：用于格点详情面板与图鉴统计）
@@ -542,8 +631,13 @@ function generateRegion(x0, y0, x1, y1, noDiscover, reveal, litTest) {
       }
       else if (e < 0.42) t = T.SAND;
       else if (e > 0.68) {
-        t = hash2(x + 123, y + 321) < 0.03 ? T.CAVE : T.MOUNTAIN;
-        if (t === T.CAVE) world.caves.push({ x, y });   // 洞穴：富矿点（采石场选址）
+        if ((x * x + y * y) >= 484 && e < 0.74 && hash2(x * 733 + 41, y * 919 + 59) < (SIM.RUIN_MOUNTAIN_CHANCE || 0.0055) &&
+            registerRuin(x, y, "深山幽谷秘境", false)) {
+          t = T.RUIN;
+        } else {
+          t = hash2(x + 123, y + 321) < 0.03 ? T.CAVE : T.MOUNTAIN;
+          if (t === T.CAVE) world.caves.push({ x, y });   // 洞穴：富矿点（采石场选址）
+        }
       }
       else {
         t = T.GRASS;
@@ -645,7 +739,7 @@ function shipTick(dt) {
     if (s.state !== "sailing") continue;
     s.ang += (rand() - 0.5) * 0.25;   // 轻微偏航，航线自然弯曲
     // 补给消耗与预留：余量不足以返航即调头（灯塔领航与鲲鹏顺风海域降低补给损耗）
-    const provMul = (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1) * (kunpengNear(s.x, s.y) ? (SIM.KUNPENG_PROV_FACTOR || 0.75) : 1);
+    const provMul = (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1) * (kunpengNear(s.x, s.y) ? (SIM.KUNPENG_PROV_FACTOR || 0.75) : 1) * (hasHousedRelic("shipProv") ? 0.90 : 1);
     s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     const dHome = Math.hypot(world.store.x - s.x, world.store.y - s.y);
     if (s.prov <= 0) {
@@ -694,7 +788,7 @@ function shipTick(dt) {
     if (s.state !== "return") continue;
     const dx = world.store.x - s.x, dy = world.store.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
-    const provMul = (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1) * (kunpengNear(s.x, s.y) ? (SIM.KUNPENG_PROV_FACTOR || 0.75) : 1);
+    const provMul = (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1) * (kunpengNear(s.x, s.y) ? (SIM.KUNPENG_PROV_FACTOR || 0.75) : 1) * (hasHousedRelic("shipProv") ? 0.90 : 1);
     s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     if (s.prov <= 0) {
       s.state = "stranded";
@@ -784,7 +878,7 @@ function tickTradeShips(dt) {
         ensureStock(dst)[s.cargoItem] = (ensureStock(dst)[s.cargoItem] || 0) + s.cargoAmt;
         jointStockDirty();
         world.tradeCount = (world.tradeCount || 0) + 1;
-        const boost = SIM.TRADE_ARRIVE_MOOD || 6;
+        const boost = (SIM.TRADE_ARRIVE_MOOD || 6) + (hasHousedRelic("trade") ? 4 : 0);
         if (typeof agents !== "undefined") {
           for (let i = 0; i < agents.length; i++) {
             const a = agents[i];
@@ -862,7 +956,7 @@ function tickFishingBoats(dt) {
       // 到点起网：扣鱼群资源，渔获入舱（夏季鱼汛起网加速 ×SEASON_FISH_FAST；台风圈内暂停捕捞）
       s.fishCd -= dt;
       if (s.fishCd <= 0) {
-        s.fishCd = SIM.FISHING_INTERVAL * (seasonOf() === "summer" ? (SIM.SEASON_FISH_FAST || 0.8) : 1);
+        s.fishCd = SIM.FISHING_INTERVAL * (seasonOf() === "summer" ? (SIM.SEASON_FISH_FAST || 0.8) : 1) * (hasHousedRelic("fish") ? 0.85 : 1);
         catchFish(Math.floor(s.target.x), Math.floor(s.target.y));
         s.hold += SIM.BOAT_FISH_YIELD;
       }
@@ -1153,6 +1247,10 @@ function genWorld(seed) {
   world.academies = [];
   world.monuments = [];
   world.hotsprings = [];
+  world.ruins = [];
+  world.museums = [];
+  world.relics = [];
+  world.surveyCount = 0;
   world.tradeCount = 0;
   world.festivalCount = 0;
   world.maxGen = 1;
@@ -1394,6 +1492,7 @@ function expand() {
 
   logMsg(`国土工程：航线上需架桥 ${bridges} 座、填海 ${fills} 处、开山伐林 ${digs} 处（航线已纳入疆域图）。`);
   populateIslandCreatures(nx, ny, 16);   // 新岛屿也有野生动物
+  trySpawnIslandRuin({ x: nx, y: ny, r: targetR || 12, name: d && d.name });
   emit("expand");
 }
 

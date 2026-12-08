@@ -269,6 +269,39 @@ function auditLitConnectivity() {
     world.humanDredgeCount === 1 && dockHasDeepChannel({ x: sx, y: sy }) && navAfter > navBefore * 1.1,
     "场景E3b（v0.13.0）：人为疏浚航道（DREDGE）将浅海挖深为深海、产 3 海沙入包并激活深水良港船速 ×1.12");
 }
+// 场景F（v0.16.0）：远岛上古遗迹生成、探险家考古奇遇出土至宝、文明藏品阁奉藏加持与百工师徒传艺
+{
+  simInit(42);
+  setTile(60, 60, T.GRASS); setTile(61, 60, T.GRASS); setTile(61, 61, T.GRASS);
+  const ru = registerRuin(60, 60, "远洋秘境岛", true);
+  const exp = agents[0];
+  exp.job = "explorer"; exp.x = 61.5; exp.y = 60.5; exp.thinkCd = 0.2;
+  const tSurv = tasksAdd({ type: "SURVEY", x: 60, y: 60 });
+  exp.task = tSurv; exp.state = "work"; tSurv.workers.add(exp);
+  for (let i = 0; i < 300 && !tSurv.done; i++) exp.doWork(0.1);
+  assert(ru && tileAt(60, 60) === T.RUIN && ru.surveyed && world.relics.length === 1 && !world.relics[0].housed,
+    "场景F1（v0.16.0）：探险家勘探上古遗迹（SURVEY）触发考古奇遇并出土传世奇珍");
+
+  const mx = 62, my = 60;
+  setTile(mx, my, T.GRASS); setTile(mx, my + 1, T.GRASS);
+  const tMus = tasksAdd({ type: "MUSEUM", x: mx, y: my });
+  const bld = agents[1];
+  bld.x = mx + 0.5; bld.y = my + 1.5; bld.task = tMus; bld.state = "work"; tMus.workers.add(bld);
+  for (let i = 0; i < 400 && !tMus.done; i++) bld.doWork(0.1);
+  const r0 = world.relics[0];
+  assert(tMus.done && tileAt(mx, my) === T.MUSEUM && world.museums.length === 1 &&
+    r0.housed && hasHousedRelic(r0.bonusKey),
+    "场景F2（v0.16.0）：文明藏品阁落成后自动奉藏出土文物并激活对应全境福祉（" + r0.name + "）");
+
+  const master = agents[0], pupil = agents[2];
+  setTile(75, 75, T.GRASS); setTile(75, 76, T.GRASS);
+  master.x = 75.5; master.y = 75.5; master.skill = 0.88; master.depressed = false; master.sick = false; master.state = "idle"; master.thinkCd = 0.2;
+  pupil.x = 75.5; pupil.y = 76.5; pupil.skill = 0.12; pupil.age = 16; pupil.mentor = null; pupil.state = "idle"; pupil.thinkCd = 0.2;
+  master.bloomCd = 0;
+  master.update(0.1);
+  assert(pupil.mentor === master.name && pupil.skill > 0.12,
+    "场景F3（v0.16.0）：百工宗师邻近倾囊指点后辈（师徒传艺生效，mentor=" + pupil.mentor + "）");
+}
 `;
 
 const sandbox = { console, __failed: false };

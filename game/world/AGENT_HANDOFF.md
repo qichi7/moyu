@@ -278,3 +278,8 @@ open index.html          # 人工验收（agent 每次修改完成后必须自�
 - **山麓温泉、双虹极光天象与世代宗族谱系契约（v0.14.0）**：①山麓温泉 `T.HOTSPRING = 43`（`walk:false`）依山/悬崖边缘规划（`highlandLandmarkSpot`），光环增益（`hotspringNear`）与双彩虹（`world.rainbow`）/冬夜极光（`world.aurora`）心情抬升一律以 `this.thinkCd < 1000` 门控隔离单元测试冻结样本；②双彩虹与极光天象触发全走 `hash2`（零 `rand()` 消耗），且 `render.js` 绘制双彩虹须用分段折线 `ctx.stroke()`、极光与温泉蒸汽须用 `ctx.fillRect()`（**禁用 `ctx.arc` 与 `createRadialGradient`**，保持 `pixel.js` 台风渐变 `+1` 与灯塔夜航 `arc +2` 差分契约）；③居民世代谱系 `gen`（初代/原住民为 `1`，新生儿为 `max(mother.gen, father.gen)+1` 并刷新 `world.maxGen`）与 `fatherId`/`motherId` 均随 `saveExport`/`saveImport` 持久化，信息框 `[data-fid]` 点击委托只读跳转，不产生任何世界干预
 - **全龄小人、精绘地形建筑与山海神兽契约（v0.15.0）**：①`agentHeadSprite(skin, style, hairC, sex, native, view, elder)` 第 7 参 `elder` 为可选布尔值（缺省 `false` 兼容旧 6 参调用），`render.js` 按年龄缩放小人体型（`<6` 岁 `0.68×`、`<15` 岁 `0.80×`、`≥60` 岁 `0.94×` 且银发银髯）并锚定地面线 `py + 0.3*s`；②所有新增物种（`crane`/`panda`/`alpaca`/`otter` 及五大神兽 `azure_dragon`/`qilin`/`kunpeng`/`nine_tailed_fox`/`xuanwu`）必须同时完备 `CREATURE_META`、`SPECIES_AGE`、`SIM.SPECIES_CAP` 及 `side`/`front`/`back` 三视图烘焙（`pixel.js` 全表遍历校验）；③神兽环身灵韵粒子用 `fillRect`（禁用额外 `arc`/`createRadialGradient`），且居民侧祥瑞增益（`mythicNear`）须以 `this.thinkCd < 1000` 门控隔离测试冻结样本
 - 种子：`main.js` `simInit(Math.floor(Math.random()*1e9))`（随机新地图）；测试固定 `simInit(42)`
+
+
+### v0.16.0 补充契约（古迹寻踪 · 上古遗迹、考古奇遇与文明藏品阁）
+- `T.RUIN = 44`（3 变体 16×26 建筑精灵）与 `T.MUSEUM = 45`（16×28 鎏金重檐藏品阁）均由 `hash2` 零 `rand()` 确定性选址/生成；`RELIC_CATALOG` 共 12 件传世藏品，入阁（`r.housed && world.museums.length > 0`）后通过 `hasHousedRelic(bonusKey)` 激活被动加成。
+- `genWorld` 必须重置 `world.ruins / world.museums / world.relics / world.surveyCount`，`save.js` 已全量覆盖往返序列化。

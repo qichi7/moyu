@@ -117,7 +117,7 @@ const _HOBBY_ROLL = () => {
 function likedJoyOf(a) {
   if (a.hobby === "explore") {
     if (a.state === "voyage" || a.exploring) return "explore";
-    if (a.state === "work" && a.task && (a.task.type === "BRIDGE" || a.task.type === "FILL")) return "explore";
+    if (a.state === "work" && a.task && (a.task.type === "BRIDGE" || a.task.type === "FILL" || a.task.type === "SURVEY")) return "explore";
   }
   if (a.hobby === "fishing" && a.state === "work" && a.task && a.task.type === "FISH") return "fish";
   if (a.hobby === "animal") {
@@ -280,6 +280,10 @@ class Agent {
     this.skill = 0;                        // 技艺专精（v0.10.0：0~1，劳作与学堂研习积累，最高 +35% 工效）
     this.academyNear = false;
     this.monumentNear = false;
+    this.museumNear = false;
+    this.mentor = null;
+    this.mentorId = null;
+    this.relicsFound = 0;
     // 随身背包（冻结契约 v0.4.1）：10 个物理槽位装任意东西（slot = { item, n, haul? }，全空起步）
     this.pack = new Array(10).fill(null);
     this.face = "down";                    // 朝向：up/down/left/right（移动按实际位移更新，开工面向任务格）
@@ -513,7 +517,7 @@ class Agent {
     const stMul = tbl => (tbl[stKey] !== undefined ? tbl[stKey] : tbl.idle);
     // 饮品效果：醉酒时饥饿衰减放缓（酒液充饥）；咖啡因生效时精力衰减放缓（提神）；夜晚篝火旁暖身省力（v0.9.0）
     this.hunger -= SIM.HUNGER_DECAY * stMul(SIM.STATE_HUNGER) * (this.drunkT > 0 ? SIM.BEER_HUNGER_FACTOR : 1) * dt;
-    const bfEnergyMul = (!isDaytime() && this.bonfireNear && this.thinkCd < 1000) ? (SIM.BONFIRE_ENERGY_FACTOR || 0.78) : 1;
+    const bfEnergyMul = ((!isDaytime() && this.bonfireNear && this.thinkCd < 1000) ? (SIM.BONFIRE_ENERGY_FACTOR || 0.78) : 1) * ((!isDaytime() && this.thinkCd < 1000 && typeof hasHousedRelic === "function" && hasHousedRelic("nightEnergy")) ? 0.90 : 1);
     if (this.state !== "sleep") this.energy -= SIM.ENERGY_DECAY * stMul(SIM.STATE_ENERGY) * (this.coffeeT > 0 ? SIM.COFFEE_ENERGY_FACTOR : 1) * bfEnergyMul * dt;
     this.thirst = Math.max(0, this.thirst - SIM.THIRST_DECAY * stMul(SIM.STATE_THIRST) * dt);
     if (world.rain && this.thinkCd < 1000 && this.state !== "sleep") {
@@ -616,6 +620,45 @@ class Agent {
           }
           if (world.aurora && !isDaytime()) {
             this.mood = Math.min(100, this.mood + (SIM.AURORA_MOOD || 0.25));
+          }
+        }
+        // 文明藏品阁人文光环、上古遗迹首见播报与百工师徒传艺（v0.16.0：1s 节流，零 rand 消耗）
+        this.museumNear = false;
+        if (typeof museumNear === "function" && world.museums && world.museums.length) {
+          this.museumNear = !!museumNear(this.x, this.y, SIM.MUSEUM_R || 10);
+          if (this.museumNear && this.state !== "sleep") {
+            const jadeMul = (typeof hasHousedRelic === "function" && hasHousedRelic("mood")) ? 1.4 : 1;
+            this.mood = Math.min(100, this.mood + (SIM.MUSEUM_MOOD || 0.36) * jadeMul);
+            if (jadeMul > 1 && this.depressT > 0) this.depressT = Math.max(0, this.depressT - 1.2);
+          }
+        }
+        if (world.ruins && world.ruins.length) {
+          for (let ri = 0; ri < world.ruins.length; ri++) {
+            const ru = world.ruins[ri];
+            if (ru.discoverer) continue;
+            const rdx = ru.x + 0.5 - this.x, rdy = ru.y + 0.5 - this.y;
+            if (rdx * rdx + rdy * rdy <= 49) {
+              ru.discoverer = this.name;
+              logMsg(`秘境初现！${this.name} 在${ru.origin}发现了上古遗迹「${ru.name}」，残碑间灵光流转！`);
+              break;
+            }
+          }
+        }
+        if (!this.depressed && !this.sick && this.state !== "sleep" && (this.skill || 0) >= (SIM.MENTOR_SKILL_MIN || 0.72)) {
+          for (let ai = 0; ai < agents.length; ai++) {
+            const ap = agents[ai];
+            if (ap === this || ap.dead || ap.thinkCd >= 1000 || ap.state === "sleep" || ap.age < 8 || (ap.skill || 0) >= 0.50) continue;
+            const adx = ap.x - this.x, ady = ap.y - this.y;
+            if (adx > -3 && adx < 3 && ady > -3 && ady < 3 && adx * adx + ady * ady <= 9) {
+              ap.skill = Math.min(1, (ap.skill || 0) + (SIM.MENTOR_GAIN || 0.0045));
+              ap.mood = Math.min(100, ap.mood + 0.22);
+              if (!ap.mentor) {
+                ap.mentor = this.name;
+                ap.mentorId = this.id;
+                logThrottled(`薪火相传！百工宗师 ${this.name} 倾囊指点后辈 ${ap.name} 匠作诀窍。`, 75);
+              }
+              break;
+            }
           }
         }
         // 山海神兽祥瑞沐浴（v0.15.0：1s 节流，thinkCd<1000 隔离冻结样本）
@@ -762,11 +805,16 @@ class Agent {
         // 游玩驻留（v0.5.0 娱乐链）：到点结算心情；游乐园另给 cheerT 余韵（衰减 ×0.35，开心很持久）
         this.playWait -= dt;
         if (this.playWait <= 0) {
-          const m = SIM.PLAY_MOOD[this.playKind] || 10;
+          const chimeMul = (typeof hasHousedRelic === "function" && hasHousedRelic("festival")) ? 1.25 : 1;
+          const m = (SIM.PLAY_MOOD[this.playKind] || 10) * chimeMul;
           this.mood = Math.min(100, this.mood + m);
           if (this.playKind === "park") {
             this.cheerT = SIM.CHEER_TIME;
             logThrottled(`${this.name} 在游乐园玩了个痛快，尽兴而归。`, 30);
+          } else if (this.playKind === "museum") {
+            this.skill = Math.min(1, (this.skill || 0) + 0.015);
+            this.depressT = 0;
+            logThrottled(`${this.name} 在文明藏品阁瞻仰上古奇珍，眼界大开、心旷神怡。`, 30);
           } else if (this.playKind === "hotspring") {
             this.energy = Math.min(100, this.energy + 18);
             this.depressT = 0;
@@ -889,6 +937,7 @@ class Agent {
         else if (t === T.THEATER) kind = "theater";
         else if (t === T.ARENA) kind = "arena";
         else if (t === T.HOTSPRING) kind = "hotspring";
+        else if (t === T.MUSEUM) kind = "museum";
         if (!kind) continue;
         bestD2 = d2;
         best = { x: cx + dx, y: cy + dy, kind };
@@ -971,7 +1020,7 @@ class Agent {
     if (this.friendNear && this.thinkCd < 1000) this.mood = Math.min(100, this.mood + (SIM.FRIEND_MOOD || 0.25) * dt);
     if (world.festival && this.thinkCd < 1000 &&
         Math.hypot((world.festival.x || 0) - this.x, (world.festival.y || 0) - this.y) <= SIM.SETTLEMENT_RADIUS + 6) {
-      this.mood = Math.min(100, this.mood + (SIM.FESTIVAL_MOOD || 0.42) * dt);
+      this.mood = Math.min(100, this.mood + (SIM.FESTIVAL_MOOD || 0.42) * ((typeof hasHousedRelic === "function" && hasHousedRelic("festival")) ? 1.25 : 1) * dt);
     }
     // 流星夜（v0.6.14；v0.9.0 星象台奇观落成后活跃居民流星观星喜悦翻倍）
     if (world.meteor && !this.sick) {
@@ -1184,7 +1233,7 @@ class Agent {
             this.state = "idle";
             // 到达前沿：大面积点亮 + 连击（次级斑块圆心距严格约束在两斑块最小内切半径之和内，杜绝跨虚空飞地）
             if (tileAt(front.x, front.y) !== T.VOID) {
-              const obsR = (world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0;
+              const obsR = ((world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0) + ((typeof hasHousedRelic === "function" && hasHousedRelic("reveal")) ? 2 : 0);
               const r1 = 12 + Math.round(this.adventure * 6) + obsR;
               const r2 = 10 + obsR;
               revealArea(front.x, front.y, r1);
@@ -1427,7 +1476,7 @@ class Agent {
     const dist = 2.5 + rand() * 2.5;
     const tx = Math.round(this.x + this.exploring.dx * dist);
     const ty = Math.round(this.y + this.exploring.dy * dist);
-    const obsR = (world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0;
+    const obsR = ((world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_REVEAL_BONUS || 3) : 0) + ((typeof hasHousedRelic === "function" && hasHousedRelic("reveal")) ? 2 : 0);
     const dMain = Math.hypot(tx - ax, ty - ay);
     revealArea(tx, ty, Math.max(dMain * 1.8 + 2, randRange(7.5, SIM.REVEAL_RADIUS) + obsR));
     // 走向点亮区前沿（而非跳过它）
@@ -1696,9 +1745,10 @@ class Agent {
     if (tool && packCount(this.pack, tool) > 0) effort *= SIM.PACK_TOOL_BONUS;
     // 技艺专精与学堂研习（v0.10.0：thinkCd<1000 隔离单元测试样本；学堂旁熟练度成长翻倍，满级提速 +35%）
     if (this.thinkCd < 1000) {
-      const gainMul = (this.academyNear ? (SIM.SKILL_ACADEMY_MUL || 2.0) : 1) * (this.mythicNear === "nine_tailed_fox" ? 1.35 : 1);
+      const gainMul = (this.academyNear ? (SIM.SKILL_ACADEMY_MUL || 2.0) : 1) * (this.mythicNear === "nine_tailed_fox" ? 1.35 : 1) * (this.museumNear ? 1.15 : 1) * ((typeof hasHousedRelic === "function" && hasHousedRelic("skill")) ? 1.18 : 1);
       this.skill = Math.min(1, (this.skill || 0) + (SIM.SKILL_GAIN || 0.0025) * gainMul * dt);
       effort *= 1 + this.skill * (SIM.SKILL_MAX_BONUS || 0.35);
+      if (typeof hasHousedRelic === "function" && hasHousedRelic("build") && (t.type === "BUILD" || t.type === "BRIDGE" || t.type === "MUSEUM" || t.type === "ACADEMY" || t.type === "MONUMENT")) effort *= 1.10;
     }
     // 工程资源检查：架桥耗木材、造陆耗沙土、筑浅耗石材（联合库存，跨聚落汇总），不足则挂起等补给
     if (t.type === "BRIDGE" || t.type === "FILL" || t.type === "SHOAL") {

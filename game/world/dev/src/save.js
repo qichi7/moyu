@@ -239,6 +239,10 @@ function saveExport() {
     academies: (w.academies || []).map(dumpPlain),
     monuments: (w.monuments || []).map(dumpPlain),
     hotsprings: (w.hotsprings || []).map(dumpPlain),
+    ruins: (w.ruins || []).map(dumpPlain),
+    museums: (w.museums || []).map(dumpPlain),
+    relics: (w.relics || []).map(dumpPlain),
+    surveyCount: w.surveyCount || 0,
     bridges: (w.bridges || []).map(b => Object.assign(dumpPlain(b), { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) })),
     tradeCount: w.tradeCount || 0,
     festivalCount: w.festivalCount || 0,
@@ -308,7 +312,8 @@ const _AGENT_DEFAULTS = {
   age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null,
   fatherId: null, motherId: null, gen: 1, mount: null,
   friend: null, friendId: null, bonfireNear: false, friendNear: false,
-  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false, mythicNear: null,
+  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false, museumNear: false, mythicNear: null,
+  mentor: null, mentorId: null, relicsFound: 0,
 };
 const _CREATURE_DEFAULTS = {
   dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0, phase: 0,
@@ -413,6 +418,10 @@ function saveImport(data) {
   w.academies = (data.academies || []).map(o => Object.assign({}, o));
   w.monuments = (data.monuments || []).map(o => Object.assign({}, o));
   w.hotsprings = (data.hotsprings || []).map(o => Object.assign({}, o));
+  w.ruins = (data.ruins || []).map(o => Object.assign({}, o));
+  w.museums = (data.museums || []).map(o => Object.assign({}, o));
+  w.relics = (data.relics || []).map(o => Object.assign({}, o));
+  w.surveyCount = data.surveyCount || 0;
   w.bridges = (data.bridges || []).map(b => Object.assign({}, b, { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) }));
   // 旧档兼容兜底：若存档无奇观/文化建筑列表但地图已有对应地标 tile，则从已生成 chunk 扫描补齐
   if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories && !data.academies && !data.monuments && !data.hotsprings) {
