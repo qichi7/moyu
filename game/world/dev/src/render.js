@@ -541,6 +541,8 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
   _lighthouseBeams.length = 0;
   const hasPonds = world.ponds && world.ponds.size > 0;
   const hasRivers = !!(world.rivers && world.rivers.size > 0 && typeof riverSprite === "function");
+  const parks = world.parks;
+  const hasWaterPark = !!(parks && parks.length && parks.some(p => p.water));
   const fastChunk = typeof chunkAtFast === "function";
 
   // 昼间太阳方位斜影参数（v0.9.0）：晨曦影朝西、正午影短居中、暮色影朝东，赋予群岛立体浮雕层次
@@ -616,8 +618,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
                  tile === T.BONFIRE || tile === T.LIGHTHOUSE || tile === T.WINDMILL || tile === T.OBSERVATORY ||
                  tile === T.ACADEMY || tile === T.MONUMENT || tile === T.HOTSPRING || tile === T.RUIN || tile === T.MUSEUM || tile === T.MARKET) {
         let onWater = false;
-        const parks = world.parks;
-        if (parks && parks.length) {
+        if (hasWaterPark) {
           for (let pi = 0; pi < parks.length; pi++) {
             const p = parks[pi];
             if (p.water && x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) { onWater = true; break; }
@@ -757,17 +758,48 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
               );
             }
           }
+        } else if (tile === T.FERRIS && s >= 8) {
+          // 摩天轮动态旋转彩灯吊舱与轮毂星芒（v0.18.0：纯 fillRect 零 arc）
+          const fcx = px + s * 0.5, fcy = py;
+          const fr = s * 0.375;
+          const lSz = Math.max(1.4, s * 0.095);
+          const fCols = ["#ff6b6b", "#ffd966", "#6bcbff", "#8ce99a"];
+          for (let gi = 0; gi < 8; gi++) {
+            const ga = waveT * 0.62 + gi * 0.7854 + h * 6.28;
+            const gx2 = fcx + Math.cos(ga) * fr;
+            const gy2 = fcy + Math.sin(ga) * fr;
+            ctx.fillStyle = fCols[gi & 3];
+            ctx.fillRect(gx2 - lSz * 0.5, gy2 - lSz * 0.5, lSz, lSz);
+          }
+          const hubPulse = 0.65 + 0.35 * Math.sin(waveT * 3.4 + h * 9);
+          ctx.fillStyle = `rgba(255,244,178,${hubPulse.toFixed(2)})`;
+          ctx.fillRect(fcx - lSz * 0.55, fcy - lSz * 0.55, lSz * 1.1, lSz * 1.1);
+        } else if (tile === T.CAROUSEL && s >= 8) {
+          // 旋转木马华盖跑马彩灯串与宝顶微光（v0.18.0：纯 fillRect 零 arc）
+          const lSz = Math.max(1.3, s * 0.085);
+          const eaveY = py + s * 0.06;
+          const stepPhase = Math.floor(waveT * 4.2 + h * 8);
+          for (let li = 0; li < 5; li++) {
+            const on = ((li + stepPhase) & 1) === 0;
+            ctx.fillStyle = on ? "#fff0a6" : "#ff7a8a";
+            ctx.fillRect(px + s * (0.16 + li * 0.17) - lSz * 0.5, eaveY, lSz, lSz);
+          }
+          const finGl = 0.55 + 0.40 * Math.sin(waveT * 2.8 + h * 11);
+          ctx.fillStyle = `rgba(255,242,168,${finGl.toFixed(2)})`;
+          ctx.fillRect(px + s * 0.5 - lSz * 0.5, py - s * 0.56 - lSz * 0.5, lSz, lSz);
         }
         // 酒坊/烘焙坊炊烟微粒（随 waveT 轻飘上浮，暂停冻结，零 rand；冬季烟雾更浓）
         if ((tile === T.ROASTERY || tile === T.BREWERY) && s >= 12) {
           const smokeMul = curSeason === "winter" ? 1.35 : 1;
+          const smokeX = tile === T.ROASTERY ? 0.78 : 0.62;
+          const smokeY = tile === T.ROASTERY ? 0.42 : 0.18;
           for (let sp = 0; sp < 2; sp++) {
             const cyc = (waveT * 0.9 + h * 3 + sp * 0.5) % 1;
             const al = Math.min(0.5, 0.28 * smokeMul * Math.sin(cyc * Math.PI));
             if (al > 0.02) {
               const sz = Math.max(1.5, s * (0.09 + cyc * 0.08));
               ctx.fillStyle = tile === T.ROASTERY ? `rgba(225,212,196,${al.toFixed(2)})` : `rgba(235,232,226,${al.toFixed(2)})`;
-              ctx.fillRect(px + s * 0.62 + Math.sin(waveT * 2 + sp + h * 6) * s * 0.08, py - s * (0.18 + cyc * 0.48), sz, sz);
+              ctx.fillRect(px + s * smokeX + Math.sin(waveT * 2 + sp + h * 6) * s * 0.08, py - s * (smokeY + cyc * 0.48), sz, sz);
             }
           }
         }
@@ -781,6 +813,8 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           else if (tile === T.RUIN) _nightGlows.push(px + s * 0.5, py + s * 0.25, s * 1.75, 1);
           else if (tile === T.MUSEUM) _nightGlows.push(px + s * 0.5, py + s * 0.22, s * 2.05, 0);
           else if (tile === T.MARKET) _nightGlows.push(px + s * 0.5, py + s * 0.28, s * 1.95, 0);
+          else if (tile === T.FERRIS) _nightGlows.push(px + s * 0.5, py, s * 1.95, 0);
+          else if (tile === T.CAROUSEL || tile === T.PARK_GATE) _nightGlows.push(px + s * 0.5, py + s * 0.22, s * 1.65, 0);
           else _nightGlows.push(px + s * 0.5, py + s * 0.4, s * 1.3, 0);
         }
       } else {
@@ -904,12 +938,13 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
             ctx.fillRect(px + s * 0.64, py + s * 0.52 - lift * 1.15, pSz, pSz);
           }
         }
-        // 月光花夜间幽蓝荧光登记
-        if (collectGlow && tile === T.MOONBLOOM && _nightGlows.length < 220) {
-          _nightGlows.push(px + s * 0.5, py + s * 0.5, s * 1.25, 1);
+        // 月光花夜间幽蓝荧光与码头港湾夜航灯火登记（v0.18.0）
+        if (collectGlow && _nightGlows.length < 220) {
+          if (tile === T.MOONBLOOM) _nightGlows.push(px + s * 0.5, py + s * 0.5, s * 1.25, 1);
+          else if (tile === T.DOCK) _nightGlows.push(px + s * 0.5, py + s * 0.42, s * 1.35, 0);
         }
 
-        // 2.5D 立体沙盘海岸浅滩礁架与海岸浪花（v0.11.0：北岸水下台阶暗影 + 碧青浅湾透光 + 拍岸浪沫）
+        // 2.5D 立体沙盘海岸浅滩礁架与海岸浪花（v0.11.0：北岸水下台阶暗影 + 碧青浅湾透光 + 拍岸浪沫；v0.18.0 复用 landMask&1 省 4 次 tileAt）
         if ((tile === T.WATER || tile === T.DEEP) && s >= 6) {
           let landMask = 0;
           for (let d = 0; d < 4; d++) {
@@ -923,8 +958,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
               ctx.fillStyle = "rgba(68,214,210,0.13)";
               ctx.fillRect(px, py, s + 0.5, s + 0.5);
             }
-            if (tileAt(x, y - 1) !== T.VOID && tileAt(x, y - 1) !== T.WATER &&
-                tileAt(x, y - 1) !== T.DEEP && tileAt(x, y - 1) !== T.BRIDGE) {
+            if (landMask & 1) {
               ctx.fillStyle = "rgba(10,30,56,0.28)";
               ctx.fillRect(px, py, s + 0.5, Math.max(1.5, s * 0.17));
             }
@@ -1085,12 +1119,25 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       }
     } else if (task.type === "BUILD" || task.type === "FARM" || tileAt(task.x, task.y) === T.SITE) {
       const p = Math.min(1, task.progress / (task.need || 1));
-      ctx.fillStyle = "rgba(90,60,30,0.85)";
-      ctx.fillRect(px + s * 0.1, py + s * 0.1, s * 0.8, s * 0.8);
-      ctx.strokeStyle = "#e8d9a0"; ctx.lineWidth = 1;
-      ctx.strokeRect(px + s * 0.1, py + s * 0.1, s * 0.8, s * 0.8);
-      ctx.fillStyle = "#e8d9a0";
-      ctx.fillRect(px + s * 0.15, py + s * 0.85, s * 0.7 * p, s * 0.1);
+      const postW = Math.max(1.2, s * 0.085);
+      const beamH = Math.max(1.1, s * 0.075);
+      // 开放式杉木脚手架（v0.18.0：透出底层夯土地基与石木建材，横梁随施工进度 p 逐层攀升）
+      ctx.fillStyle = "rgba(116,78,42,0.88)";
+      ctx.fillRect(px + s * 0.10, py + s * 0.14, postW, s * 0.68);
+      ctx.fillRect(px + s * 0.90 - postW, py + s * 0.14, postW, s * 0.68);
+      ctx.fillStyle = "rgba(182,136,78,0.86)";
+      ctx.fillRect(px + s * 0.08, py + s * 0.66, s * 0.84, beamH);
+      const midY = py + s * (0.64 - 0.44 * p);
+      ctx.fillRect(px + s * 0.08, midY, s * 0.84, beamH);
+      if (p > 0.32) {
+        ctx.fillStyle = "rgba(212,168,104,0.82)";
+        ctx.fillRect(px + s * 0.20, midY + beamH, postW * 0.8, py + s * 0.66 - midY);
+        ctx.fillRect(px + s * 0.80 - postW, midY + beamH, postW * 0.8, py + s * 0.66 - midY);
+      }
+      ctx.fillStyle = "rgba(20,16,10,0.72)";
+      ctx.fillRect(px + s * 0.13, py + s * 0.83, s * 0.74, Math.max(2, s * 0.12));
+      ctx.fillStyle = "#f2d675";
+      ctx.fillRect(px + s * 0.15, py + s * 0.85, s * 0.70 * p, Math.max(1.4, s * 0.08));
     } else {
       const meta = TILE_META[tileAt(task.x, task.y)];
       const hpMax = task.type === "BRIDGE" ? SIM.BRIDGE_HP : (meta.hp || 1);

@@ -64,23 +64,39 @@ function centroidOf(list) {
 //   探索型居民（先锋者）偏好人口少的地区（向往边疆），恋家者偏好人口多的成熟社区
 function assignHomes() {
   const count = {};
-  const key = h => `${h.x},${h.y}`;
-  for (const a of agents) {
-    if (a.home) count[key(a.home)] = (count[key(a.home)] || 0) + 1;
+  let hasHomeless = false;
+  for (let i = 0; i < agents.length; i++) {
+    const hm = agents[i].home;
+    if (hm) {
+      const k = hm.x + "," + hm.y;
+      count[k] = (count[k] || 0) + 1;
+    } else {
+      hasHomeless = true;
+    }
   }
-  for (const a of agents) {
+  if (!hasHomeless || !world.houses.length) return;
+  // 预计算尚有空位的房屋到最近粮源距离（v0.18.0：O(A×H×F) 降至 O(H×F + A×H)，严格保持原遍历序与打分）
+  const openHouses = [];
+  for (let i = 0; i < world.houses.length; i++) {
+    const h = world.houses[i];
+    const k = h.x + "," + h.y;
+    if ((count[k] || 0) >= 3) continue;
+    openHouses.push({ h, k, food: nearestFoodTo(h.x, h.y).dist });
+  }
+  if (!openHouses.length) return;
+  for (let ai = 0; ai < agents.length; ai++) {
+    const a = agents[ai];
     if (a.home) continue;
     const pioneer = a.hobby === "explore" || a.adventure > 0.6;
     let best = null, bestScore = Infinity, bestKey = null;
-    for (const h of world.houses) {
-      const k = key(h);
-      if ((count[k] || 0) >= 3) continue;
-      const food = nearestFoodTo(h.x, h.y).dist;
-      // 该房的当前住户数即拥挤度信号
-      const crowd = count[k] || 0;
+    for (let hi = 0; hi < openHouses.length; hi++) {
+      const oh = openHouses[hi];
+      const crowd = count[oh.k] || 0;
+      if (crowd >= 3) continue;
+      const h = oh.h;
       const crowdTerm = pioneer ? -crowd * 1.2 : crowd * 0.5;
-      const score = (Math.abs(h.x - a.x) + Math.abs(h.y - a.y)) * 0.3 + food + crowdTerm;
-      if (score < bestScore) { bestScore = score; best = h; bestKey = k; }
+      const score = (Math.abs(h.x - a.x) + Math.abs(h.y - a.y)) * 0.3 + oh.food + crowdTerm;
+      if (score < bestScore) { bestScore = score; best = h; bestKey = oh.k; }
     }
     if (best) {
       a.home = { x: best.x, y: best.y };
@@ -200,9 +216,12 @@ function coastalWaterNear(cx, cy, maxR) {
 
 function plannerTick() {
   const pop = agents.length;
-  const homeless = agents.filter(a => !a.home).length;
+  const homelessList = [];
+  for (let i = 0; i < pop; i++) if (!agents[i].home) homelessList.push(agents[i]);
+  const homeless = homelessList.length;
   // 产粮田数：咖啡田（crop==="coffee"）不产粮，排除出粮食产能口径；边界与阈值系数保持原样
-  const foodFarms = world.farms.filter(f => !f.crop).length;
+  let foodFarms = 0;
+  for (let i = 0; i < world.farms.length; i++) if (!world.farms[i].crop) foodFarms++;
 
   // 1. 住房前瞻：容量余量不足（或已有人无家）→ 建房；选址失败说明本区
   //    已无立足之地 → 直接开辟新区。房屋富余（够住且多 3 间以上）则不新建
@@ -224,7 +243,7 @@ function plannerTick() {
       }
     }
     if (!s) {
-      const c = centroidOf(agents.filter(a => !a.home));
+      const c = centroidOf(homelessList);
       const anchor = c || pickAnchor();
       const ref = nearestOf(localFacilities(world.houses, nearestSettlement(anchor.x, anchor.y)), anchor);
       s = (ref && expandSpot(ref, 2, 6, T.GRASS)) ||
@@ -1093,6 +1112,9 @@ function plannerTick() {
     for (const mn of (world.monuments || [])) if (Math.abs(mn.x - s.x) + Math.abs(mn.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 5;
     for (const hs of (world.hotsprings || [])) if (Math.abs(hs.x - s.x) + Math.abs(hs.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += 4;
     for (const o of (world.observatories || [])) if (Math.abs(o.x - s.x) + Math.abs(o.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
+    const musBonus = typeof hasHousedRelic === "function" && hasHousedRelic("prosper") ? 16 : 6;
+    for (const mu of (world.museums || [])) if (Math.abs(mu.x - s.x) + Math.abs(mu.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += musBonus;
+    for (const mk of (world.markets || [])) if (Math.abs(mk.x - s.x) + Math.abs(mk.y - s.y) <= SIM.SETTLEMENT_RADIUS + 2) score += 5;
     const lv = score >= SIM.SETTLEMENT_SCORE[2] ? 3
              : score >= SIM.SETTLEMENT_SCORE[1] ? 2
              : score >= SIM.SETTLEMENT_SCORE[0] ? 1 : 0;
@@ -1810,8 +1832,14 @@ function _relocateWildFish(x, y) {
 }
 
 // 自然作用（零 rand 确定性 hash2）：沿岸泥沙淤积（DEEP→WATER）与外海洋流/台风冲刷加深（WATER→DEEP）
+let _seaChunkKeys = null, _seaChunkRef = null, _seaChunkSize = -1;
 function seaMorphTick() {
-  const keys = [...world.chunks.keys()];
+  if (!_seaChunkKeys || world.chunks !== _seaChunkRef || world.chunks.size !== _seaChunkSize) {
+    _seaChunkKeys = [...world.chunks.keys()];
+    _seaChunkRef = world.chunks;
+    _seaChunkSize = world.chunks.size;
+  }
+  const keys = _seaChunkKeys;
   if (!keys.length) return;
   const slot = Math.max(1, Math.floor(world.time / (SIM.SEA_MORPH_INTERVAL || 6)));
   let morphed = 0;

@@ -351,6 +351,10 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
     html.includes("data-atab=\"epics\"") && html.includes("千秋史诗") &&
     html.includes("v0.17.0") && html.includes("四时风华"),
     "v0.17.0 四时风华（第 23 主题四时节俗与奇珍市集演示、千秋史诗长卷开邦铭刻及更新日志）校验通过");
+
+  const v18Ok = verParts[0] > 0 || verParts[1] >= 18;
+  assert(v18Ok && html.includes("v0.18.0") && html.includes("万象精绘"),
+    "v0.18.0 万象精绘（全套早期精灵重绘、动态游乐园彩灯、开放脚手架与更新日志）校验通过");
 }
 
 process.exitCode = failed ? 1 : 0;

@@ -1669,12 +1669,22 @@ class Agent {
   // 迁居：放弃旧居，搬到最近进食点旁"还有名额"的房子
   migrate() {
     this.home = null;
+    if (!world.houses.length) return;
     const spot = this.nearestFoodSpot();
+    const occMap = {};
+    for (let i = 0; i < agents.length; i++) {
+      const hm = agents[i].home;
+      if (hm) {
+        const k = hm.x + "," + hm.y;
+        occMap[k] = (occMap[k] || 0) + 1;
+      }
+    }
     let best = null, bestD = Infinity;
-    for (const h of world.houses) {
+    for (let i = 0; i < world.houses.length; i++) {
+      const h = world.houses[i];
+      if ((occMap[h.x + "," + h.y] || 0) >= 3) continue;
       const d = Math.abs(h.x - spot.x) + Math.abs(h.y - spot.y);
-      const occ = agents.filter(a => a.home && a.home.x === h.x && a.home.y === h.y).length;
-      if (d < bestD && occ < 3) { bestD = d; best = h; }
+      if (d < bestD) { bestD = d; best = h; }
     }
     if (best) this.home = { x: best.x, y: best.y };
     logThrottled("饥民迁居：一批人搬往食物充裕的街区。", 60);

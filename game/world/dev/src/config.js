@@ -1,6 +1,6 @@
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.17.0";
+const BUILD_ID = "v0.18.0";
 
 // tile 类型
 const T = {

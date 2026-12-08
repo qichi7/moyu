@@ -288,3 +288,7 @@ open index.html          # 人工验收（agent 每次修改完成后必须自�
 - `T.MARKET = 46`（`walk:false`，16×26 朱金条纹华盖市集精灵）：`era >= 2`、`pop >= 16` 在 `level >= 2` 城镇由 `wonderSpot` 零 `rand()` 规划，提升海贸 `TRADE_BATCH` `+25%` 并产出跨城商贸红利；邻近增益 `marketNear`、节俗御寒系数与 `world.mirage` 心情抬升一律受 `this.thinkCd < 1000` 门控隔离冻结样本。
 - `world.festival` 覆盖四时（1月 `spring` 花朝 `×1.15` 农田提速、5月 `summer` 河灯在 `T.WATER` 绘制粉金莲花河灯、9月 `autumn` 庙会天灯、12月 `winter` 围炉 `×0.82` 精力减耗）；`world.mirage` 与河灯渲染全部使用 `ctx.fillRect`（零 `arc`/渐变，保持 `pixel.js` 差分契约），`mcy = ch * 0.185` 避开顶栏 HUD。
 - `world.epics` 通过 `recordEpic(key, icon, title, desc, x, y)` 按 `key` 严格去重，连同 `markets`、`mirage`、`mirageNext` 随 `saveExport`/`saveImport` 完整往返；`DEMO_TOPICS` 现为 23 个主题。
+
+### v0.18.0 补充契约（万象精绘 · 全套早期精灵重绘、动态彩灯脚手架与热路径优化）
+- 建筑精灵画布高度契约：`T.FERRIS = 28`（轮心锚定 `py`）、`T.PARK_GATE / T.CAROUSEL / T.COASTER = 26`、`T.ROASTERY = 24`；摩天轮动态旋转彩灯与木马跑马灯串均使用纯 `ctx.fillRect` 与 `#rrggbb`/`rgba(...)` 颜色（禁用 `ctx.arc` 与额外径向渐变）。
+- `sim.js` `plannerTick` 第 8 节聚落升级繁荣度与 `main.js` `settlementScoreOf` 严格对齐（含 `world.museums` `+6/+16` 与 `world.markets` `+5`）；`assignHomes()` 与 `Agent.prototype.migrate()` 预计算空房粮距与占用映射，零 `rand()` 扰动。

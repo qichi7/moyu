@@ -1103,5 +1103,94 @@ assert(v0170Render.ok && v0170Render.mkPx >= 120 && v0170Render.mkCol >= 6 && v0
   "四时风华美术升级（v0.17.0）：四海奇珍市集精灵非空（" + v0170Render.mkPx + "px/" + v0170Render.mkCol + "色）、海市蜃楼折光仙阙（rect +" + v0170Render.mirageRectDelta + "）与四季节俗/夏夜河灯渲染无异常" +
   (v0170Render.err ? "（" + v0170Render.err + "）" : ""));
 
+// 6j. v0.18.0 万象精绘（五大重绘建筑、20 经典动物三朝向、骑士双帧、咖啡田与 9 行囊、动态摩天轮/木马彩灯、开放施工脚手架）
+const v0180Render = vm.runInContext(`
+  (() => {
+    const inspectSpr = (cv) => {
+      const d = cv.data || cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+      let opaque = 0;
+      const cols = new Set();
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 0) {
+          opaque++;
+          cols.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+        }
+      }
+      return { w: cv.width, h: cv.height, opaque, colors: cols.size };
+    };
+    const bChecks = [
+      [T.ROASTERY, 24, 140, 7],
+      [T.PARK_GATE, 26, 120, 7],
+      [T.FERRIS, 28, 120, 8],
+      [T.CAROUSEL, 26, 140, 7],
+      [T.COASTER, 26, 130, 7],
+    ];
+    let bOk = true, bBad = "";
+    for (const [tl, eh, minPx, minCol] of bChecks) {
+      const st = inspectSpr(buildingSprite(tl, 0));
+      if (st.h !== eh || st.opaque < minPx || st.colors < minCol) {
+        bOk = false; bBad = tl + ":" + JSON.stringify(st); break;
+      }
+    }
+    const classicAnimals = [
+      "cow", "goat", "deer", "boar", "wolf", "dog", "turtle", "whale", "fish", "bird",
+      "rabbit", "fox", "bear", "horse", "penguin", "crab", "dolphin", "shark", "koi", "moonfish"
+    ];
+    let aOk = true, aBad = "";
+    for (const tp of classicAnimals) {
+      for (const vw of ["side", "front", "back"]) {
+        const st = inspectSpr(creatureSprite(tp, 0, vw));
+        if (st.opaque < 12 || st.colors < 3) {
+          aOk = false; aBad = tp + "/" + vw + ":" + JSON.stringify(st); break;
+        }
+      }
+      if (!aOk) break;
+    }
+    const r0 = inspectSpr(riderSprite(0)), r1 = inspectSpr(riderSprite(1));
+    const riderOk = r0.h === 24 && r0.opaque >= 110 && r0.colors >= 7 && r1.opaque >= 110;
+
+    const cf = inspectSpr(coffeeFarmSprite(2, 0));
+    let packOk = cf.opaque === 256 && cf.colors >= 6;
+    for (const it of ["food", "wood", "stone", "water", "juice", "beer", "coffee", "beans", "sand"]) {
+      const ps = inspectSpr(agentPackSprite(it));
+      if (ps.w !== 8 || ps.h !== 8 || ps.opaque < 16 || ps.colors < 3) { packOk = false; break; }
+    }
+
+    const sx = Math.round(world.store.x), sy = Math.round(world.store.y);
+    const fx = sx + 2, fy = sy, cx2 = sx + 3, cy2 = sy, bx = sx + 4, by = sy;
+    const oldF = tileAt(fx, fy), oldC = tileAt(cx2, cy2), oldB = tileAt(bx, by);
+    let dynOk = true, dynErr = "", ferrisAnimDiff = false, scafRectDelta = 0;
+    try {
+      setTile(fx, fy, T.FERRIS);
+      setTile(cx2, cy2, T.CAROUSEL);
+      setTile(bx, by, T.SITE);
+      camera.x = sx + 2; camera.y = sy; camera.zoom = 1.6;
+      const cA = __freshCtx();
+      let rNoTask = 0, rWithTask = 0;
+      const oRectA = cA.fillRect;
+      cA.fillRect = function(...a) { rNoTask++; return oRectA.apply(this, a); };
+      drawScene(cA, 1280, 800, agents[0], null, 0.50, 1.0);
+      const keyA = __keyLast();
+      const cB = __freshCtx();
+      drawScene(cB, 1280, 800, agents[0], null, 0.50, 2.7);
+      ferrisAnimDiff = keyA !== __keyLast();
+
+      tasks.list.push({ id: 999991, type: "BUILD", x: bx, y: by, progress: 7, need: 14, workers: [], done: false });
+      const cC = __freshCtx();
+      const oRectC = cC.fillRect;
+      cC.fillRect = function(...a) { rWithTask++; return oRectC.apply(this, a); };
+      drawScene(cC, 1280, 800, agents[0], null, 0.50, 1.0);
+      scafRectDelta = rWithTask - rNoTask;
+      tasks.list.pop();
+    } catch (e) { dynOk = false; dynErr = e.message; }
+    setTile(fx, fy, oldF); setTile(cx2, cy2, oldC); setTile(bx, by, oldB);
+    return { bOk, bBad, aOk, aBad, riderOk, packOk, dynOk, dynErr, ferrisAnimDiff, scafRectDelta };
+  })()
+`, ctx);
+assert(v0180Render.bOk && v0180Render.aOk && v0180Render.riderOk && v0180Render.packOk &&
+  v0180Render.dynOk && v0180Render.ferrisAnimDiff && v0180Render.scafRectDelta >= 6,
+  "万象精绘美术升级（v0.18.0）：5 大工坊与游乐园建筑、20 经典动物三朝向、24px 骏马骑士、9 行囊、摩天轮动态彩灯与开放脚手架（rect +" + v0180Render.scafRectDelta + "）全部通过" +
+  (v0180Render.bBad || v0180Render.aBad || v0180Render.dynErr ? "（" + (v0180Render.bBad || v0180Render.aBad || v0180Render.dynErr) + "）" : ""));
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

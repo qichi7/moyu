@@ -1401,7 +1401,27 @@
       }
     }
 
-    // 奇观与灯塔微缩星标（v0.9.0）
+    // 奇观、藏品阁、奇珍市集、上古遗迹、灯塔与山海神兽微缩星标（v0.9.0 → v0.18.0）
+    if (world.ruins) {
+      for (const ru of world.ruins) {
+        const ch = world.chunks.get(chunkKey(ru.x >> 5, ru.y >> 5));
+        if (!ch || !ch.gen || ch.tiles[cIdx(ru.x, ru.y)] === T.VOID) continue;
+        minimapCtx.fillStyle = ru.excavated ? "#5aa89e" : "#74f2e2";
+        minimapCtx.fillRect(ox + (ru.x - minX) * scale - 1.3, oy + (ru.y - minY) * scale - 1.3, 2.6, 2.6);
+      }
+    }
+    if (world.museums) {
+      for (const mu of world.museums) {
+        minimapCtx.fillStyle = "#ffd86b";
+        minimapCtx.fillRect(ox + (mu.x - minX) * scale - 1.7, oy + (mu.y - minY) * scale - 1.7, 3.4, 3.4);
+      }
+    }
+    if (world.markets) {
+      for (const mk of world.markets) {
+        minimapCtx.fillStyle = "#f2785c";
+        minimapCtx.fillRect(ox + (mk.x - minX) * scale - 1.4, oy + (mk.y - minY) * scale - 1.4, 2.8, 2.8);
+      }
+    }
     if (world.observatories) {
       for (const ob of world.observatories) {
         minimapCtx.fillStyle = "#8cc8ff";
@@ -1413,6 +1433,12 @@
         minimapCtx.fillStyle = "#fff09c";
         minimapCtx.fillRect(ox + (lh.x - minX) * scale - 1.2, oy + (lh.y - minY) * scale - 1.2, 2.4, 2.4);
       }
+    }
+    for (let ci = 0; ci < creatures.length; ci++) {
+      const cr = creatures[ci];
+      if (cr.dead || !CREATURE_META[cr.type] || !CREATURE_META[cr.type].mythic) continue;
+      minimapCtx.fillStyle = "#d896ff";
+      minimapCtx.fillRect(ox + (cr.x - minX) * scale - 1.5, oy + (cr.y - minY) * scale - 1.5, 3.0, 3.0);
     }
 
     // 聚落中心金标
@@ -1911,10 +1937,21 @@
     for (const arr of [world.museums, world.markets, world.observatories, world.monuments, world.academies, world.hotsprings, world.parks, world.lighthouses]) {
       if (arr) for (const w of arr) spots.push({ kind: "tile", x: w.x, y: w.y });
     }
-    for (const a of agents) {
-      if (!a.dead && ((a.skill || 0) >= 0.55 || a.job === "explorer")) { spots.push({ kind: "agent", ref: a }); if (spots.length > 18) break; }
+    if (world.ruins) {
+      for (const ru of world.ruins) {
+        const ch = world.chunks.get(chunkKey(ru.x >> 5, ru.y >> 5));
+        if (ch && ch.gen && ch.tiles[cIdx(ru.x, ru.y)] !== T.VOID) spots.push({ kind: "tile", x: ru.x, y: ru.y });
+      }
     }
-    for (const c of creatures) if (!c.dead && (CREATURE_META[c.type].rare || c.type === "whale")) spots.push({ kind: "creat", ref: c });
+    for (const c of creatures) {
+      if (!c.dead && CREATURE_META[c.type] && CREATURE_META[c.type].mythic) spots.push({ kind: "creat", ref: c });
+    }
+    for (const a of agents) {
+      if (!a.dead && ((a.skill || 0) >= 0.55 || a.job === "explorer")) { spots.push({ kind: "agent", ref: a }); if (spots.length > 22) break; }
+    }
+    for (const c of creatures) {
+      if (!c.dead && CREATURE_META[c.type] && !CREATURE_META[c.type].mythic && (CREATURE_META[c.type].rare || c.type === "whale")) spots.push({ kind: "creat", ref: c });
+    }
     for (const s of world.settlements) spots.push({ kind: "tile", x: s.x, y: s.y });
     return spots;
   }
