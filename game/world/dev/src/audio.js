@@ -116,13 +116,22 @@ const sfx = (() => {
       [659, 784, 988].forEach((f, i) =>
         tone({ freq: f, dur: 0.26, type: "sine", vol: 0.13, delay: i * 0.11 }));
     },
+    "rain-start": () => {     // 甘霖初落：柔和雨帘水滴琶音
+      noise({ dur: 0.55, vol: 0.05, freq: 1100, q: 1.4 });
+      [784, 659, 587].forEach((f, i) =>
+        tone({ freq: f, dur: 0.22, type: "sine", vol: 0.12, delay: 0.06 + i * 0.11 }));
+    },
+    festival: () => {         // 岁时灯会：喜庆五声编钟上行
+      [523, 587, 659, 784, 1047].forEach((f, i) =>
+        tone({ freq: f, dur: 0.34, type: "triangle", vol: 0.22, delay: i * 0.09 }));
+    },
   };
 
   // 同名音效最小间隔（秒）
   const THROTTLE = {
     click: 0.04, "build-done": 0.5, "farm-done": 0.5, birth: 1,
     expand: 2, feast: 2, famine: 30, dusk: 5, dawn: 5, "settlement-up": 1, discovery: 2, "era-up": 2,
-    "trade-arrive": 2, "season-change": 5,
+    "trade-arrive": 2, "season-change": 5, "rain-start": 8, festival: 6,
   };
 
   function play(name) {
@@ -155,3 +164,5 @@ onEvent("discovery", () => sfx.play("discovery"));
 onEvent("era-up", () => sfx.play("era-up"));
 onEvent("trade-arrive", () => sfx.play("trade-arrive"));
 onEvent("season-change", () => sfx.play("season-change"));
+onEvent("rain-start", () => sfx.play("rain-start"));
+onEvent("festival", () => sfx.play("festival"));

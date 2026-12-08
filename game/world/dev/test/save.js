@@ -238,6 +238,24 @@ assert(world.logSeq === snap.logSeq && JSON.stringify(world.logs) === JSON.strin
   const inflated = await inflateB64(pText);
   assert(inflated === JSON.stringify(snap), "inflateB64：往返等值（CompressionStream " + (typeof CompressionStream === "function" ? "可用" : "缺失→退化") + "）");
 
+  // v0.10.0：跨海大桥工程表、学堂、纪功碑、甘霖、庆典与百工技艺存档往返保真
+  world.bridges = [{ key: "0,0|12,8", fromName: "主城", toName: "东岛", fromX: 1, fromY: 0, toX: 10, toY: 8,
+    pts: [{ x: 1, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 1 }], total: 15, built: 6, done: false, startedAt: 10, builtAt: 0 }];
+  world.academies = [{ x: 3, y: 2 }];
+  world.monuments = [{ x: 4, y: 2, city: "主城", title: "「主城」连岛通衢纪功碑", builtAt: 33 }];
+  world.rain = { t0: 20, dur: 40 };
+  world.festival = { t0: 25, dur: 25, kind: "autumn", city: "主城", x: 0, y: 0 };
+  world.festivalCount = 2;
+  if (agents[0]) agents[0].skill = 0.76;
+  const snap10 = saveExport();
+  world.bridges = []; world.academies = []; world.monuments = []; world.rain = null; world.festival = null; world.festivalCount = 0;
+  if (agents[0]) agents[0].skill = 0;
+  saveImport(snap10);
+  assert(world.bridges.length === 1 && world.bridges[0].pts.length === 3 && world.bridges[0].built === 6 &&
+    world.academies.length === 1 && world.monuments.length === 1 && world.monuments[0].title.includes("连岛通衢") &&
+    !!world.rain && !!world.festival && world.festivalCount === 2 && Math.abs((agents[0].skill || 0) - 0.76) < 1e-6,
+    "v0.10.0：跨海大桥工程表、学堂/纪功碑、甘霖庆典与居民技艺专精往返无损还原");
+
   console.log("---- save.js 断言结束 ----");
   __done();
 

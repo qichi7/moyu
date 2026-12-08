@@ -1,6 +1,6 @@
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.9.1";
+const BUILD_ID = "v0.10.0";
 
 // tile 类型
 const T = {
@@ -14,6 +14,7 @@ const T = {
   PARK_GATE: 31, FERRIS: 32, CAROUSEL: 33, COASTER: 34, PIER: 35,   // 游乐园：门楼/摩天轮/旋转木马/过山车/水上浮台
   GATE: 36,                                // 牧场门（v0.5.3：围栏留门，牲畜可外出自由活动）
   BONFIRE: 37, LIGHTHOUSE: 38, WINDMILL: 39, OBSERVATORY: 40,       // v0.9.0 地标与奇观：篝火广场/海岸灯塔/风车磨坊/星象台
+  ACADEMY: 41, MONUMENT: 42,                                        // v0.10.0 文化与传承：学堂/纪功碑
 };
 
 const TILE_META = {
@@ -58,6 +59,8 @@ const TILE_META = {
   [T.LIGHTHOUSE]:{ name: "海岸灯塔", color: "#e6dec8", walk: false, h: 0 },
   [T.WINDMILL]: { name: "风车磨坊", color: "#c89c5a", walk: false, h: 0 },
   [T.OBSERVATORY]:{ name: "星象台", color: "#7090d0", walk: false, h: 0 },
+  [T.ACADEMY]:  { name: "学堂",   color: "#54768c", walk: false, h: 0 },
+  [T.MONUMENT]: { name: "纪功碑", color: "#c9be9e", walk: false, h: 0 },
 };
 
 const WORLD_W = 240, WORLD_H = 180;   // 仅作语义参考：无限地图时代初始生成以主岛原点为中心（genWorld），无固定区域
@@ -236,6 +239,27 @@ const SIM = {
   TRADE_ARRIVE_MOOD: 6,       // 商船抵港卸货时本城居民欣喜心情+
   // ---- 居民挚友羁绊（v0.9.0：协同劳作/篝火夜话结缘，零 rand 确定性判定）----
   FRIEND_MOOD: 0.25,          // 挚友同行（4 格内）心情回复/秒
+  // ---- 学堂技艺传承、纪功碑、甘霖细雨与岁时庆典（v0.10.0：全 hash2 确定性，零 rand 消耗）----
+  ACADEMY_POP_MIN: 14,        // 学堂人口门槛（era≥2，每座升级聚落各一座）
+  ACADEMY_R: 12,              // 学堂治学进修圈半径（格）：圈内劳作熟练度成长翻倍
+  ACADEMY_TEACH_R: 6,         // 学堂启蒙讲学半径（格）：少年/闲暇居民熏陶习艺并缓慢回甘
+  SKILL_GAIN: 0.0025,         // 劳作每秒积累熟练度基准（满值 1.0 ≈ 400s 实操，学堂圈内 200s）
+  SKILL_ACADEMY_MUL: 2.0,     // 学堂圈内熟练度成长倍率
+  SKILL_YOUTH_GAIN: 0.004,    // 学堂旁少年/闲暇居民每秒熏陶熟练度成长
+  SKILL_MAX_BONUS: 0.35,      // 宗师满熟练度最高工作效率加成（+35%）
+  MONUMENT_POP_MIN: 24,       // 纪功碑人口门槛（era≥2，城镇/城市立碑铭记文明里程碑）
+  MONUMENT_R: 6,              // 纪功碑荣光半径（格）：圈内居民心情衰减放缓
+  MONUMENT_DECAY_FACTOR: 0.82,// 纪功碑旁心情衰减倍率
+  RAIN_CHANCE: 0.0045,        // 春夏秋甘霖细雨每秒确定性触发率（hash2 掷点，零 rand）
+  RAIN_DUR_MIN: 35,           // 单场细雨最短持续秒数
+  RAIN_DUR_MAX: 55,           // 单场细雨最长持续秒数
+  RAIN_GAP_MIN: 150,          // 两场细雨最短间隔秒数
+  RAIN_GAP_MAX: 260,          // 两场细雨最长间隔秒数
+  RAIN_FARM_FAST: 1.12,       // 甘霖期间全域农田自然灌溉且生长提速倍率
+  RAIN_THIRST_RELIEF: 0.08,   // 户外沐雨居民每秒轻微润渴量
+  FESTIVAL_POP_MIN: 14,       // 岁首迎春灯会/金秋丰年祭触发最低人口（era≥1 且存粮充裕）
+  FESTIVAL_DUR: 25,           // 岁时庆典持续时长（sim 秒，放飞孔明灯、全城回甘）
+  FESTIVAL_MOOD: 0.42,        // 庆典举办城居民每秒喜悦心情回复
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）

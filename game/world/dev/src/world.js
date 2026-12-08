@@ -28,6 +28,7 @@ const world = {
   mushrooms: new Set(), // 蘑菇格 "x,y"（v0.5.0：一次性行走粮点，采完消失）
   parks: [],            // [{x,y,x0,y0,x1,y1,water}] 游乐园（v0.5.0 娱乐链，园区 bounding + 门楼）
   interBridges: new Set(), // 已立项/已建的岛际大桥对 "ax,ay|bx,by"（v0.5.1，同一对岛只修一条）
+  bridges: [],          // [{key,fromName,toName,fromX,fromY,toX,toY,pts,total,built,done,startedAt,builtAt}] 跨海大桥工程注册表（v0.10.0）
   lastBridgeHead: null, // 上一条桥线的桥头（续接锚点）
   lastBridgeDir: null,  // 上一条桥线的走向（续接沿此直线延伸，保证笔直）
   pastures: [],         // [{x,y}] 牧场
@@ -40,12 +41,19 @@ const world = {
   lighthouses: [],      // [{x,y}] 海岸灯塔（v0.9.0）
   windmills: [],        // [{x,y}] 风车磨坊（v0.9.0）
   observatories: [],    // [{x,y}] 星象台奇观（v0.9.0）
+  academies: [],        // [{x,y}] 学堂（v0.10.0）
+  monuments: [],        // [{x,y,city,title,builtAt}] 纪功碑（v0.10.0）
   tradeCount: 0,        // 累计完成城际海贸航次（v0.9.0）
+  festivalCount: 0,     // 累计举办岁时庆典次数（v0.10.0）
   history: [],          // [{m,pop,food,mood,settles}] 月度文明历史统计采样（v0.9.0）
   rivers: new Set(),    // 河流水格登记表
   meteor: null,         // 流星（v0.6.14）：{ t0, dur }（sim 秒），null = 无
   meteorNext: 0,        // 下一颗流星的最早时刻（sim 秒）
   storm: null,          // 台风（v0.6.15）：{ x, y, dx, dy, born, life, r }，null = 无
+  rain: null,           // 甘霖细雨（v0.10.0）：{ t0, dur }（sim 秒），null = 无
+  rainNext: 60,         // 下一场细雨最早时刻（sim 秒）
+  festival: null,       // 岁时庆典（v0.10.0）：{ t0, dur, kind, city, x, y }，null = 无
+  festivalTag: "",
   logs: [],
 };
 
@@ -262,9 +270,42 @@ function windmillNear(x, y) {
   }
   return false;
 }
+function academyNear(x, y, rad) {
+  const list = world.academies;
+  if (!list || !list.length) return false;
+  const r = rad || SIM.ACADEMY_R || 12, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function monumentNear(x, y, rad) {
+  const list = world.monuments;
+  if (!list || !list.length) return false;
+  const r = rad || SIM.MONUMENT_R || 6, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
 // 船只综合航速乘数（v0.9.0）：环境乘数之上叠加海岸灯塔领航加成（保留 shipEnvMul 纯环境契约）
 function shipNavMul(s, hx, hy) {
   return shipEnvMul(s, hx, hy) * (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_SHIP_FAST || 1.18) : 1);
+}
+// 查询某格所属的跨海大桥工程（v0.10.0：用于格点详情面板与图鉴统计）
+function bridgeInfoAt(x, y) {
+  const list = world.bridges;
+  if (!list || !list.length) return null;
+  for (let i = 0; i < list.length; i++) {
+    const br = list[i], pts = br.pts;
+    if (!pts) continue;
+    for (let k = 0; k < pts.length; k++) {
+      if (pts[k].x === x && pts[k].y === y) return br;
+    }
+  }
+  return null;
 }
 
 // ---- 探索发现：虚空被探索到时，随机显现小岛（确定性 hash，同一网格结果恒定） ----
@@ -984,6 +1025,7 @@ function genWorld(seed) {
   world.mushrooms = new Set();
   world.parks = [];
   world.interBridges = new Set();
+  world.bridges = [];
   world.rivers = new Set();
   world.lastBridgeHead = null;
   world.lastBridgeDir = null;
@@ -999,11 +1041,16 @@ function genWorld(seed) {
   world.lighthouses = [];
   world.windmills = [];
   world.observatories = [];
+  world.academies = [];
+  world.monuments = [];
   world.tradeCount = 0;
+  world.festivalCount = 0;
   world.history = [];
   world.logs = [];
   world.logSeq = 0;
   world.meteor = null; world.meteorNext = 0; world.storm = null;   // 天象/天气随世界重置
+  world.rain = null; world.rainNext = 60;
+  world.festival = null; world.festivalTag = "";
   _exploreQueue.length = 0; _queued.clear();
   if (typeof tasks !== "undefined" && tasks.list) tasks.list.length = 0;
   if (typeof simResetTimers === "function") simResetTimers(0);

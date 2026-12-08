@@ -1462,7 +1462,7 @@ function riverSprite(v, frame) {
 // 工坊/娱乐/奇观地标建筑：16×24~28 画布，底部 16 行锚定 tile、上部向上探出；v=hash 变体（0-3）
 function buildingSprite(tile, v) {
   return sprGet(`bd${tile}_${v}`, () => {
-    const H = (tile === T.LIGHTHOUSE) ? 28 : (tile === T.WINDMILL || tile === T.OBSERVATORY) ? 26 : 24;
+    const H = (tile === T.LIGHTHOUSE) ? 28 : (tile === T.WINDMILL || tile === T.OBSERVATORY || tile === T.ACADEMY || tile === T.MONUMENT) ? 26 : 24;
     const { cv, g } = sprCtx(SPR, H);
     const y0 = H - 16;   // tile 顶对应画布 y=y0
     if (tile === T.WELL) {   // 石砌圆井 + 辘轳架 + 吊桶
@@ -1630,6 +1630,48 @@ function buildingSprite(tile, v) {
       rectF(g, 8, y0 - 3, 2, 3, "#d9a84e");                           // 探出的黄铜望远镜筒
       pxF(g, 9, y0 - 4, "#ffe28a"); pxF(g, 10, y0 - 4, "#9ad8f8");    // 镜口星芒反光
       pxF(g, 5, y0 - 3, "#e8c468"); pxF(g, 4, y0 - 2, "#e8c468");     // 浑天仪金环侧影
+    } else if (tile === T.ACADEMY) {   // 学堂（v0.10.0）：16×26 青石台基 + 朱柱粉墙 + 黛青重檐飞角 + 匾额书卷
+      rectF(g, 1, y0 + 13, 14, 3, "#9aa2ad");                         // 青石台基
+      rectF(g, 1, y0 + 15, 14, 1, "#727a86");
+      rectF(g, 6, y0 + 13, 4, 3, "#c4ccd6");                          // 御路石阶
+      rectF(g, 2, y0 + 6, 12, 7, "#efe7d6");                          // 白粉书斋墙
+      rectF(g, 12, y0 + 6, 2, 7, "#d4cab6");
+      for (const cx2 of [2, 5, 10, 13]) rectF(g, cx2, y0 + 6, 1, 7, "#a84232"); // 朱漆廊柱
+      rectF(g, 3, y0 + 8, 2, 3, "#d9b466"); rectF(g, 11, y0 + 8, 2, 3, "#d9b466"); // 暖光书格窗
+      rectF(g, 6, y0 + 8, 4, 5, "#4a2e1c");                           // 讲堂木门
+      rectF(g, 6, y0 + 6, 4, 1, "#d9a84e");                           // 金字匾额
+      // 下层飞檐（y = y0+3 .. y0+5）
+      rectF(g, 0, y0 + 5, 16, 1, "#2d4252");
+      pxF(g, 0, y0 + 4, "#3e586c"); pxF(g, 15, y0 + 4, "#3e586c");    // 翼角起翘
+      rectF(g, 1, y0 + 4, 14, 1, "#364f63");
+      rectF(g, 2, y0 + 3, 12, 1, "#436078");
+      // 上层歇山重檐（y = y0-2 .. y0+2）
+      rectF(g, 4, y0 + 2, 8, 1, "#a84232");                           // 斗拱额枋
+      rectF(g, 2, y0 + 1, 12, 1, "#2d4252");
+      pxF(g, 1, y0, "#3e586c"); pxF(g, 14, y0, "#3e586c");            // 上檐飞角
+      rectF(g, 3, y0, 10, 1, "#364f63");
+      rectF(g, 4, y0 - 1, 8, 1, "#436078");
+      rectF(g, 5, y0 - 2, 6, 1, "#587994");                           // 正脊
+      pxF(g, 4, y0 - 3, "#d9a84e"); pxF(g, 11, y0 - 3, "#d9a84e");    // 鸱吻金饰
+      rectF(g, 2, y0 + 13, 3, 2, "#f5eedc"); pxF(g, 3, y0 + 13, "#436078"); // 阶前竹简书卷
+    } else if (tile === T.MONUMENT) {   // 纪功碑（v0.10.0）：16×26 汉白玉三重台基 + 青石方碑 + 鎏金铭文与宝顶
+      rectF(g, 1, y0 + 13, 14, 3, "#c2c8d4");                         // 下层汉白玉台基
+      rectF(g, 1, y0 + 15, 14, 1, "#929aa8");
+      rectF(g, 3, y0 + 11, 10, 2, "#dce2ec");                         // 中层须弥座
+      rectF(g, 4, y0 + 10, 8, 1, "#eef2f8");                          // 上层莲瓣托座
+      rectF(g, 5, y0 - 1, 6, 11, "#566270");                          // 青灰花岗碑身
+      rectF(g, 10, y0 - 1, 1, 11, "#3f4854");                         // 碑侧立体暗边
+      rectF(g, 5, y0 - 1, 1, 11, "#6e7c8d");                          // 碑左亮棱
+      // 碑面竖排鎏金铭文点刻
+      for (let ry = y0 + 1; ry <= y0 + 8; ry += 2) {
+        pxF(g, 7, ry, "#e8c266");
+        if (ry <= y0 + 7) pxF(g, 8, ry + 1, "#d9a84e");
+      }
+      rectF(g, 4, y0 - 3, 8, 2, "#6a7788");                           // 碑额横冠
+      rectF(g, 5, y0 - 4, 6, 1, "#8391a3");
+      rectF(g, 7, y0 - 6, 2, 2, "#e8be58");                           // 鎏金宝顶
+      pxF(g, 7, y0 - 7, "#fff2a6"); pxF(g, 8, y0 - 7, "#fff2a6");
+      pxF(g, 2, y0 + 12, "#d9483b"); pxF(g, 13, y0 + 12, "#d9483b");  // 台角祈福红绸
     } else {   // ROASTERY 烘焙坊：矮房 + 烟囱 + 炉火 + 咖啡麻袋
       rectF(g, 2, y0 + 7, 12, 9, "#7a6248");
       rectF(g, 2, y0 + 15, 12, 1, shadeHex("#7a6248", 0.72));
@@ -1892,6 +1934,73 @@ function roofSnowSprite(v) {    // 房顶薄雪盖（v0.6.19 新增）：白雪�
       rectF(g, 4, 3, 2, 1, "#c9dcea");                             // 垂雪错位（2px）
       pxF(g, 11, 3, "#c9dcea");                                    // 檐口垂雪 ②（1px）
       pxF(g, 1, 2, "#eef5fb");                                     // 左端雪粒
+    }
+    return cv;
+  });
+}
+
+// 四向自动拼接跨海大桥精灵（v0.10.0：透明底叠加于动态海面之上；mask: N=1,S=2,W=4,E=8）
+function bridgeSprite(mask, deep, lamp, lit) {
+  const m = mask & 15, dp = deep ? 1 : 0, lp = lamp ? (lit ? 2 : 1) : 0;
+  return sprGet(`brg_${m}_${dp}_${lp}`, () => {
+    const { cv, g } = sprCtx(SPR, SPR);
+    const n = !!(m & 1), s = !!(m & 2), w = !!(m & 4), e = !!(m & 8);
+    const vert = (n || s) && !w && !e;
+    const turn = (n || s) && (w || e);
+    // ① 桥底水面投影与深海石砌桥墩 / 浅海木桩
+    g.fillStyle = "rgba(8,22,42,0.34)";
+    g.fillRect(w ? 0 : 2, n ? 0 : 2, (w ? 2 : 0) + 12 + (e ? 2 : 0), (n ? 2 : 0) + 12 + (s ? 2 : 0));
+    if (!s) {
+      const pDark = dp ? "#5b6573" : "#4a3219", pLit = dp ? "#8893a2" : "#6e4c2a";
+      for (const px of [3, 11]) {
+        rectF(g, px, 13, 2, 3, pDark);
+        rectF(g, px, 13, 1, 2, pLit);
+        if (dp) pxF(g, px, 15, "#d8eef8");
+      }
+    } else if (vert) {
+      const pCol = dp ? "#5b6573" : "#4a3219";
+      rectF(g, 0, 10, 2, 3, pCol);
+      rectF(g, 14, 10, 2, 3, pCol);
+      if (dp) { pxF(g, 0, 12, "#d8eef8"); pxF(g, 15, 12, "#d8eef8"); }
+    }
+    // ② 连通木栈桥面与横纵木纹
+    const x0 = w ? 0 : 2, x1 = e ? 16 : 14, y0 = n ? 0 : 2, y1 = s ? 16 : 13;
+    rectF(g, x0, y0, x1 - x0, y1 - y0, "#a97b48");
+    if (vert) {
+      for (let y = y0; y < y1; y += 3) {
+        rectF(g, 2, y, 12, 1, "#8a6236");
+        if (y + 1 < y1) rectF(g, 3, y + 1, 10, 1, "#bc8e58");
+      }
+      rectF(g, 4, y0, 1, y1 - y0, "#966b3b");
+      rectF(g, 11, y0, 1, y1 - y0, "#966b3b");
+    } else if (!turn) {
+      for (let x = x0; x < x1; x += 3) {
+        rectF(g, x, 2, 1, y1 - 2, "#8a6236");
+        if (x + 1 < x1) rectF(g, x + 1, 3, 1, y1 - 4, "#bc8e58");
+      }
+      rectF(g, x0, 7, x1 - x0, 1, "#8a6236");
+    } else {
+      rectF(g, 3, 3, 10, 9, "#b68854");
+      rectF(g, 4, 4, 8, 7, "#9d703f");
+      rectF(g, 5, 5, 6, 5, "#bc8e58");
+      rectF(g, 7, 7, 2, 2, dp ? "#7d8794" : "#6e4b26");
+    }
+    // ③ 临海护栏与四角望柱（连通侧自动敞开通行，转角无缝闭合）
+    if (!n) { rectF(g, x0, 0, x1 - x0, 2, "#5c3d1e"); rectF(g, x0, 0, x1 - x0, 1, "#8f6538"); }
+    if (!s) { rectF(g, x0, 13, x1 - x0, 2, "#5c3d1e"); rectF(g, x0, 13, x1 - x0, 1, "#8f6538"); }
+    if (!w) { rectF(g, 0, y0, 2, y1 - y0, "#5c3d1e"); rectF(g, 1, y0, 1, y1 - y0, "#8f6538"); }
+    if (!e) { rectF(g, 14, y0, 2, y1 - y0, "#5c3d1e"); rectF(g, 14, y0, 1, y1 - y0, "#8f6538"); }
+    const post = (px, py) => { rectF(g, px, py, 2, 2, "#4a3016"); rectF(g, px, py, 2, 1, dp ? "#b8c2ce" : "#c4965e"); };
+    if (!n || !w || (n && w)) post(0, 0);
+    if (!n || !e || (n && e)) post(14, 0);
+    if (!s || !w || (s && w)) post(0, 13);
+    if (!s || !e || (s && e)) post(14, 13);
+    // ④ 桥栏航标灯（夜间暖黄点亮，白昼铁艺灯罩）
+    if (lp > 0) {
+      const lx = !n ? 7 : (!w ? 0 : 14);
+      const ly = !n ? 0 : 6;
+      rectF(g, lx, ly, 2, 2, lp === 2 ? "#ffe382" : "#586270");
+      pxF(g, lx, ly, lp === 2 ? "#fff8d2" : "#9fb3c8");
     }
     return cv;
   });

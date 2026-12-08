@@ -31,15 +31,32 @@ const CREATURE_META = {
   mermaid: { name: "人鱼",   yield: 0, speed: 0.6,  flee: 0,    size: 0.7,  habitat: "water",  hunt: false, rare: true },
 };
 
-// 栖息地判定：生物只在自己的栖息地内活动
+// 栖息地判定（v0.10.0 预编译查表加速：长跑约 176 万次/8000 步高频调用，O(1) 定长数组直读替代字符串分支）
+const _HAB_LUTS = (() => {
+  const mk = tiles => { const a = new Uint8Array(64); for (const t of tiles) a[t] = 1; return a; };
+  const air = new Uint8Array(64); air.fill(1);
+  return {
+    water:  mk([T.WATER]),
+    deep:   mk([T.DEEP, T.WATER]),
+    forest: mk([T.GRASS, T.TREE]),
+    sand:   mk([T.SAND]),
+    air,
+    grass:  mk([T.GRASS, T.SAND]),
+  };
+})();
+for (const k of Object.keys(CREATURE_META)) {
+  CREATURE_META[k]._habLut = _HAB_LUTS[CREATURE_META[k].habitat] || _HAB_LUTS.grass;
+}
 function habitatOk(c, x, y) {
   const t = tileAt(x, y);
-  switch (CREATURE_META[c.type].habitat) {
+  const meta = CREATURE_META[c.type];
+  if (meta && meta._habLut && t >= 0 && t < 64) return meta._habLut[t] === 1;
+  switch (meta && meta.habitat) {
     case "water":  return t === T.WATER;
     case "deep":   return t === T.DEEP || t === T.WATER;
     case "forest": return t === T.GRASS || t === T.TREE;
-    case "sand":   return t === T.SAND;                    // 沙滩：企鹅与螃蟹的沿岸栖息带（v0.5.0）
-    case "air":    return true;   // 鸟在天上飞，不受地形限制
+    case "sand":   return t === T.SAND;
+    case "air":    return true;
     default:       return t === T.GRASS || t === T.SAND;
   }
 }
@@ -409,18 +426,18 @@ class Creature {
     this.breedCd -= dt;
     if (this.breedCd <= 0) {
       this.breedCd = 120;
-      const pen = creatures.filter(c => c.pasture && !c.dead && c.type === this.type &&
-        Math.abs(c.x - this.pasture.x) + Math.abs(c.y - this.pasture.y) < 6);
-      // v0.6.2：亲代须在育龄内（幼年不能生、老年停育）
-      // v0.6.15 收口：圈养繁殖同受全局 SPECIES_CAP 约束（与岛屿散布 underCap 同口径）——
-      // 单栏 PASTURE_CAP 只限一栏，多栏围捕可把全局种群顶破上限表（species 上限守卫实测 21/20）
-      // v0.6.18 接缝修复：cap 查表对齐 wildBreedTick 折算口径（turtle/whale 专键）——生态普查实测
-      // 圈养海龟无键放行 → 26/12 破顶（海龟寿命 30 游戏年几乎不老死，圈养池只进不出）
+      let penN = 0, totalN = 0;
+      const px = this.pasture.x, py = this.pasture.y;
+      for (let i = 0; i < creatures.length; i++) {
+        const c = creatures[i];
+        if (c.dead || c.type !== this.type) continue;
+        totalN++;
+        if (c.pasture && Math.abs(c.x - px) + Math.abs(c.y - py) < 6) penN++;
+      }
       const capAll = SIM.SPECIES_CAP[this.type] !== undefined ? SIM.SPECIES_CAP[this.type]
         : this.type === "turtle" ? SIM.TURTLE_CAP : this.type === "whale" ? SIM.WHALE_CAP : Infinity;
-      if (pen.length < SIM.PASTURE_CAP && rand() < SIM.BREED_CHANCE && breedAgeOk(this) &&
-          creatures.filter(c => c.type === this.type && !c.dead).length < capAll) {
-        spawnCreature(this.pasture.x, this.pasture.y, this.type, true);
+      if (penN < SIM.PASTURE_CAP && rand() < SIM.BREED_CHANCE && breedAgeOk(this) && totalN < capAll) {
+        spawnCreature(px, py, this.type, true);
       }
     }
   }
@@ -590,20 +607,26 @@ function wildBreedTick() {
     // 每物种硬上限：SPECIES_CAP 专键；海龟/鲸折算既有专键；无表物种兜底 Infinity（护栏兜底）
     const cap = SIM.SPECIES_CAP[type] !== undefined ? SIM.SPECIES_CAP[type]
       : type === "turtle" ? SIM.TURTLE_CAP : type === "whale" ? SIM.WHALE_CAP : Infinity;
-    const pool = creatures.filter(c => !c.dead && !c.pasture && c.type === type);   // 驯服计入
-    // 全口径计数（含圈养）：SPECIES_CAP 是物种硬上限——圈养个体不计则野生顶满 cap 后
-    // 总数必然超限（species 套件实测 goat 42/40），与岛屿散布 underCap、updatePasture 三处口径对齐
-    const total = creatures.filter(c => !c.dead && c.type === type).length;
-    if (pool.length === 0 || total >= cap) continue;
-    const parents = pool.filter(c => breedAgeOk(c));
-    if (parents.length === 0) continue;
+    let poolN = 0, total = 0;
+    const parents = [], wildParents = [];
+    for (let ci = 0; ci < creatures.length; ci++) {
+      const c = creatures[ci];
+      if (c.dead || c.type !== type) continue;
+      total++;
+      if (c.pasture) continue;
+      poolN++;
+      if (breedAgeOk(c)) {
+        parents.push(c);
+        if (c.isWild()) wildParents.push(c);
+      }
+    }
+    if (poolN === 0 || total >= cap || parents.length === 0) continue;
     if (isLand(type) && landPop + landBorn >= SIM.WILD_BREED_CAP) continue;
-    const wildParents = parents.filter(c => c.isWild());
     const chosen = wildParents.length ? wildParents : parents;   // 亲代野生优先、无野生再取驯服
     // 期望出生：pop×120÷寿命秒×安全系数（寿命秒 = 游戏年×1080）；floor + 概率进位；钳到 cap-总数
     const spAge = SPECIES_AGE[type];
     const lifeS = spAge ? spAge.lifespan * SIM.DAY_LEN * SIM.YEAR_DAYS : 12 * SIM.DAY_LEN * SIM.YEAR_DAYS;
-    const expected = pool.length * 120 / lifeS * SIM.WILD_BREED_SAFETY;
+    const expected = poolN * 120 / lifeS * SIM.WILD_BREED_SAFETY;
     const fl = Math.floor(expected);
     let n = fl + (rand() < expected - fl ? 1 : 0);
     n = Math.min(n, cap - total);

@@ -283,6 +283,70 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         ctx.beginPath(); ctx.arc(hx, hy, 5.6, 0, 7); ctx.fill();
       }
     }
+    // 甘霖春雨（v0.10.0）：微润天幕薄雾 + 斜织雨丝 + 地面水纹涟漪圈（waveT 驱动零 rand）
+    const rn = world.rain;
+    if (rn) {
+      const rk = rn.dur > 0 ? (t - (rn.t0 || 0)) / rn.dur : 0.5;
+      const rFade = rk < 0.12 ? Math.max(0, rk / 0.12) : rk > 0.86 ? Math.max(0, (1 - rk) / 0.14) : 1;
+      if (rFade > 0.02) {
+        ctx.fillStyle = `rgba(116,154,196,${(0.065 * rFade).toFixed(3)})`;
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 42; i++) {
+          const hA = hash2(i + 301, 951), hB = hash2(i + 301, 952), hC = hash2(i + 301, 953);
+          const speed = 210 + hB * 130;
+          const rx2 = ((hA * (cw + 80) - waveT * speed * 0.24) % (cw + 80) + (cw + 80)) % (cw + 80) - 40;
+          const ry2 = ((hC * (ch + 60) + waveT * speed) % (ch + 60)) - 30;
+          const rLen = 9 + hB * 8;
+          ctx.strokeStyle = `rgba(202,228,255,${((0.22 + hA * 0.22) * rFade).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(rx2, ry2);
+          ctx.lineTo(rx2 - rLen * 0.24, ry2 + rLen);
+          ctx.stroke();
+        }
+        if (s >= 6) {
+          for (let i = 0; i < 16; i++) {
+            const hA = hash2(i + 351, 961), hB = hash2(i + 351, 962), hC = hash2(i + 351, 963);
+            const cyc = (waveT * (0.9 + hC * 0.7) + hA * 5) % 1;
+            const rpx = hA * cw, rpy = hB * ch;
+            const ripAl = (1 - cyc) * 0.34 * rFade;
+            if (ripAl < 0.03) continue;
+            ctx.strokeStyle = `rgba(218,238,255,${ripAl.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.ellipse(rpx, rpy, 2 + cyc * Math.min(10, s * 0.45), 1 + cyc * Math.min(5, s * 0.22), 0, 0, 7);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+    // 岁时祈福孔明灯（v0.10.0）：主城上空冉冉升起暖金天灯群，昼夜皆明
+    const fv = world.festival;
+    if (fv) {
+      const fk = fv.dur > 0 ? (t - (fv.t0 || 0)) / fv.dur : 0.5;
+      const fFade = fk < 0.1 ? Math.max(0, fk / 0.1) : fk > 0.85 ? Math.max(0, (1 - fk) / 0.15) : 1;
+      const fcx = ox + ((fv.x || 0) + 0.5) * s, fcy = oy + ((fv.y || 0) + 0.5) * s;
+      const spanR = Math.max(48, s * 9);
+      if (fFade > 0.02 && fcx + spanR * 1.5 >= 0 && fcx - spanR * 1.5 <= cw && fcy + spanR >= 0 && fcy - spanR * 2.2 <= ch) {
+        for (let i = 0; i < 14; i++) {
+          const hA = hash2(i + 401, 971), hB = hash2(i + 401, 972), hC = hash2(i + 401, 973);
+          const cyc = (waveT * (0.14 + hB * 0.1) + hC) % 1;
+          const lx2 = fcx + (hA - 0.5) * spanR * 1.5 + Math.sin(waveT * 1.1 + i * 1.7) * Math.max(4, s * 0.35);
+          const ly2 = fcy + (hB - 0.35) * spanR * 0.6 - cyc * spanR * 1.45;
+          const lAl = Math.sin(cyc * Math.PI) * fFade;
+          if (lAl < 0.05) continue;
+          const lw = Math.max(3.2, Math.min(8.5, s * 0.32)), lh = lw * 1.25;
+          const lg = ctx.createRadialGradient(lx2, ly2, lw * 0.1, lx2, ly2, lw * 2.3);
+          lg.addColorStop(0, `rgba(255,198,92,${(0.42 * lAl).toFixed(3)})`);
+          lg.addColorStop(1, "rgba(255,160,60,0)");
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(lx2, ly2, lw * 2.3, 0, 7); ctx.fill();
+          ctx.fillStyle = fv.kind === "spring" ? `rgba(232,84,58,${(0.92 * lAl).toFixed(3)})` : `rgba(242,158,56,${(0.92 * lAl).toFixed(3)})`;
+          ctx.fillRect(lx2 - lw * 0.5, ly2 - lh * 0.5, lw, lh);
+          ctx.fillStyle = `rgba(255,244,186,${(0.96 * lAl).toFixed(3)})`;
+          ctx.fillRect(lx2 - lw * 0.24, ly2 - lh * 0.1, lw * 0.48, lh * 0.46);
+        }
+      }
+    }
   };
 
   // ---- 远景路径（zoom<0.4）：chunk 缩略图（1 格 = 1 像素，关平滑 = 硬边像素风）----
@@ -398,7 +462,8 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       } else if (tile === T.WELL || tile === T.BREWERY || tile === T.PRESS || tile === T.ROASTERY ||
                  tile === T.PAVILION || tile === T.THEATER || tile === T.ARENA ||
                  tile === T.PARK_GATE || tile === T.FERRIS || tile === T.CAROUSEL || tile === T.COASTER ||
-                 tile === T.BONFIRE || tile === T.LIGHTHOUSE || tile === T.WINDMILL || tile === T.OBSERVATORY) {
+                 tile === T.BONFIRE || tile === T.LIGHTHOUSE || tile === T.WINDMILL || tile === T.OBSERVATORY ||
+                 tile === T.ACADEMY || tile === T.MONUMENT) {
         let onWater = false;
         const parks = world.parks;
         if (parks && parks.length) {
@@ -485,6 +550,23 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
             ctx.fillRect(ox2 - oSz * 0.5, oy2 - oSz * 0.5, oSz, oSz);
           }
         }
+        // 学堂书香灯火微芒与纪功碑宝顶金辉（v0.10.0）
+        if (tile === T.ACADEMY && s >= 10) {
+          const cyc = (waveT * 0.65 + h * 3) % 1;
+          const aAl = 0.55 * Math.sin(cyc * Math.PI);
+          if (aAl > 0.05) {
+            const aSz = Math.max(1.3, s * 0.08);
+            ctx.fillStyle = `rgba(255,226,142,${aAl.toFixed(2)})`;
+            ctx.fillRect(px + s * 0.34 + Math.sin(waveT * 1.8 + h * 5) * s * 0.12, py + s * 0.25 - cyc * s * 0.42, aSz, aSz);
+          }
+        } else if (tile === T.MONUMENT && s >= 8) {
+          const gl = 0.5 + 0.5 * Math.sin(waveT * 2.4 + h * 9);
+          if (gl > 0.45) {
+            const mSz = Math.max(1.4, s * 0.09);
+            ctx.fillStyle = `rgba(255,244,176,${(gl * 0.85).toFixed(2)})`;
+            ctx.fillRect(px + s * 0.5 - mSz * 0.5, py - s * 0.38 - mSz * 0.5, mSz, mSz);
+          }
+        }
         // 酒坊/烘焙坊炊烟微粒（随 waveT 轻飘上浮，暂停冻结，零 rand；冬季烟雾更浓）
         if ((tile === T.ROASTERY || tile === T.BREWERY) && s >= 12) {
           const smokeMul = curSeason === "winter" ? 1.35 : 1;
@@ -502,6 +584,8 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           if (tile === T.BONFIRE) _nightGlows.push(px + s * 0.5, py + s * 0.48, s * 2.45, 2);
           else if (tile === T.OBSERVATORY) _nightGlows.push(px + s * 0.5, py - s * 0.05, s * 1.95, 1);
           else if (tile === T.LIGHTHOUSE) _nightGlows.push(px + s * 0.5, py - s * 0.45, s * 2.1, 0);
+          else if (tile === T.ACADEMY) _nightGlows.push(px + s * 0.5, py + s * 0.38, s * 1.65, 0);
+          else if (tile === T.MONUMENT) _nightGlows.push(px + s * 0.5, py + s * 0.24, s * 1.45, 0);
           else _nightGlows.push(px + s * 0.5, py + s * 0.4, s * 1.3, 0);
         }
       } else {
@@ -517,6 +601,18 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           spr = inPond ? pondSprite(v, wFrame)
             : inRiver ? riverSprite(v, wFrame)
             : waterSprite(tile, eTier, v, wFrame);
+        } else if (tile === T.BRIDGE && typeof bridgeSprite === "function") {
+          const wFrame = ((wFrameBase + h * 4) | 0) % 4;
+          const deepSea = eTier <= 1;
+          ctx.drawImage(waterSprite(deepSea ? T.DEEP : T.WATER, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+          const bc = nt => nt !== T.VOID && nt !== T.WATER && nt !== T.DEEP && nt !== T.CLIFF;
+          const bm = (bc(tileAt(x, y - 1)) ? 1 : 0) | (bc(tileAt(x, y + 1)) ? 2 : 0) |
+                     (bc(tileAt(x - 1, y)) ? 4 : 0) | (bc(tileAt(x + 1, y)) ? 8 : 0);
+          const hasLamp = ((x + y) & 3) === 0 && bm > 0;
+          spr = bridgeSprite(bm, deepSea, hasLamp, night > 0.25);
+          if (collectGlow && hasLamp && _nightGlows.length < 220) {
+            _nightGlows.push(px + s * 0.5, py + s * 0.35, s * 1.15, 0);
+          }
         } else if (tile === T.BERRY || tile === T.FRUIT) {
           spr = propSprite(tile === T.BERRY ? "berry" : "fruit", eTier, v, world.berryStock.get(x + "," + y) || 0);
         } else if (tile === T.FARM) {
@@ -693,7 +789,17 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     if (task.done) continue;
     const px = ox + task.x * s, py = oy + task.y * s;
     if (px < -s * 2 || px > cw + s || py < -s * 2 || py > ch + s) continue;
-    if (task.type === "BUILD" || task.type === "FARM") {
+    if (task.type === "BRIDGE") {
+      const p = Math.min(1, task.progress / (task.need || 1));
+      ctx.strokeStyle = "rgba(232,217,160,0.72)"; ctx.lineWidth = 1;
+      ctx.strokeRect(px + s * 0.14, py + s * 0.14, s * 0.72, s * 0.72);
+      if (p > 0) {
+        ctx.fillStyle = "rgba(169,123,72,0.75)";
+        ctx.fillRect(px + s * 0.18, py + s * 0.22, s * 0.64 * p, s * 0.5);
+        ctx.fillStyle = "#e8d9a0";
+        ctx.fillRect(px + s * 0.15, py + s * 0.84, s * 0.7 * p, s * 0.1);
+      }
+    } else if (task.type === "BUILD" || task.type === "FARM" || tileAt(task.x, task.y) === T.SITE) {
       const p = Math.min(1, task.progress / (task.need || 1));
       ctx.fillStyle = "rgba(90,60,30,0.85)";
       ctx.fillRect(px + s * 0.1, py + s * 0.1, s * 0.8, s * 0.8);
@@ -1065,6 +1171,13 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       } else if (a.bonfireNear && night > 0.25) {
         ctx.fillStyle = "rgba(255,176,84,0.85)";
         ctx.fillRect(mx, my, u * 1.2, u * 1.2);
+      } else if ((a.skill || 0) >= 0.75 && a.state === "work") {
+        ctx.fillStyle = "rgba(255,224,112,0.92)";
+        ctx.fillRect(mx, my, u * 1.3, u * 1.3);
+        ctx.fillRect(mx + u * 0.3, my - u, u * 0.7, u);
+      } else if (a.academyNear && (a.age < 20 || a.state === "idle")) {
+        ctx.fillStyle = "rgba(156,220,255,0.86)";
+        ctx.fillRect(mx, my, u * 1.4, u * 1.1);
       }
     }
   }

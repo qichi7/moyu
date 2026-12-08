@@ -850,5 +850,45 @@ assert(v090Render.ok && v090Render.distinctSeasons >= 3,
 assert(v090Render.nightArcDelta >= 2,
   "海岸灯塔夜间探照光锥（v0.9.0）：night>0.2 时驱动旋转扇形光束与灯室高光（arc +" + v090Render.nightArcDelta + "）");
 
+const v0100Render = vm.runInContext(`
+  (() => {
+    const ac = buildingSprite(T.ACADEMY, 0), mn = buildingSprite(T.MONUMENT, 0);
+    const bEW = bridgeSprite(12, true, true, true), bNS = bridgeSprite(3, false, false, false), bCorner = bridgeSprite(10, true, false, false);
+    const sx = world.store.x, sy = world.store.y;
+    const spots = [
+      { x: sx + 3, y: sy + 1, t: T.ACADEMY },
+      { x: sx + 4, y: sy + 1, t: T.MONUMENT },
+      { x: sx + 5, y: sy + 1, t: T.BRIDGE },
+      { x: sx + 6, y: sy + 1, t: T.BRIDGE },
+      { x: sx + 6, y: sy + 2, t: T.BRIDGE },
+    ];
+    const orig = spots.map(p => tileAt(p.x, p.y));
+    spots.forEach(p => setTile(p.x, p.y, p.t));
+    world.rain = { t0: world.time, dur: 40 };
+    world.festival = { t0: world.time, dur: 25, kind: "spring", city: "主城", x: sx, y: sy };
+    const a0 = agents[0];
+    const oldSk = a0.skill;
+    a0.skill = 0.92;
+    let ok = true, err = "";
+    try {
+      const c = __freshCtx();
+      drawScene(c, 1280, 800, a0, null, 0.45, 2.2);
+      drawScene(c, 1280, 800, a0, null, 0.92, 5.4);
+    } catch (e) { ok = false; err = e.message; }
+    a0.skill = oldSk;
+    world.rain = null;
+    world.festival = null;
+    spots.forEach((p, i) => setTile(p.x, p.y, orig[i]));
+    return {
+      ok, err,
+      sprOk: ac.width === 16 && ac.height === 26 && mn.width === 16 && mn.height === 26 &&
+             bEW.width === 16 && bEW.height === 16 && bNS.width === 16 && bCorner.width === 16 && bEW !== bNS && bEW !== bCorner,
+    };
+  })()
+`, ctx);
+assert(v0100Render.sprOk && v0100Render.ok,
+  "跨海大桥四向拼接精灵、学堂/纪功碑、甘霖雨幕与祈福孔明灯场景渲染无异常（v0.10.0）" +
+  (v0100Render.err ? "（" + v0100Render.err + "）" : ""));
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

@@ -716,8 +716,24 @@ function plannerTick() {
         const b = coastalLandmarkSpot(s.x, s.y, 18, busyL);
         if (b) { tasksAdd({ type: "LIGHTHOUSE", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
       }
+      // ④ 学堂（v0.10.0：era≥2·村级以上·pop≥14，每城一座）：辖区劳作技艺成长翻倍 + 孩童闲暇耳濡目染
+      if (world.era >= 2 && (s.level || 0) >= 1 && pop >= (SIM.ACADEMY_POP_MIN || 14) &&
+          !settlementFacility(s, T.ACADEMY) &&
+          !(world.academies || []).some(ac => ownerSettle(ac.x, ac.y) === s) &&
+          !hasPendingIn("ACADEMY", s) && tasksPending("ACADEMY", true).length < 1) {
+        const b = expandSpot(g, 2, 9, T.GRASS, busyL);
+        if (b) { tasksAdd({ type: "ACADEMY", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
+      // ⑤ 纪功碑（v0.10.0：era≥2·镇级以上·pop≥24，每城一座）：镌刻城史铭文 + 周边居民心情衰减放缓
+      if (world.era >= 2 && (s.level || 0) >= 2 && pop >= (SIM.MONUMENT_POP_MIN || 24) &&
+          !settlementFacility(s, T.MONUMENT) &&
+          !(world.monuments || []).some(mn => ownerSettle(mn.x, mn.y) === s) &&
+          !hasPendingIn("MONUMENT", s) && tasksPending("MONUMENT", true).length < 1) {
+        const b = expandSpot(g, 1, 8, T.GRASS, busyL);
+        if (b) { tasksAdd({ type: "MONUMENT", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
     }
-    // ④ 星象台奇观（era≥3·pop≥28，全域唯一）：流星观星喜悦翻倍 + 探险点亮视野 +3 + 城市繁荣度 +8
+    // ⑥ 星象台奇观（era≥3·pop≥28，全域唯一）：流星观星喜悦翻倍 + 探险点亮视野 +3 + 城市繁荣度 +8
     if (world.era >= 3 && pop >= (SIM.OBSERVATORY_POP_MIN || 28) && world.observatories.length === 0 &&
         tasksPending("OBSERVATORY").length < 1 && world.settlements.length > 0) {
       const topCity = world.settlements.slice().sort((a, b) => (b.level || 0) - (a.level || 0))[0];
@@ -775,42 +791,27 @@ function plannerTick() {
       }
     }
   }
-  // 2f3. 岛际大桥（v0.5.1）：已命名岛屿两两邻近（中心距 ≤50）→ 沿两岛中心连线架跨海大桥——
-  //      海上段全部架桥（浅海/深海皆可架），corridor 链式生长直达对岸即停；同一对岛只修一条
-  if (world.era >= 2 && world.time - _interBridgeCd > 30 && tasksPending("BRIDGE", true).length < 30) {
+  // 2f3. 岛际跨海大桥（v0.10.0 四连通选线重构）：在建大桥巡检自愈 + 面向最近可达海岸锚点架设 4-连通正交跨海栈桥
+  if (world.era >= 2 && world.time - _interBridgeCd > 30) {
     _interBridgeCd = world.time;
-    const named = world.islands.filter(o => o.name && o.r >= 3);
-    // v0.6.18 接缝修复：旧逻辑只取「最近一对」尝试，最近对的首海格若被既有普通桥 6 格邻域拦下
-    // （nearAny BRIDGE 6），break 后其余合格对永远轮不到——岛际大桥被单对永久饿死（era 解锁后实测
-    // 12000s 仍 0 立项，诊断显示 5 对完全合格）。改为按距离升序逐对查首海格资格，首个合格者立项
-    const pairs = [];
-    for (let i = 0; i < named.length; i++) for (let j = i + 1; j < named.length; j++) {
-      const a = named[i], b = named[j];
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (d > 50 || d < 8) continue;
-      const kAB = a.x + "," + a.y + "|" + b.x + "," + b.y;
-      const kBA = b.x + "," + b.y + "|" + a.x + "," + a.y;
-      if (world.interBridges && (world.interBridges.has(kAB) || world.interBridges.has(kBA))) continue;
-      pairs.push({ a, b, kAB, d });
-    }
-    pairs.sort((p, q) => p.d - q.d);
-    for (const { a, b, kAB } of pairs) {
-      const dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
-      const dist = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-      // 沿 A→B 直线找第一个海上格：其前驱或任一邻格可站立（工人必可达）才立项首格，链式生长接力
-      for (let k = 1; k < dist; k++) {
-        const x = a.x + dx * k, y = a.y + dy * k;
-        const t = tileAt(x, y);
-        if (t !== T.WATER && t !== T.DEEP) continue;
-        const startOk = walkable(x - dx, y - dy) || neighborsOf(x, y).some(p => walkable(p.x, p.y));
-        if (startOk && !tasks.list.some(tk => !tk.done && tk.x === x && tk.y === y) && !nearAny(x, y, [T.BRIDGE], 6)) {
-          tasksAdd({ type: "BRIDGE", x, y, corridor: { dx, dy, remain: dist - k } });
-          world.interBridges.add(kAB);
-          logMsg(`工匠们着手在「${a.name}」与「${b.name}」之间修一条跨海大桥。`);
-        }
-        break;   // 只看第一个海上格（不可达则 30s 后重查，等周边地形解锁）；本对被拦则顺延下一对
+    healCrossSeaBridges();
+    if (tasksPending("BRIDGE", true).length < 30) {
+      const maxD = SIM.INTER_BRIDGE_MAX_D || 68;
+      const named = world.islands.filter(o => o.name && o.r >= 3);
+      const pairs = [];
+      for (let i = 0; i < named.length; i++) for (let j = i + 1; j < named.length; j++) {
+        const a = named[i], b = named[j];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d > maxD || d < 6) continue;
+        const kAB = a.x + "," + a.y + "|" + b.x + "," + b.y;
+        const kBA = b.x + "," + b.y + "|" + a.x + "," + a.y;
+        if (world.interBridges && (world.interBridges.has(kAB) || world.interBridges.has(kBA))) continue;
+        pairs.push({ a, b, kAB, d });
       }
-      if (world.interBridges.has(kAB)) break;   // 每周期至多立项一条
+      pairs.sort((p, q) => p.d - q.d);
+      for (const { a, b, kAB } of pairs) {
+        if (planCrossSeaBridge(a, b, kAB) === "planned") break;   // 每周期至多新立项一条跨海大桥
+      }
     }
   }
   // 2g. 浆果可持续：丛数低于人口需求（且有丛可采种）→ 培育新丛
@@ -872,7 +873,7 @@ function plannerTick() {
       if (dHome <= 50) continue;   // 家离前沿足够近
       // 前沿附近找已有房子迁居
       const nearHouse = world.houses.find(h => Math.abs(h.x - front.x) + Math.abs(h.y - front.y) < 15 &&
-        !agents.some(a2 => !a2.dead && a2 !== e && a2.home === h));
+        agents.filter(a2 => !a2.dead && a2 !== e && a2.home && a2.home.x === h.x && a2.home.y === h.y).length < 3);
       if (nearHouse) {
         e.home = { x: nearHouse.x, y: nearHouse.y };
         logMsg(`探索者 ${e.name} 把家搬到了边疆，离世界边界更近了。`);
@@ -949,7 +950,8 @@ function plannerTick() {
     if (t.freezeTotal >= 180 && (t.type === "BUILD" || t.type === "FARM" || t.type === "PASTURE" || t.type === "FILL" ||
         t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
         t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA" ||
-        t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY")) {
+        t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY" ||
+        t.type === "ACADEMY" || t.type === "MONUMENT")) {
       for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
       if (t.type === "FILL") {
         if (tileAt(t.x, t.y) === T.SITE) setTile(t.x, t.y, T.WATER);
@@ -1026,6 +1028,8 @@ function plannerTick() {
     for (const b of (world.bonfires || [])) if (Math.abs(b.x - s.x) + Math.abs(b.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 3;
     for (const w of (world.windmills || [])) if (Math.abs(w.x - s.x) + Math.abs(w.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
     for (const l of (world.lighthouses || [])) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 6) score += 4;
+    for (const ac of (world.academies || [])) if (Math.abs(ac.x - s.x) + Math.abs(ac.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
+    for (const mn of (world.monuments || [])) if (Math.abs(mn.x - s.x) + Math.abs(mn.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 5;
     for (const o of (world.observatories || [])) if (Math.abs(o.x - s.x) + Math.abs(o.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
     const lv = score >= SIM.SETTLEMENT_SCORE[2] ? 3
              : score >= SIM.SETTLEMENT_SCORE[1] ? 2
@@ -1143,13 +1147,15 @@ function farmTick(dt) {
       f.irrigated = nearAny(f.x, f.y, [T.WATER, T.DEEP], 5);
       if (was && !f.irrigated) logThrottled("一片农田失去了灌溉水源，收成停滞了。", 60);
     }
-    if (!f.irrigated) continue;   // 缺水：停止生长（不倒退，等水来了继续）
-    // 气候因子（v0.6.15）× 四季节令因子（v0.9.0）× 风车磨坊惠农因子（v0.9.0）
+    const raining = !!world.rain;
+    if (!f.irrigated && !raining) continue;   // 缺水且无甘霖：停止生长（甘霖降临时旱田亦受滋润）
+    // 气候因子（v0.6.15）× 四季节令因子（v0.9.0）× 风车磨坊惠农因子（v0.9.0）× 甘霖润泽（v0.10.0）
     const cl = climateAt(f.x, f.y);
     const sMul = (SIM.SEASON_FARM && SIM.SEASON_FARM[seasonOf()]) || 1;
     const wm = windmillNear(f.x, f.y);
     const wMul = wm ? (SIM.WINDMILL_FARM_FAST || 1.2) : 1;
-    f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1) * sMul * wMul;
+    const rMul = raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1;
+    f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1) * sMul * wMul * rMul;
     // 咖啡田走独立成熟周期与产出：产咖啡豆（不产粮，不进粮食产能口径）
     if (f.grow >= (f.crop === "coffee" ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY)) {
       f.grow = 0;
@@ -1238,6 +1244,49 @@ function weatherTick(dt) {
       break;
     }
   }
+  // 甘霖春雨（v0.10.0：非冬季且无台风时 hash2 确定性触发，零 rand 消耗；润泽旱田并加速作物生长）
+  if (world.rain && world.time > world.rain.t0 + world.rain.dur) {
+    world.rain = null;
+    world.rainNext = world.time + (SIM.RAIN_GAP_MIN || 150) +
+      hash2(sec, 1789) * ((SIM.RAIN_GAP_MAX || 260) - (SIM.RAIN_GAP_MIN || 150));
+    logMsg("雨过天晴，群岛草木焕发新绿。");
+  } else if (!world.rain && !world.storm && curSeason !== "winter" &&
+             world.time >= (world.rainNext || 0) &&
+             hash2(sec, (world.seed || 1) + 1777) < (SIM.RAIN_CHANCE || 0.0045)) {
+    const dur = Math.round((SIM.RAIN_DUR_MIN || 35) +
+      hash2(sec, 1783) * ((SIM.RAIN_DUR_MAX || 55) - (SIM.RAIN_DUR_MIN || 35)));
+    world.rain = { t0: world.time, dur };
+    logMsg(curSeason === "spring"
+      ? "春雨淅沥落下，甘霖滋润着群岛的每一寸田畴。"
+      : "温润的阵雨掠过群岛，干渴的土地得以舒缓。");
+    emit("rain-start");
+  }
+  // 岁时祈福灯会（v0.10.0：每年岁首正月/金秋九月在最繁荣聚落举办，放飞孔明灯、全城欢欣鼓舞）
+  if (world.festival && world.time > world.festival.t0 + world.festival.dur) {
+    world.festival = null;
+  }
+  {
+    const yr = Math.floor(curMonth / SIM.YEAR_DAYS) + 1;
+    const mo = (curMonth % SIM.YEAR_DAYS) + 1;
+    const fTag = yr + "-" + mo;
+    if (!world.festival && ((mo === 1 && yr >= 2) || (mo === 9 && yr >= 1)) &&
+        world.festivalTag !== fTag && world.era >= 1 &&
+        agents.length >= (SIM.FESTIVAL_POP_MIN || 14) &&
+        totalFood() > 50 + agents.length * 2 && world.settlements.length > 0) {
+      let host = world.settlements[0];
+      for (let i = 1; i < world.settlements.length; i++) {
+        if ((world.settlements[i].level || 0) > (host.level || 0)) host = world.settlements[i];
+      }
+      world.festivalTag = fTag;
+      world.festivalCount = (world.festivalCount || 0) + 1;
+      const kind = mo === 1 ? "spring" : "autumn";
+      world.festival = { t0: world.time, dur: SIM.FESTIVAL_DUR || 25, kind, city: host.name, x: host.x, y: host.y };
+      logMsg(mo === 1
+        ? `岁首迎春！「${host.name}」燃起万家灯火、放飞祈福天灯，欢庆第 ${yr} 年到来。`
+        : `金秋佳节！「${host.name}」举行丰年灯会，祈愿岁岁风调雨顺。`);
+      emit("festival", world.festival);
+    }
+  }
 }
 
 // ---- 模拟主步进 ----
@@ -1314,14 +1363,20 @@ function jobMarketTick(pop) {
     miner:       tasksPending("DIG", true).filter(t => t.res === "stone").length,
     hunter:      tasksPending("HUNT", true).length + tasksPending("CAPTURE", true).length,
     fisher:      tasksPending("FISH", true).length,
-    builder:     tasksPending("BUILD", true).length + tasksPending("PASTURE", true).length +
-                 tasksPending("DOCK", true).length + tasksPending("QUARRY", true).length +
-                 tasksPending("SANDPIT", true).length + tasksPending("PLANT", true).length +
-                 tasksPending("PLANT_BERRY", true).length +
+    builder:     tasksPending("BUILD", true).length + tasksPending("BRIDGE", true).length +
+                 tasksPending("FILL", true).length + tasksPending("EXCAV", true).length +
+                 tasksPending("PASTURE", true).length + tasksPending("DOCK", true).length +
+                 tasksPending("QUARRY", true).length + tasksPending("SANDPIT", true).length +
+                 tasksPending("PLANT", true).length + tasksPending("PLANT_BERRY", true).length +
                  tasksPending("WELL", true).length + tasksPending("BREWERY", true).length +
                  tasksPending("PRESS", true).length + tasksPending("ROASTERY", true).length +
+                 tasksPending("GAZEBO", true).length + tasksPending("THEATER", true).length +
+                 tasksPending("ARENA", true).length + tasksPending("PARK", true).length +
+                 tasksPending("FERRIS", true).length + tasksPending("CAROUSEL", true).length +
+                 tasksPending("COASTER", true).length +
                  tasksPending("BONFIRE", true).length + tasksPending("LIGHTHOUSE", true).length +
-                 tasksPending("WINDMILL", true).length + tasksPending("OBSERVATORY", true).length,
+                 tasksPending("WINDMILL", true).length + tasksPending("OBSERVATORY", true).length +
+                 tasksPending("ACADEMY", true).length + tasksPending("MONUMENT", true).length,
     explorer:    1,   // 探索自有行为，恒有需求
   };
   const workers = {};
@@ -1373,5 +1428,210 @@ function simInit(seed) {
   for (let i = 0; i < 2; i++) {
     const p = freeNeighbor(world.store.x, world.store.y);
     if (p) spawnCreature(p.x, p.y, "dog");
+  }
+}
+
+// ---- 跨海大桥四连通选线与自愈引擎（v0.10.0：零 rand 确定性海岸锚点 + 正交栈道）----
+function _coastalAnchorsOf(isl, other) {
+  const ix = Math.round(isl.x), iy = Math.round(isl.y);
+  const ox = Math.round(other.x), oy = Math.round(other.y);
+  const cTile = tileAt(ix, iy);
+  if ((cTile === T.WATER || cTile === T.DEEP) && !(world.rivers && world.rivers.has(ix + "," + iy))) {
+    return [{ x: ix, y: iy }];
+  }
+  if ((ix === ox || iy === oy) && walkable(ix, iy) && cTile !== T.BRIDGE) {
+    const st = tileAt(ix + Math.sign(ox - ix), iy + Math.sign(oy - iy));
+    if (st === T.WATER || st === T.DEEP) return [{ x: ix, y: iy }];
+  }
+  const rLim = (isl.r || 8) + 2.5, rLim2 = rLim * rLim;
+  const rad = Math.ceil(rLim);
+  const ownCell = (x, y) => {
+    const d1 = (x - ix) * (x - ix) + (y - iy) * (y - iy);
+    return d1 <= rLim2 && d1 < (x - ox) * (x - ox) + (y - oy) * (y - oy);
+  };
+  let hub = null, hubD2 = Infinity;
+  for (const s of world.settlements) {
+    if (ownCell(s.x, s.y)) {
+      const cand = (walkable(s.x, s.y) && tileAt(s.x, s.y) !== T.BRIDGE) ? { x: s.x, y: s.y }
+        : neighborsOf(s.x, s.y).find(p => ownCell(p.x, p.y) && walkable(p.x, p.y) && tileAt(p.x, p.y) !== T.BRIDGE);
+      if (cand) { hub = cand; break; }
+    }
+  }
+  if (!hub) {
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= hubD2 || !ownCell(ix + dx, iy + dy)) continue;
+      const x = ix + dx, y = iy + dy;
+      if (walkable(x, y) && tileAt(x, y) !== T.BRIDGE) { hubD2 = d2; hub = { x, y }; }
+    }
+  }
+  if (!hub) return [{ x: ix, y: iy }];
+  const seen = new Set([hub.x + "," + hub.y]);
+  const q = [hub], out = [];
+  for (let qi = 0; qi < q.length; qi++) {
+    const cur = q[qi];
+    let sea = false;
+    for (let k = 0; k < 4; k++) {
+      const nx = cur.x + _PF_DX[k], ny = cur.y + _PF_DY[k], nt = tileAt(nx, ny);
+      if (nt === T.WATER || nt === T.DEEP || nt === T.VOID) { sea = true; continue; }
+      if (!ownCell(nx, ny)) continue;
+      const nk = nx + "," + ny;
+      if (!seen.has(nk) && walkable(nx, ny) && nt !== T.BRIDGE) { seen.add(nk); q.push({ x: nx, y: ny }); }
+    }
+    if (sea) out.push(cur);
+  }
+  out.sort((p, r) => ((p.x - ox) ** 2 + (p.y - oy) ** 2) - ((r.x - ox) ** 2 + (r.y - oy) ** 2));
+  return out.length ? out.slice(0, 10) : [hub];
+}
+
+function _evalCrossSeaPolyline(pts) {
+  if (!pts || pts.length < 2) return null;
+  const t1 = tileAt(pts[1].x, pts[1].y);
+  if ((t1 !== T.WATER && t1 !== T.DEEP) || tasks.list.some(tk => !tk.done && tk.x === pts[1].x && tk.y === pts[1].y)) return null;
+  let sea = 0, dig = 0, land = 0, overlap = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const x = pts[i].x, y = pts[i].y, tt = tileAt(x, y);
+    if (tt === T.WATER || tt === T.DEEP || tt === T.VOID) sea++;
+    else if (walkable(x, y)) { land++; if (tt === T.BRIDGE) overlap++; }
+    else if (TILE_META[tt] && TILE_META[tt].diggable) { if (++dig > 4) return null; }
+    else return null;
+  }
+  return (sea >= 2 && sea <= 54) ? { pts, sea, score: sea * 10 + dig * 25 + overlap * 40 + land * 4 } : null;
+}
+
+function _bfsCrossSeaDetour(pA, pB) {
+  const x0 = Math.min(pA.x, pB.x) - 4, x1 = Math.max(pA.x, pB.x) + 4;
+  const y0 = Math.min(pA.y, pB.y) - 4, y1 = Math.max(pA.y, pB.y) + 4;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  if (w * h > 4900) return null;
+  const dist = new Int32Array(w * h).fill(1e9), prev = new Int32Array(w * h).fill(-1);
+  const sIdx = (pA.y - y0) * w + (pA.x - x0), tIdx = (pB.y - y0) * w + (pB.x - x0);
+  dist[sIdx] = 0;
+  const q = [sIdx];
+  while (q.length) {
+    let bi = 0;
+    for (let i = 1; i < q.length; i++) if (dist[q[i]] < dist[q[bi]]) bi = i;
+    const u = q.splice(bi, 1)[0];
+    if (u === tIdx) break;
+    const ux = x0 + (u % w), uy = y0 + ((u / w) | 0);
+    for (let k = 0; k < 4; k++) {
+      const nx = ux + _PF_DX[k], ny = uy + _PF_DY[k];
+      if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
+      const tt = tileAt(nx, ny);
+      let sc = 0;
+      if (u === sIdx) {
+        if ((tt !== T.WATER && tt !== T.DEEP) || tasks.list.some(tk => !tk.done && tk.x === nx && tk.y === ny)) continue;
+        sc = 2;
+      } else if (tt === T.WATER || tt === T.DEEP || tt === T.VOID) sc = 2;
+      else if (walkable(nx, ny)) sc = tt === T.BRIDGE ? 5 : 2;
+      else if (TILE_META[tt] && TILE_META[tt].diggable) sc = 6;
+      else continue;
+      const v = (ny - y0) * w + (nx - x0);
+      if (dist[u] + sc < dist[v]) { dist[v] = dist[u] + sc; prev[v] = u; if (!q.includes(v)) q.push(v); }
+    }
+  }
+  if (dist[tIdx] >= 1e9) return null;
+  const pts = [];
+  for (let cur = tIdx; cur !== -1; cur = prev[cur]) pts.push({ x: x0 + (cur % w), y: y0 + ((cur / w) | 0) });
+  pts.reverse();
+  return _evalCrossSeaPolyline(pts);
+}
+
+function _routeCrossSeaPts(pA, pB) {
+  const cands = [
+    buildOrthoCorridorPts(pA.x, pA.y, pB.x, pB.y, 120, false),
+    buildOrthoCorridorPts(pA.x, pA.y, pB.x, pB.y, 120, true),
+  ];
+  if (pA.x !== pB.x && pA.y !== pB.y) {
+    const zPts = [{ x: pA.x, y: pA.y }];
+    let cx = pA.x, cy = pA.y;
+    const to = (tx, ty) => {
+      while (cx !== tx) { cx += Math.sign(tx - cx); zPts.push({ x: cx, y: cy }); }
+      while (cy !== ty) { cy += Math.sign(ty - cy); zPts.push({ x: cx, y: cy }); }
+    };
+    if (Math.abs(pB.x - pA.x) >= Math.abs(pB.y - pA.y)) {
+      const mx = Math.round((pA.x + pB.x) / 2);
+      to(mx, pA.y); to(mx, pB.y); to(pB.x, pB.y);
+    } else {
+      const my = Math.round((pA.y + pB.y) / 2);
+      to(pA.x, my); to(pB.x, my); to(pB.x, pB.y);
+    }
+    cands.push(zPts);
+  }
+  let best = null;
+  for (let i = 0; i < cands.length; i++) {
+    const ev = _evalCrossSeaPolyline(cands[i]);
+    if (ev && (!best || ev.score < best.score)) best = ev;
+  }
+  return best || _bfsCrossSeaDetour(pA, pB);
+}
+
+function planCrossSeaBridge(a, b, kAB) {
+  const anchorsA = _coastalAnchorsOf(a, b).filter(p => walkable(p.x, p.y));
+  if (!anchorsA.length) return false;
+  const anchorsB = _coastalAnchorsOf(b, a);
+  const candPairs = [];
+  for (let i = 0; i < anchorsA.length; i++) {
+    for (let j = 0; j < anchorsB.length; j++) {
+      const pA = anchorsA[i], pB = anchorsB[j];
+      const md = Math.abs(pA.x - pB.x) + Math.abs(pA.y - pB.y);
+      if (md >= 2 && md <= 58) candPairs.push({ pA, pB, md });
+    }
+  }
+  candPairs.sort((p, q) => p.md - q.md);
+  const lim = Math.min(8, candPairs.length);
+  for (let i = 0; i < lim; i++) {
+    const { pA, pB, md } = candPairs[i];
+    if (walkable(pB.x, pB.y)) {
+      const ex = findPath(pA.x, pA.y, pB.x, pB.y);
+      if (ex && ex.path && ex.path.length <= md * 2 + 14) {
+        world.interBridges.add(kAB);
+        return "connected";
+      }
+    }
+    const route = _routeCrossSeaPts(pA, pB);
+    if (!route) continue;
+    world.interBridges.add(kAB);
+    if (!world.bridges) world.bridges = [];
+    world.bridges.push({
+      key: kAB,
+      fromName: a.name, toName: b.name,
+      fromX: pA.x, fromY: pA.y, toX: pB.x, toY: pB.y,
+      pts: route.pts, total: route.sea, built: 0,
+      done: false, startedAt: world.time, builtAt: 0,
+    });
+    advanceBridgeCorridor({ pts: route.pts, idx: 1, bridgeKey: kAB, remain: route.pts.length - 1 }, pA.x, pA.y, null);
+    logMsg(`工匠们着手在「${a.name}」与「${b.name}」之间修筑跨海大桥（全长 ${route.sea} 跨）。`);
+    return "planned";
+  }
+  return false;
+}
+
+function healCrossSeaBridges() {
+  const list = world.bridges;
+  if (!list || !list.length) return;
+  for (let i = 0; i < list.length; i++) {
+    const br = list[i];
+    if (!br || !br.pts || br.pts.length < 2) continue;
+    syncBridgeProgress(br.key, false);
+    if (br.done) continue;
+    let active = null;
+    for (let j = 0; j < tasks.list.length; j++) {
+      const tk = tasks.list[j];
+      if (!tk.done && ((tk.corridor && tk.corridor.bridgeKey === br.key) || br.pts.some(p => p.x === tk.x && p.y === tk.y))) {
+        active = tk;
+        break;
+      }
+    }
+    if (active) {
+      if ((active.blockedCount || 0) >= 3 &&
+          (walkable(active.x + 1, active.y) || walkable(active.x - 1, active.y) ||
+           walkable(active.x, active.y + 1) || walkable(active.x, active.y - 1))) {
+        active.blockedCount = 0;
+        bumpTaskVer();
+      }
+    } else {
+      advanceBridgeCorridor({ pts: br.pts, idx: 1, bridgeKey: br.key, remain: br.pts.length - 1 }, br.fromX, br.fromY, null);
+    }
   }
 }

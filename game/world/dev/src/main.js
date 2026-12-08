@@ -232,6 +232,7 @@
     updateActivity(realDt);
     updateMinimap(realDt);
     updateAtlas(realDt);
+    updateTour(realDt);
     // 死亡广播 8 秒自动收起（真实秒，与倍速无关）
     if (deathBcd > 0) {
       deathBcd -= realDt;
@@ -246,7 +247,8 @@
   // ---- HUD 与世界纪事（支持五分类筛选 + 坐标/地名一键飞达 + 季节徽记） ----
   const hud = {
     pop: el("stat-pop"), food: el("stat-food"), houses: el("stat-houses"),
-    date: el("stat-date"), season: el("stat-season"), clock: el("stat-clock"), logs: el("logs"),
+    date: el("stat-date"), season: el("stat-season"), weather: el("stat-weather"),
+    clock: el("stat-clock"), logs: el("logs"),
     build: el("build-id"), era: el("stat-era"),
     rate: el("stat-rate"), rateBox: el("rate-box"),
   };
@@ -256,10 +258,10 @@
 
   // 纪事分类判定（纯观察层派生，不触碰 world.logs 数据结构）
   const _LOG_CAT_RE = {
-    city: /粮仓|新居|农田|咖啡田|木桥|大桥|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席/,
+    city: /粮仓|新居|农田|咖啡田|木桥|大桥|合龙|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|学堂|纪功碑|纪念碑|丰碑|灯会|天灯|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席/,
     explore: /探险|探索|未知|命名|渡海|航海|扬帆|靠岸|救援船|渔船|商船|边疆|原住民|河流|新地/,
-    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|灌溉|一只年迈的|立春|立夏|立秋|立冬/,
-    life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|转职|挨饿|饥荒|挚友/,
+    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临/,
+    life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|转职|挨饿|饥荒|挚友|启蒙|百工技艺/,
   };
   function matchLogCat(text, cat) {
     if (cat === "all" || !_LOG_CAT_RE[cat]) return true;
@@ -357,6 +359,14 @@
       hud.season.textContent = (typeof SEASON_NAMES !== "undefined" && SEASON_NAMES[sk]) || "春";
       hud.season.style.color = SEASON_COLOR[sk] || "#9be07a";
     }
+    if (hud.weather) {
+      if (world.storm) { hud.weather.textContent = "🌀 台风"; hud.weather.style.color = "#8fb4ff"; }
+      else if (world.festival) { hud.weather.textContent = "🏮 灯会"; hud.weather.style.color = "#ffc868"; }
+      else if (world.rain) { hud.weather.textContent = "🌧 甘霖"; hud.weather.style.color = "#7fd2f5"; }
+      else if (world.meteor) { hud.weather.textContent = "🌠 流星"; hud.weather.style.color = "#ffe898"; }
+      else if (isDaytime()) { hud.weather.textContent = "☀ 晴朗"; hud.weather.style.color = "#e8d9a0"; }
+      else { hud.weather.textContent = "☾ 晴夜"; hud.weather.style.color = "#a8b8d8"; }
+    }
     hud.era.textContent = ERAS[world.era].name;
     const tod = world.timeOfDay;
     const hh = String(Math.floor(tod * 24)).padStart(2, "0");
@@ -447,7 +457,7 @@
     };
   };
 
-  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台" };
+  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑" };
   const STATE_CN = { walk: "赶路中", eat: "进食", sleep: "酣睡", work: "干活", idle: "闲逛", voyage: "航海中", drink: "喝水", play: "游玩中" };
   const SETTLE_CN = ["定居点", "村庄", "城镇", "城市"];
   const SHIP_STATE_CN = { sailing: "远航开拓中", return: "调头返航中", stranded: "补给耗尽 · 待援", rescue: "驰援送粮中", fishing: "近海捕捞中", fishingReturn: "满舱归港中", trading: "跨海商贸航行中", docked: "停泊休整" };
@@ -471,7 +481,9 @@
     }
     if (world.bonfires) for (const b of world.bonfires) if (Math.abs(b.x - s.x) + Math.abs(b.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 3;
     if (world.windmills) for (const w of world.windmills) if (Math.abs(w.x - s.x) + Math.abs(w.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
-    if (world.lighthouses) for (const l of world.lighthouses) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 4;
+    if (world.lighthouses) for (const l of world.lighthouses) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 6) score += 4;
+    if (world.academies) for (const ac of world.academies) if (Math.abs(ac.x - s.x) + Math.abs(ac.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
+    if (world.monuments) for (const mn of world.monuments) if (Math.abs(mn.x - s.x) + Math.abs(mn.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 5;
     if (world.observatories) for (const ob of world.observatories) if (Math.abs(ob.x - s.x) + Math.abs(ob.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
     return score;
   }
@@ -629,13 +641,24 @@
       const mat = isCoffee ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY;
       const pct = Math.min(100, Math.max(0, Math.floor(farm.grow / mat * 100)));
       lines.push(`作物：${isCoffee ? "咖啡豆" : "谷物"} · 成熟 ${pct}%`);
-      lines.push(`灌溉：${farm.irrigated === false ? "缺水停滞（5 格内需水）" : "水源充足"}`);
+      lines.push(`灌溉：${farm.irrigated ? "水源充足" : (world.rain ? "甘霖润泽中（免水源停滞 · ×1.12）" : "缺水停滞（5 格内需水）")}`);
       if (typeof seasonOf === "function" && SIM.SEASON_FARM) {
         const sk = seasonOf(world.time);
         const sm = SIM.SEASON_FARM[sk] || 1;
         const wm = typeof windmillNear === "function" && windmillNear(tx, ty);
         lines.push(`节令：${(SEASON_NAMES && SEASON_NAMES[sk]) || "春"}季 ×${sm}${wm ? ` · 风车惠农 ×${SIM.WINDMILL_FARM_FAST}${!isCoffee ? " (+1粮)" : ""}` : ""}`);
       }
+    } else if (t === T.BRIDGE) {
+      const br = typeof bridgeInfoAt === "function" ? bridgeInfoAt(tx, ty) : null;
+      if (br) {
+        lines.push(`跨海大桥：「${escHtml(br.fromName || "此岸")}」↔「${escHtml(br.toName || "彼岸")}」`);
+        lines.push(br.done
+          ? `工程状态：全线已合龙贯通（共 ${br.total || br.built} 跨）`
+          : `架设进度：已铺 ${br.built || 0} / ${br.total || "?"} 跨`);
+      } else {
+        lines.push("水上木栈桥 · 船只可从桥下穿行");
+      }
+      lines.push("桥面畅行：居民步行过桥移速 +12%");
     } else if (t === T.BONFIRE) {
       lines.push(`地标 · 聚落繁荣 +3`);
       lines.push(`暖意光环：${SIM.BONFIRE_R} 格内夜间心情 +${SIM.BONFIRE_MOOD}/s · 精力消耗 ×${SIM.BONFIRE_ENERGY_FACTOR}`);
@@ -645,6 +668,13 @@
     } else if (t === T.WINDMILL) {
       lines.push(`农业地标 · 聚落繁荣 +4`);
       lines.push(`磨坊风翼：${SIM.WINDMILL_R} 格内农田成熟 ×${SIM.WINDMILL_FARM_FAST} · 谷物收成 +${SIM.WINDMILL_YIELD_BONUS}`);
+    } else if (t === T.ACADEMY) {
+      lines.push(`文化地标 · 聚落繁荣 +4`);
+      lines.push(`传道授业：${SIM.ACADEMY_R} 格内百工技艺成长 ×${SIM.SKILL_ACADEMY_MUL} · 孩童与闲暇居民研习启蒙`);
+    } else if (t === T.MONUMENT) {
+      const mn = (world.monuments || []).find(m => m.x === tx && m.y === ty);
+      lines.push(mn && mn.title ? `铭文：${escHtml(mn.title)}` : "文明纪功碑 · 聚落繁荣 +5");
+      lines.push(`先民荣光：${SIM.MONUMENT_R} 格内居民心情衰减 ×${SIM.MONUMENT_DECAY_FACTOR}`);
     } else if (t === T.OBSERVATORY) {
       lines.push(`文明奇观 · 聚落繁荣 +8（全域唯一）`);
       lines.push(`观星穹顶：探险视野 +${SIM.OBSERVATORY_REVEAL_BONUS} 格 · 流星夜观星回甘 ×${SIM.OBSERVATORY_METEOR_MUL}`);
@@ -730,6 +760,8 @@
       (a.cheerT || 0) > 0 ? "尽兴而归" : "",
       a.friendNear ? "挚友同行" : "",
       a.bonfireNear && !isDaytime() ? "篝火夜话" : "",
+      a.academyNear ? "学堂耳濡" : "",
+      a.monumentNear ? "丰碑荣光" : "",
       a.rescuing && a.rescuing.carriedBy === a ? (CREATURE_META[a.rescuing.type] ? "搬运" + CREATURE_META[a.rescuing.type].name : "搬运动物") : "",
       a.mount ? "骑乘中" : "",
     ].filter(Boolean);
@@ -741,7 +773,10 @@
       bar("精力", a.energy, enC) +
       (a.mood == null ? "" : bar("心情", a.mood, moodC)) +
       `</div>`;
-    const traits = [diligenceTier(a.diligence), HOBBY_CN[a.hobby] || "随遇而安"].join(" · ");
+    const skv = a.skill || 0;
+    const skTier = skv >= 0.85 ? "★宗师" : skv >= 0.55 ? "★巧匠" : skv >= 0.25 ? "熟手" : "学徒";
+    const skBonus = skv >= 0.03 ? ` (+${Math.round(skv * (SIM.SKILL_MAX_BONUS || 0.35) * 100)}%工效)` : "";
+    const traits = [diligenceTier(a.diligence), HOBBY_CN[a.hobby] || "随遇而安", `技艺·${skTier}${skBonus}`].join(" · ");
     let favK = null, favT = -1, favH = false;
     if (a.joyProfile && SIM.JOY_KEYS) {
       const hobbyJoy = { explore: "explore", homebody: "home", animal: "animal", fishing: "fish" };
@@ -1153,6 +1188,33 @@
       minimapCtx.drawImage(chunkThumb(cx, cy, c), dx, dy, cs + 0.4, cs + 0.4);
     }
 
+    // 跨海大桥金线标绘（v0.10.0：已合龙亮金实线，架设中柔金轨迹）
+    if (world.bridges && world.bridges.length) {
+      for (let bi = 0; bi < world.bridges.length; bi++) {
+        const br = world.bridges[bi];
+        if (!br.pts || br.pts.length < 2) continue;
+        minimapCtx.strokeStyle = br.done ? "#e6bd6a" : "rgba(230,189,106,0.48)";
+        minimapCtx.lineWidth = Math.max(1, Math.min(2, scale * 1.1));
+        minimapCtx.beginPath();
+        minimapCtx.moveTo(ox + (br.pts[0].x + 0.5 - minX) * scale, oy + (br.pts[0].y + 0.5 - minY) * scale);
+        for (let pi = 1; pi < br.pts.length; pi++) {
+          minimapCtx.lineTo(ox + (br.pts[pi].x + 0.5 - minX) * scale, oy + (br.pts[pi].y + 0.5 - minY) * scale);
+        }
+        minimapCtx.stroke();
+      }
+    }
+
+    // 岁时庆典灯火光圈（v0.10.0）
+    if (world.festival) {
+      const fx = ox + (world.festival.x - minX) * scale;
+      const fy = oy + (world.festival.y - minY) * scale;
+      minimapCtx.strokeStyle = "rgba(255,204,96,0.85)";
+      minimapCtx.lineWidth = 1.2;
+      minimapCtx.beginPath();
+      minimapCtx.arc(fx, fy, Math.max(3.5, 14 * scale), 0, 7);
+      minimapCtx.stroke();
+    }
+
     // 台风警示圈
     if (world.storm) {
       const sx = ox + (world.storm.x - minX) * scale;
@@ -1374,11 +1436,25 @@
     if (atlasKpis) {
       const sk = typeof seasonOf === "function" ? seasonOf(world.time) : "spring";
       const sName = (typeof SEASON_NAMES !== "undefined" && SEASON_NAMES[sk]) || "春";
+      const brDone = (world.bridges || []).filter(b => b.done).length;
       atlasKpis.innerHTML =
         `<div class="atlas-kpi"><div class="ak-lab">总人口</div><div class="ak-val">${alive.length}</div><div class="ak-sub">挚友羁绊 ${bondPairs} 对</div></div>` +
         `<div class="atlas-kpi"><div class="ak-lab">全境存粮</div><div class="ak-val" style="color:#7ad08a">${curFood}</div><div class="ak-sub">佳酿饮品 ${curDrinks} 份</div></div>` +
-        `<div class="atlas-kpi"><div class="ak-lab">平均心情</div><div class="ak-val" style="color:#7ab8ff">${avgMood}</div><div class="ak-sub">当前节令：${sName}季</div></div>` +
-        `<div class="atlas-kpi"><div class="ak-lab">定居聚落</div><div class="ak-val" style="color:#f0a060">${world.settlements.length}</div><div class="ak-sub">海上商贸 ${world.tradeCount || 0} 航次</div></div>`;
+        `<div class="atlas-kpi"><div class="ak-lab">平均心情</div><div class="ak-val" style="color:#7ab8ff">${avgMood}</div><div class="ak-sub">${sName}季 · 庆典 ${world.festivalCount || 0} 次</div></div>` +
+        `<div class="atlas-kpi"><div class="ak-lab">定居聚落</div><div class="ak-val" style="color:#f0a060">${world.settlements.length}</div><div class="ak-sub">跨海桥 ${brDone} 座 · 海贸 ${world.tradeCount || 0} 次</div></div>`;
+    }
+    const atlasJobsEl = el("atlas-jobs");
+    if (atlasJobsEl) {
+      const jc = {};
+      for (const a of alive) jc[a.job] = (jc[a.job] || 0) + 1;
+      const JDEFS = [
+        ["farmer", "农夫", "#72c46a"], ["builder", "工匠", "#e0a858"], ["lumberjack", "伐木", "#a87848"],
+        ["miner", "采石", "#8a9bb0"], ["fisher", "渔民", "#58b2dc"], ["hunter", "猎人", "#d46a6a"], ["explorer", "探险", "#b688f0"],
+      ];
+      const tot = Math.max(1, alive.length);
+      const barSegs = JDEFS.filter(d => jc[d[0]]).map(d => `<div style="width:${(jc[d[0]] / tot * 100).toFixed(1)}%;background:${d[2]}" title="${d[1]} ${jc[d[0]]}人"></div>`).join("");
+      const legSegs = JDEFS.filter(d => jc[d[0]]).map(d => `<span><i style="background:${d[2]}"></i>${d[1]} ${jc[d[0]]}</span>`).join("");
+      atlasJobsEl.innerHTML = `<div class="aj-bar">${barSegs}</div><div class="aj-leg">${legSegs || "暂无在世居民"}</div>`;
     }
     renderAtlasChart(pts);
     if (!atlasList) return;
@@ -1388,13 +1464,25 @@
         if (arr && arr.length) {
           for (const w of arr) {
             const st = settleOf(w.x, w.y);
-            cards.push(`<div class="atlas-card clickable" data-atile="1" data-fx="${w.x}" data-fy="${w.y}"><div><div class="ac-title">${badge} ${title}</div><div class="ac-desc">${st ? escHtml(st.name) : "边疆"} · (${w.x}, ${w.y})</div></div><span class="ac-go">飞往 ⌖</span></div>`);
+            const sub = w.title ? `${escHtml(w.title)} · (${w.x}, ${w.y})` : `${st ? escHtml(st.name) : "边疆"} · (${w.x}, ${w.y})`;
+            cards.push(`<div class="atlas-card clickable" data-atile="1" data-fx="${w.x}" data-fy="${w.y}"><div><div class="ac-title">${badge} ${title}</div><div class="ac-desc">${sub}</div></div><span class="ac-go">飞往 ⌖</span></div>`);
           }
         } else {
           cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">${badge} ${title}（未建成）</div><div class="ac-desc">${unlockHint}</div></div></div>`);
         }
       };
+      if (world.bridges && world.bridges.length) {
+        for (const br of world.bridges) {
+          const mid = br.pts && br.pts.length ? br.pts[br.pts.length >> 1] : { x: br.fromX, y: br.fromY };
+          const stTxt = br.done ? `全线合龙贯通（${br.total || br.built} 跨）` : `施工推进中（${br.built || 0}/${br.total || "?"} 跨）`;
+          cards.push(`<div class="atlas-card clickable" data-atile="1" data-fx="${mid.x}" data-fy="${mid.y}"><div><div class="ac-title">🌉 「${escHtml(br.fromName || "此岸")}」↔「${escHtml(br.toName || "彼岸")}」跨海大桥</div><div class="ac-desc">${stTxt} · (${mid.x}, ${mid.y})</div></div><span class="ac-go">飞往 ⌖</span></div>`);
+        }
+      } else {
+        cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">🌉 跨海大桥（未立项）</div><div class="ac-desc">城邦时代（L2 城镇）邻近已命名岛屿（中心距 ≤68）自动选线架设</div></div></div>`);
+      }
       addW(world.observatories, "星象台奇观", "文明时代（L3 城市）且人口 ≥28 自动规划", "🔭");
+      addW(world.monuments, "文明纪功碑", "城邦时代（L2 城镇）且人口 ≥24 自动树立", "🏛");
+      addW(world.academies, "弦歌学堂", "城邦时代（L1 村庄以上）且人口 ≥14 自动兴建", "📜");
       addW(world.parks, "游乐园奇观", "文明时代（L3 城市）且人口 ≥16 自动规划", "🎡");
       addW(world.lighthouses, "海岸灯塔", "城邦时代（L2 城镇）沿海聚落人口 ≥18", "🗼");
       addW(world.windmills, "风车磨坊", "城邦时代（L2 城镇）农耕聚落人口 ≥16", "🌾");
@@ -1431,13 +1519,20 @@
         cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">尚未发现珍稀幻兽与深海巨鲸</div><div class="ac-desc">随着探索者点亮更多远方岛屿与深海，独角兽、凤凰、人鱼、锦鲤与巨鲸将陆续现身</div></div></div>`);
       }
     } else {
-      const elders = alive.slice().sort((a, b) => b.age - a.age).slice(0, 6);
+      const masters = alive.filter(a => (a.skill || 0) >= 0.55).sort((a, b) => (b.skill || 0) - (a.skill || 0)).slice(0, 4);
+      for (const a of masters) {
+        const place = agentPlaceLabel(a);
+        const tier = (a.skill || 0) >= 0.85 ? "百工宗师" : "巧匠名家";
+        const pct = Math.round((a.skill || 0) * (SIM.SKILL_MAX_BONUS || 0.35) * 100);
+        cards.push(`<div class="atlas-card clickable" data-aid="${a.id}"><div><div class="ac-title">★ ${escHtml(a.name)} · ${tier}</div><div class="ac-desc">${JOBS_CN[a.job] || a.job}（+${pct}%工效）· ${escHtml(place)}</div></div><span class="ac-go">查看 ⌖</span></div>`);
+      }
+      const elders = alive.slice().sort((a, b) => b.age - a.age).slice(0, 5);
       for (const a of elders) {
         const place = agentPlaceLabel(a);
         cards.push(`<div class="atlas-card clickable" data-aid="${a.id}"><div><div class="ac-title">👑 ${escHtml(a.name)} · ${Math.floor(a.age)} 岁</div><div class="ac-desc">${JOBS_CN[a.job] || a.job} · ${escHtml(place)}${a.friend && !a.friend.dead ? ` · 挚友 ${escHtml(a.friend.name)}` : ""}</div></div><span class="ac-go">查看 ⌖</span></div>`);
       }
       for (const a of alive) {
-        if (cards.length >= 12) break;
+        if (cards.length >= 14) break;
         if (a.friend && !a.friend.dead && a.id < a.friend.id) {
           cards.push(`<div class="atlas-card clickable" data-aid="${a.id}"><div><div class="ac-title">♥ ${escHtml(a.name)} & ${escHtml(a.friend.name)}</div><div class="ac-desc">挚友羁绊 · ${a.friendNear ? "正在并肩同行" : "各自忙碌中"}</div></div><span class="ac-go">查看 ⌖</span></div>`);
         }
@@ -1540,6 +1635,60 @@
     if (m && !m.classList.contains("hidden")) closeModal("changelog-modal"); else openModal("changelog-modal");
   });
 
+  // ---- 焦点镜头自动巡礼（v0.10.0：T 键或顶栏按钮，零世界干预纯观察视角轮播） ----
+  var tourMode = false, tourIdx = 0, tourCd = 0;
+  const tourBtn = el("tour-btn");
+  function collectTourSpots() {
+    const spots = [];
+    if (world.festival) spots.push({ kind: "tile", x: world.festival.x, y: world.festival.y });
+    for (const br of (world.bridges || [])) {
+      if (br.pts && br.pts.length) {
+        const m = br.pts[br.pts.length >> 1];
+        spots.push({ kind: "tile", x: m.x, y: m.y });
+      }
+    }
+    for (const sh of world.ships) if (sh.state !== "docked") spots.push({ kind: "ship", ref: sh });
+    for (const arr of [world.observatories, world.monuments, world.academies, world.parks, world.lighthouses]) {
+      if (arr) for (const w of arr) spots.push({ kind: "tile", x: w.x, y: w.y });
+    }
+    for (const a of agents) {
+      if (!a.dead && ((a.skill || 0) >= 0.55 || a.job === "explorer")) { spots.push({ kind: "agent", ref: a }); if (spots.length > 18) break; }
+    }
+    for (const c of creatures) if (!c.dead && (CREATURE_META[c.type].rare || c.type === "whale")) spots.push({ kind: "creat", ref: c });
+    for (const s of world.settlements) spots.push({ kind: "tile", x: s.x, y: s.y });
+    return spots;
+  }
+  function stepTourSpot() {
+    if (!tourMode) return;
+    const spots = collectTourSpots();
+    if (!spots.length) return;
+    const sp = spots[tourIdx % spots.length];
+    tourIdx = (tourIdx + 1) % Math.max(1, spots.length);
+    if (sp.kind === "agent" && !sp.ref.dead) { focusAgent(sp.ref); followMode = true; syncFollowBtn(); }
+    else if (sp.kind === "ship") { selectedAgent = null; selectedCreature = null; selectedShip = sp.ref; flyTo(sp.ref.x, sp.ref.y); followMode = true; syncFollowBtn(); }
+    else if (sp.kind === "creat" && !sp.ref.dead) { selectedAgent = null; selectedShip = null; selectedCreature = sp.ref; flyTo(sp.ref.x, sp.ref.y); followMode = true; syncFollowBtn(); }
+    else { clearSelection(); flyTo(sp.x + 0.5, sp.y + 0.5); }
+  }
+  function updateTour(dt) {
+    if (!tourMode) return;
+    tourCd -= dt;
+    if (tourCd <= 0) { tourCd = 8.5; stepTourSpot(); }
+  }
+  function setTourMode(on) {
+    tourMode = !!on;
+    if (tourBtn) {
+      tourBtn.classList.toggle("active", tourMode);
+      tourBtn.textContent = tourMode ? "🎬 巡礼中" : "🎬 巡礼";
+    }
+    if (tourMode) {
+      tourCd = 8.5;
+      stepTourSpot();
+    }
+  }
+  if (tourBtn) tourBtn.addEventListener("click", () => { sfx.play("click"); setTourMode(!tourMode); });
+  canvas.addEventListener("pointerdown", () => { if (tourMode) setTourMode(false); });
+  if (minimapCv) minimapCv.addEventListener("pointerdown", () => { if (tourMode) setTourMode(false); });
+
   // ---- 全局键盘快捷键（输入框内打字时自动屏蔽单键快捷键，Esc 智能逐层退出） ----
   window.addEventListener("keydown", e => {
     const tag = e.target && e.target.tagName;
@@ -1558,6 +1707,7 @@
         const m = el(mid);
         if (m && !m.classList.contains("hidden")) { closeModal(mid); return; }
       }
+      if (tourMode) { setTourMode(false); return; }
       if (zenMode) { setZenMode(false); return; }
       if (deathBox && !deathBox.classList.contains("hidden")) { deathBox.classList.add("hidden"); deathBcd = 0; return; }
       if (!infoPanel.classList.contains("hidden")) { clearSelection(); return; }
@@ -1575,6 +1725,11 @@
       if (atlasModal && !atlasModal.classList.contains("hidden")) closeModal("atlas-modal"); else openModal("atlas-modal");
       return;
     }
+    if (e.key === "t" || e.key === "T") {
+      sfx.play("click");
+      setTourMode(!tourMode);
+      return;
+    }
     if (e.key === "v" || e.key === "V") {
       sfx.play("click");
       setZenMode(!zenMode);
@@ -1589,6 +1744,7 @@
       return;
     }
     if (e.key === "h" || e.key === "H" || e.key === "0") {
+      if (tourMode) setTourMode(false);
       flyHome();
     }
   });

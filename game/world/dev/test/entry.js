@@ -231,10 +231,13 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
     nTopics: DEMO_TOPICS.length,
     hasSeasons: DEMO_TOPICS.some(t => t.id === "seasons"),
     hasWonders: DEMO_TOPICS.some(t => t.id === "wonders"),
+    hasCulture: DEMO_TOPICS.some(t => t.id === "culture"),
   })`, entryCtx);
-  assert(/^v\d+\.\d+(\.\d+)?$/.test(v9Info.build) && v9Info.build >= "v0.9.0" &&
-    v9Info.nTopics >= 17 && v9Info.hasSeasons && v9Info.hasWonders,
-    "BUILD_ID=" + v9Info.build + "（≥v0.9.0）且机制演示扩充至 17 主题（含 seasons/wonders）（v0.9.0）");
+  const verParts = String(v9Info.build || "").replace(/^v/, "").split(".").map(Number);
+  const verOk = verParts.length >= 2 && (verParts[0] > 0 || verParts[1] >= 10);
+  assert(/^v\d+\.\d+(\.\d+)?$/.test(v9Info.build) && verOk &&
+    v9Info.nTopics >= 18 && v9Info.hasSeasons && v9Info.hasWonders && v9Info.hasCulture,
+    "BUILD_ID=" + v9Info.build + "（≥v0.10.0）且机制演示扩充至 18 主题（含 seasons/wonders/culture）（v0.10.0）");
 
   let uiOk = true, uiErr = "";
   try {
@@ -252,11 +255,18 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
     const zenExit = docStub.getElementById("zen-exit");
     if (zenBtn._listeners.click) zenBtn._listeners.click();
     if (zenExit._listeners.click) zenExit._listeners.click();
+    const tourBtn = docStub.getElementById("tour-btn");
+    if (tourBtn && tourBtn._listeners.click) {
+      tourBtn._listeners.click();
+      tourBtn._listeners.click();
+    }
   } catch (e) { uiOk = false; uiErr = e.message; }
   const kpiHtml = docStub.getElementById("atlas-kpis").innerHTML;
+  const jobsHtml = docStub.getElementById("atlas-jobs").innerHTML;
   const listHtml = docStub.getElementById("atlas-list").innerHTML;
-  assert(uiOk && kpiHtml.includes("总人口") && kpiHtml.includes("海上商贸") && listHtml.includes("星象台奇观"),
-    "世界图鉴弹窗打开渲染 KPI/趋势图/奇观名录与沉浸模式开关无异常（v0.9.0）" + (uiErr ? "（" + uiErr + "）" : ""));
+  assert(uiOk && kpiHtml.includes("总人口") && kpiHtml.includes("跨海桥") && jobsHtml.includes("aj-bar") &&
+    listHtml.includes("跨海大桥") && listHtml.includes("弦歌学堂") && listHtml.includes("文明纪功碑"),
+    "世界图鉴（含跨海大桥/学堂/纪功碑/职业条）、沉浸模式与镜头巡礼开关无异常（v0.10.0）" + (uiErr ? "（" + uiErr + "）" : ""));
 }
 
 process.exitCode = failed ? 1 : 0;

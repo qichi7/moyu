@@ -340,6 +340,70 @@ if (!pairA) { assert(true, "场景D：地理不满足（无沿岸构造点），
       "场景E：商船抵达紧缺港卸货入库（库存 10→" + ensureStock(sDst).food + "，tradeCount=" + world.tradeCount + "，v0.9.0）");
   }
 }
+
+// ---- 场景 F：斜向跨海大桥四连通选线、跨越沙洲、清障合龙、桥工接力与断链自愈（v0.10.0）----
+{
+  for (let y = 232; y <= 270; y++) for (let x = 232; x <= 274; x++) setTile(x, y, T.DEEP);
+  const islNW = { x: 240, y: 242, r: 4, name: "云栖西屿", claimed: true };
+  const islSE = { x: 260, y: 254, r: 4, name: "云栖东屿", claimed: true };
+  for (const isl of [islNW, islSE]) {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const d = Math.hypot(dx, dy);
+      if (d <= 3.6) setTile(isl.x + dx, isl.y + dy, T.GRASS);
+      else if (d <= 4.6) setTile(isl.x + dx, isl.y + dy, T.WATER);
+    }
+  }
+  world.islands.push(islNW, islSE);
+  world.settlements.forEach(s => { ensureStock(s).wood = 400; });
+  jointStockDirty();
+  const kDiag = islNW.x + "," + islNW.y + "|" + islSE.x + "," + islSE.y;
+  const planRes = planCrossSeaBridge(islNW, islSE, kDiag);
+  const br = (world.bridges || []).find(b => b.key === kDiag);
+  assert(planRes === "planned" && !!br && br.pts.length > 6, "场景F：斜向异轴双岛成功立项跨海大桥（跨数=" + (br ? br.total : 0) + "）");
+  let all4Conn = !!br;
+  if (br) {
+    for (let i = 1; i < br.pts.length; i++) {
+      if (Math.abs(br.pts[i].x - br.pts[i - 1].x) + Math.abs(br.pts[i].y - br.pts[i - 1].y) !== 1) { all4Conn = false; break; }
+    }
+  }
+  assert(all4Conn, "场景F：跨海大桥点列 100% 严格四连通（零 45° 斜角断路）");
+  if (br) {
+    // 在桥线中段放置海中沙洲（T.SAND），对岸登陆前放置挡路树林（T.TREE），测试跨沙洲与清障不断链
+    const midP = br.pts[Math.floor(br.pts.length / 2)];
+    const endPrev = br.pts[br.pts.length - 2];
+    setTile(midP.x, midP.y, T.SAND);
+    setTile(endPrev.x, endPrev.y, T.TREE);
+    const worker = spawnAgent(br.fromX, br.fromY, false);
+    worker.job = "builder"; worker.thinkCd = 0.2; worker.energy = 100; worker.hunger = 95; worker.thirst = 95;
+    // 验证桥工接力：首格完工后工匠自动接手紧邻下一格 BRIDGE
+    const firstT = tasks.list.find(t => !t.done && t.corridor && t.corridor.bridgeKey === kDiag);
+    assert(!!firstT && taskJobPref(firstT) === "BUILD", "场景F：架桥任务归属工匠本职（BUILD）");
+    if (firstT) {
+      worker.task = null; worker.state = "idle";
+      tasksFinish(firstT, worker);
+      assert(!!worker.task && worker.task.type === "BRIDGE", "场景F：桥工接力生效（完工后直接接手下一节桥面）");
+      // 模拟中途意外清空任务表 → 验证 healCrossSeaBridges 自动续接断链
+      worker.abandonTask();
+      for (let i = tasks.list.length - 1; i >= 0; i--) {
+        if (tasks.list[i].corridor && tasks.list[i].corridor.bridgeKey === kDiag) tasks.list.splice(i, 1);
+      }
+      healCrossSeaBridges();
+      const healedT = tasks.list.find(t => !t.done && t.corridor && t.corridor.bridgeKey === kDiag);
+      assert(!!healedT, "场景F：断链自愈生效（healCrossSeaBridges 自动恢复下一施工点）");
+    }
+    // 推进剩余桥链（含跨越沙洲与伐除对岸挡路树木）直至全线合龙
+    for (let guard = 0; guard < 80 && !br.done; guard++) {
+      const curT = tasks.list.find(t => !t.done && t.corridor && t.corridor.bridgeKey === kDiag);
+      if (!curT) { healCrossSeaBridges(); continue; }
+      worker.task = null; worker.state = "idle"; worker.energy = 100; worker.hunger = 95; worker.thirst = 95;
+      const wasT = tileAt(curT.x, curT.y);
+      tasksFinish(curT, worker, wasT);
+    }
+    const crossPath = findPath(islNW.x, islNW.y, islSE.x, islSE.y);
+    assert(br.done && !!crossPath && !!crossPath.path, "场景F：斜向跨海大桥全线合龙贯通，两岛中心四向寻路直达（步数=" + (crossPath && crossPath.path ? crossPath.path.length : -1) + "）");
+    assert(bridgeInfoAt(br.pts[2].x, br.pts[2].y) === br, "场景F：bridgeInfoAt 精确反查所属跨海大桥工程");
+  }
+}
 `;
 
 const sandbox = { console, __failed: false };

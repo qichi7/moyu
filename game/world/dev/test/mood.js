@@ -873,6 +873,57 @@ SIM.ACCIDENT = savedAcc;   // 还原概率（后续长跑保持真实节奏）
     world.storm = oStorm;
     world.time += 61;
   }
+
+  // ---- v0.10.0：学堂百工专精、纪功碑心情平复、甘霖旱田润泽、祈福灯会与跨海桥畅行移速 ----
+  {
+    const a1 = spawnAgent(world.store.x, world.store.y, false);
+    const a2 = spawnAgent(world.store.x, world.store.y, false);
+    a1.thinkCd = 10; a2.thinkCd = 10;
+    a1.diligence = 0.5; a2.diligence = 0.5;
+    a1.skill = 0; a2.skill = 1;
+    a1.academyNear = true; a2.academyNear = false;
+    const t1 = tasksAdd({ type: "WELL", x: world.store.x + 1, y: world.store.y, need: 100 });
+    const t2 = tasksAdd({ type: "WELL", x: world.store.x + 2, y: world.store.y, need: 100 });
+    a1.task = t1; t1.workers.add(a1); a1.state = "work";
+    a2.task = t2; t2.workers.add(a2); a2.state = "work";
+    a1.doWork(1.0); a2.doWork(1.0);
+    assert(Math.abs(a1.skill - SIM.SKILL_GAIN * SIM.SKILL_ACADEMY_MUL) < 1e-6 && t2.progress > t1.progress * 1.3,
+      "v0.10.0 学堂与技艺：学堂旁熟练度成长 ×" + SIM.SKILL_ACADEMY_MUL + "，满级宗师工效 +" + Math.round(SIM.SKILL_MAX_BONUS * 100) + "%");
+    a1.abandonTask(); a2.abandonTask();
+
+    // 纪功碑光环放缓心情衰减 + 岁时灯会回甘
+    a1.hobby = "explore"; a2.hobby = "explore";
+    a1.state = "idle"; a2.state = "idle";
+    a1.mood = 70; a2.mood = 70;
+    a1.monumentNear = true; a2.monumentNear = false;
+    a1.updateMood(10, () => 1); a2.updateMood(10, () => 1);
+    assert(a1.mood > a2.mood, "v0.10.0 纪功碑光环：邻近居民心情衰减显著放缓（" + a1.mood.toFixed(2) + " > " + a2.mood.toFixed(2) + "）");
+    const mBefore = a2.mood;
+    world.festival = { t0: world.time, dur: 25, kind: "spring", city: "主城", x: Math.round(a2.x), y: Math.round(a2.y) };
+    a2.updateMood(5, () => 1);
+    world.festival = null;
+    assert(a2.mood > mBefore, "v0.10.0 祈福灯会：辖区居民享受节庆回甘（" + mBefore.toFixed(2) + " → " + a2.mood.toFixed(2) + "）");
+
+    // 甘霖春雨：缺水旱田在雨天照常生长
+    const dryFarm = { x: 999, y: 999, grow: 0, irrigated: false, waterCd: 10 };
+    world.farms.push(dryFarm);
+    world.rain = { t0: world.time, dur: 30 };
+    farmTick(2.0);
+    world.rain = null;
+    world.farms.pop();
+    assert(dryFarm.grow > 0, "v0.10.0 甘霖春雨：远离水源的旱田在雨中获天然滋润继续生长（grow=" + dryFarm.grow.toFixed(2) + "）");
+
+    // 跨海桥面畅行移速 +12%
+    const bx = world.store.x + 8, by = world.store.y + 8;
+    const origT = tileAt(bx, by);
+    setTile(bx, by, T.BRIDGE);
+    a1.x = bx + 0.1; a1.y = by + 0.5; a1.speed = 1.0; a1.drunkT = 0; a1.mount = null; a1.stormNear = false;
+    a1.path = [{ x: bx + 1, y: by }]; a1.pi = 0;
+    a1.stepAlong(0.5);
+    setTile(bx, by, origT);
+    assert(Math.abs((a1.x - (bx + 0.1)) - 0.56) < 1e-6, "v0.10.0 桥面畅行：木桥格通行步幅 ×1.12 生效（位移=" + (a1.x - (bx + 0.1)).toFixed(3) + "）");
+    a1.dead = true; a2.dead = true;
+  }
 }
 
 console.log("---- mood.js 断言结束 ----");

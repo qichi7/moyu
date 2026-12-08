@@ -274,6 +274,9 @@ class Agent {
     this.friendId = null;
     this.bonfireNear = false;
     this.friendNear = false;
+    this.skill = 0;                        // 技艺专精（v0.10.0：0~1，劳作与学堂研习积累，最高 +35% 工效）
+    this.academyNear = false;
+    this.monumentNear = false;
     // 随身背包（冻结契约 v0.4.1）：10 个物理槽位装任意东西（slot = { item, n, haul? }，全空起步）
     this.pack = new Array(10).fill(null);
     this.face = "down";                    // 朝向：up/down/left/right（移动按实际位移更新，开工面向任务格）
@@ -305,20 +308,29 @@ class Agent {
       return;
     }
 
-    // 被动点亮（v0.9.1）：所有人类单位（各职业/原住民/骑乘/孩童）到达已点亮区边缘时，立即点亮毗邻虚空，
-    // 且取整统一 Math.floor（修复正负半格偏移漏探西北侧虚空），点亮斑块必覆盖脚下格确保全图单一 4-连通
+    // 被动点亮（v0.9.1+v0.10.0 内陆静驻缓存）：所有人类单位到达已点亮区边缘时立即点亮毗邻虚空；
+    // 若 8 邻已全点亮且地图版本未变，原地驻留时跳过 8 邻重扫
     const px = Math.floor(this.x), py = Math.floor(this.y);
     this.litCd = (this.litCd || 0) - dt;
     if (px !== this._litX || py !== this._litY || this.litCd <= 0) {
+      const skipInner = (px === this._litX && py === this._litY && this._litAll8 && this._litVer === _tileEditVer);
       this._litX = px; this._litY = py;
       this.litCd = 0.5;
-      if (tileAt(px, py) !== T.VOID) {
-        for (let i = 0; i < 8; i++) {
-          const dx = _LIT_DIR8[i][0], dy = _LIT_DIR8[i][1];
-          if (tileAt(px + dx, py + dy) === T.VOID) {
-            revealArea(px + dx, py + dy, 7);
-            break;
+      if (!skipInner) {
+        if (tileAt(px, py) !== T.VOID) {
+          let hitVoid = false;
+          for (let i = 0; i < 8; i++) {
+            const dx = _LIT_DIR8[i][0], dy = _LIT_DIR8[i][1];
+            if (tileAt(px + dx, py + dy) === T.VOID) {
+              revealArea(px + dx, py + dy, 7);
+              hitVoid = true;
+              break;
+            }
           }
+          this._litAll8 = !hitVoid;
+          this._litVer = _tileEditVer;
+        } else {
+          this._litAll8 = false;
         }
       }
     }
@@ -501,6 +513,9 @@ class Agent {
     const bfEnergyMul = (!isDaytime() && this.bonfireNear && this.thinkCd < 1000) ? (SIM.BONFIRE_ENERGY_FACTOR || 0.78) : 1;
     if (this.state !== "sleep") this.energy -= SIM.ENERGY_DECAY * stMul(SIM.STATE_ENERGY) * (this.coffeeT > 0 ? SIM.COFFEE_ENERGY_FACTOR : 1) * bfEnergyMul * dt;
     this.thirst = Math.max(0, this.thirst - SIM.THIRST_DECAY * stMul(SIM.STATE_THIRST) * dt);
+    if (world.rain && this.thinkCd < 1000 && this.state !== "sleep") {
+      this.thirst = Math.min(100, this.thirst + (SIM.RAIN_THIRST_RELIEF || 0.08) * dt);
+    }
     this.updateMood(dt, stMul);
 
     // 饮品效果计时：醉酒/咖啡因随时间消退
@@ -565,6 +580,22 @@ class Agent {
             this.friendNear = true; cand.friendNear = true;
             logThrottled(`${this.name} 与 ${cand.name} 在并肩劳作与夜话中结为挚友。`, 45);
           }
+        }
+      }
+      // 学堂传道授业与纪功碑荣光光环（v0.10.0：1s 节流，thinkCd<1000 隔离单元测试冻结样本）
+      this.academyNear = false;
+      this.monumentNear = false;
+      if (this.thinkCd < 1000) {
+        if (typeof academyNear === "function" && world.academies && world.academies.length) {
+          this.academyNear = !!academyNear(this.x, this.y, SIM.ACADEMY_R || 12);
+          if (this.academyNear && (this.age < 20 || this.state === "idle") &&
+              academyNear(this.x, this.y, SIM.ACADEMY_TEACH_R || 6)) {
+            this.skill = Math.min(1, (this.skill || 0) + (SIM.SKILL_YOUTH_GAIN || 0.004));
+            this.mood = Math.min(100, this.mood + 0.18);
+          }
+        }
+        if (typeof monumentNear === "function" && world.monuments && world.monuments.length) {
+          this.monumentNear = !!monumentNear(this.x, this.y, SIM.MONUMENT_R || 6);
         }
       }
       // 台风邻近（1s 节流缓存）：圈内的行人顶风跋涉，stepAlong 移速 ×TYPHOON_MAN
@@ -871,6 +902,7 @@ class Agent {
     }
     let decay = SIM.MOOD_DECAY * stMul(SIM.STATE_MOOD) * (this.hobby === "none" ? 0.8 : 1);
     if (this.cheerT > 0) decay *= SIM.MOOD_CHEER_FACTOR || 0.35;
+    if (this.monumentNear && this.thinkCd < 1000) decay *= SIM.MONUMENT_DECAY_FACTOR || 0.82;
     this.mood -= decay * dt;
     // 乐事回甘（v0.6.7；v0.9.0 春季赏花加成 ×SEASON_FLOWER_JOY）
     const jk = likedJoyOf(this);
@@ -882,6 +914,10 @@ class Agent {
     if (this.bloomNear && !isDaytime()) this.mood = Math.min(100, this.mood + 0.5 * dt);
     if (this.bonfireNear && !isDaytime() && this.thinkCd < 1000) this.mood = Math.min(100, this.mood + (SIM.BONFIRE_MOOD || 0.45) * dt);
     if (this.friendNear && this.thinkCd < 1000) this.mood = Math.min(100, this.mood + (SIM.FRIEND_MOOD || 0.25) * dt);
+    if (world.festival && this.thinkCd < 1000 &&
+        Math.hypot((world.festival.x || 0) - this.x, (world.festival.y || 0) - this.y) <= SIM.SETTLEMENT_RADIUS + 6) {
+      this.mood = Math.min(100, this.mood + (SIM.FESTIVAL_MOOD || 0.42) * dt);
+    }
     // 流星夜（v0.6.14；v0.9.0 星象台奇观落成后活跃居民流星观星喜悦翻倍）
     if (world.meteor && !this.sick) {
       const obsMul = (this.thinkCd < 1000 && world.observatories && world.observatories.length > 0) ? (SIM.OBSERVATORY_METEOR_MUL || 2.0) : 1;
@@ -1492,11 +1528,12 @@ class Agent {
         // 建成后 tasksFinish 沿方向续立下一格（remain 递减到 0 停，桥不无限穿海），
         // 工人跟进过桥，走到新桥头再续——细长桥线直通对岸
         const dup = tasks.list.some(k => !k.done && k.x === b.x && k.y === b.y);
-        // 同海峡只架一条桥：25 格内已有桥（在建成线）则不另起炉灶，等它建成即可通行
-        if (!dup && !nearAny(b.x, b.y, [T.BRIDGE], 25) && tasksPending("BRIDGE", true).length < 40) {
+        // 同海峡只架一条桥：25 格内已有桥则不另起炉灶，小水塘绕行不架桥；路线严格走 4-连通正交栈道杜绝 45° 斜角断链
+        if (!dup && !nearAny(b.x, b.y, [T.BRIDGE], 25) && !waterRegionSmall(b.x, b.y, 12) && tasksPending("BRIDGE", true).length < 40) {
+          const itx = Math.floor(tx), ity = Math.floor(ty);
+          const pts = buildOrthoCorridorPts(b.x, b.y, itx, ity, 36, Math.abs(ity - b.y) > Math.abs(itx - b.x));
           tasksAdd({ type: "BRIDGE", x: b.x, y: b.y,
-            corridor: { dx: Math.sign(tx - b.x) || 0, dy: Math.sign(ty - b.y) || 0,
-              remain: Math.abs(tx - b.x) + Math.abs(ty - b.y) } });
+            corridor: { pts, idx: 1, remain: Math.max(0, pts.length - 1) } });
           logThrottled(`通路受阻：(${b.x},${b.y}) 的水域挡住了去路，开始架桥。`, 15);
         }
       } else if (meta.fillable) {
@@ -1539,9 +1576,11 @@ class Agent {
     const gx = target.x + 0.5, gy = target.y + 0.5;
     const dx = gx - this.x, dy = gy - this.y;
     const dist = Math.hypot(dx, dy);
-    const step = this.speed * dt * (this.drunkT > 0 ? SIM.DRUNK_SPEED_FACTOR : 1) *
+    const footT = this.thinkCd < 1000 ? tileAt(Math.floor(this.x), Math.floor(this.y)) : 0;
+    const roadMul = (footT === T.BRIDGE || footT === T.PATH) ? 1.12 : 1;
+    const step = this.speed * dt * roadMul * (this.drunkT > 0 ? SIM.DRUNK_SPEED_FACTOR : 1) *
                  (this.mount ? SIM.RIDE_SPEED_FACTOR : 1) *
-                 (this.stormNear ? SIM.TYPHOON_MAN : 1);   // 醉酒放缓 / 骑马提速 / 台风中顶风跋涉（v0.6.15）
+                 (this.stormNear ? SIM.TYPHOON_MAN : 1);   // 石路/木桥畅行 +12% / 醉酒放缓 / 骑马提速 / 台风顶风
     if (dist <= step) {
       this.x = gx; this.y = gy;
       this.pi++;
@@ -1600,6 +1639,12 @@ class Agent {
     // （workTile(t, effort)）两条进度路径共用这一个变量，一处乘算两处生效
     const tool = taskToolOf(t);
     if (tool && packCount(this.pack, tool) > 0) effort *= SIM.PACK_TOOL_BONUS;
+    // 技艺专精与学堂研习（v0.10.0：thinkCd<1000 隔离单元测试样本；学堂旁熟练度成长翻倍，满级提速 +35%）
+    if (this.thinkCd < 1000) {
+      const gainMul = this.academyNear ? (SIM.SKILL_ACADEMY_MUL || 2.0) : 1;
+      this.skill = Math.min(1, (this.skill || 0) + (SIM.SKILL_GAIN || 0.0025) * gainMul * dt);
+      effort *= 1 + this.skill * (SIM.SKILL_MAX_BONUS || 0.35);
+    }
     // 工程资源检查：架桥耗木材、造陆耗沙土（联合库存，跨聚落汇总），不足则挂起等补给
     if (t.type === "BRIDGE" || t.type === "FILL") {
       const cost = TASK_RESOURCE_COST[t.type];
@@ -1612,8 +1657,8 @@ class Agent {
       if (t.progress >= (t.need || 0)) {
         jointConsume(res, cost[res]);   // 完工结算资源
         this.task = null;
-        tasksFinish(t);
         this.state = "idle";
+        tasksFinish(t, this);           // 传入工匠实例以支持紧邻下一节桥面的桥工接力
       }
       this.energy -= SIM.ENERGY_DECAY * dt * 0.5;
       return;

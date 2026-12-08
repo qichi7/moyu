@@ -214,6 +214,8 @@ function saveExport() {
     active: { x0: w.active.x0, y0: w.active.y0, x1: w.active.x1, y1: w.active.y1 },
     store: { x: w.store.x, y: w.store.y },
     meteor: w.meteor, meteorNext: w.meteorNext || 0, storm: w.storm,
+    rain: w.rain || null, rainNext: w.rainNext || 0,
+    festival: w.festival ? dumpPlain(w.festival) : null, festivalTag: w.festivalTag || "",
     lastBridgeHead: w.lastBridgeHead, lastBridgeDir: w.lastBridgeDir,
     rivers: w.rivers ? [...w.rivers] : null,
     foundGrid: [...w.foundGrid], litCells: [...w.litCells],
@@ -233,7 +235,11 @@ function saveExport() {
     lighthouses: (w.lighthouses || []).map(dumpPlain),
     windmills: (w.windmills || []).map(dumpPlain),
     observatories: (w.observatories || []).map(dumpPlain),
+    academies: (w.academies || []).map(dumpPlain),
+    monuments: (w.monuments || []).map(dumpPlain),
+    bridges: (w.bridges || []).map(b => Object.assign(dumpPlain(b), { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) })),
     tradeCount: w.tradeCount || 0,
+    festivalCount: w.festivalCount || 0,
     history: (w.history || []).slice(-180).map(dumpPlain),
     ships: w.ships.map(s => {
       const d = dumpPlain(s);
@@ -295,6 +301,7 @@ const _AGENT_DEFAULTS = {
   thinkCd: 0, phase: 0,   starving: false, speed: 1.7, adventure: 0.5, diligence: 0.5,
   age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null, mount: null,
   friend: null, friendId: null, bonfireNear: false, friendNear: false,
+  skill: 0, academyNear: false, monumentNear: false,
 };
 const _CREATURE_DEFAULTS = {
   dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0, phase: 0,
@@ -343,6 +350,10 @@ function saveImport(data) {
   w.meteor = data.meteor || null;
   w.meteorNext = data.meteorNext || 0;
   w.storm = data.storm || null;
+  w.rain = data.rain || null;
+  w.rainNext = data.rainNext || 0;
+  w.festival = data.festival ? Object.assign({}, data.festival) : null;
+  w.festivalTag = data.festivalTag || "";
   w.lastBridgeHead = data.lastBridgeHead || null;
   w.lastBridgeDir = data.lastBridgeDir || null;
   w.rivers = new Set(data.rivers || []);
@@ -388,22 +399,29 @@ function saveImport(data) {
   w.lighthouses = (data.lighthouses || []).map(o => Object.assign({}, o));
   w.windmills = (data.windmills || []).map(o => Object.assign({}, o));
   w.observatories = (data.observatories || []).map(o => Object.assign({}, o));
-  // 旧档兼容兜底：若存档无奇观列表但地图已有对应地标 tile，则从已生成 chunk 扫描补齐
-  if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories) {
+  w.academies = (data.academies || []).map(o => Object.assign({}, o));
+  w.monuments = (data.monuments || []).map(o => Object.assign({}, o));
+  w.bridges = (data.bridges || []).map(b => Object.assign({}, b, { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) }));
+  // 旧档兼容兜底：若存档无奇观/文化建筑列表但地图已有对应地标 tile，则从已生成 chunk 扫描补齐
+  if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories && !data.academies && !data.monuments) {
     for (const [k, c] of w.chunks) {
       if (!c.gen) continue;
       const p = k.split(",");
       const bx = (+p[0]) * CHUNK, by = (+p[1]) * CHUNK;
       for (let i = 0; i < CHUNK * CHUNK; i++) {
         const tt = c.tiles[i];
-        if (tt === T.BONFIRE) w.bonfires.push({ x: bx + (i & 31), y: by + (i >> 5) });
-        else if (tt === T.LIGHTHOUSE) w.lighthouses.push({ x: bx + (i & 31), y: by + (i >> 5) });
-        else if (tt === T.WINDMILL) w.windmills.push({ x: bx + (i & 31), y: by + (i >> 5) });
-        else if (tt === T.OBSERVATORY) w.observatories.push({ x: bx + (i & 31), y: by + (i >> 5) });
+        const tx = bx + (i & 31), ty = by + (i >> 5);
+        if (tt === T.BONFIRE) w.bonfires.push({ x: tx, y: ty });
+        else if (tt === T.LIGHTHOUSE) w.lighthouses.push({ x: tx, y: ty });
+        else if (tt === T.WINDMILL) w.windmills.push({ x: tx, y: ty });
+        else if (tt === T.OBSERVATORY) w.observatories.push({ x: tx, y: ty });
+        else if (tt === T.ACADEMY) w.academies.push({ x: tx, y: ty });
+        else if (tt === T.MONUMENT) w.monuments.push({ x: tx, y: ty, city: "古城", title: "古城纪功碑", builtAt: 0 });
       }
     }
   }
   w.tradeCount = data.tradeCount || 0;
+  w.festivalCount = data.festivalCount || 0;
   w.history = (data.history || []).map(o => Object.assign({}, o));
   w.ships = (data.ships || []).map(o => Object.assign({}, o));
 

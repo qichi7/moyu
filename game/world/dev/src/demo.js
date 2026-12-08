@@ -16,11 +16,12 @@ const STAGE_TILES = {
   b: T.BERRY, "!": T.SITE,
   m: T.MOUNTAIN, f: T.FRUIT, n: T.MOONBLOOM,   // v0.6.13：小写字符扩充（山/果树/月光花）
   "1": T.BONFIRE, "2": T.LIGHTHOUSE, "3": T.WINDMILL, "4": T.OBSERVATORY, // v0.9.0 地标奇观
+  "5": T.ACADEMY, "6": T.MONUMENT, // v0.10.0 学堂与纪功碑
 };
 // 底锚建筑（16×24~28 向上探出）走 buildingSprite/houseSprite；其余走 tileSprite；水走 waterSprite 动画
 const STAGE_BUILDINGS = new Set([T.HOUSE, T.WELL, T.BREWERY, T.PRESS, T.ROASTERY,
   T.PAVILION, T.THEATER, T.ARENA, T.PARK_GATE, T.FERRIS, T.CAROUSEL, T.COASTER,
-  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY]);
+  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY, T.ACADEMY, T.MONUMENT]);
 
 // ---- 绘制小工具 ----
 function dBar2(g, x, y, w, h, ratio, color, label) {
@@ -108,7 +109,7 @@ function animKeys(anim, t) {
   const f2 = Math.floor(t * 6) % 2;
   switch (anim) {
     case "walk": return { body: f2 ? "walk2" : "walk1", legs: f2 ? "walk2" : "walk1" };
-    case "work": return { body: f2 ? "work2" : "work1", legs: "stand" };
+    case "work": return { body: f2 ? "hammer2" : "hammer1", legs: "stand" };
     case "drink": return { body: f2 ? "drink2" : "drink1", legs: "stand" };
     case "eat": return { body: f2 ? "eat2" : "eat1", legs: "stand" };
     case "cheer": return { body: f2 ? "drink2" : "drink1", legs: "stand" };
@@ -152,10 +153,20 @@ function dStage(g, W, H, st, t, actors, fxs) {
     if (t < f.t0 || t > f.t1) continue;
     const at = f.at || [0, 0];
     if (f.type === "bridge") {
-      const n = Math.min(f.to[0] - f.from[0], Math.floor((t - f.t0) / (f.interval || 0.7)) + 1);
+      const pts = f.pts || (() => { const a = []; for (let x = f.from[0]; x <= f.to[0]; x++) a.push([x, f.from[1]]); return a; })();
+      const n = Math.min(pts.length - 1, Math.floor((t - f.t0) / (f.interval || 0.5)));
       for (let i = 0; i <= n; i++) {
-        const bx = ox + (f.from[0] + i) * cell, by = oy + f.from[1] * cell;
-        g.drawImage(tileSprite(T.BRIDGE, 2, 0), bx, by, cell + 0.5, cell + 0.5);
+        const [gx, gy] = pts[i];
+        const bx = ox + gx * cell, by = oy + gy * cell;
+        let bm = 0;
+        const has = (tx, ty) => (tx < 7 && ty <= 5) || (tx >= 19 && ty >= 7) ||
+          pts.some((p, pi) => pi <= n && p[0] === tx && p[1] === ty);
+        if (has(gx, gy - 1)) bm |= 1;
+        if (has(gx, gy + 1)) bm |= 2;
+        if (has(gx - 1, gy)) bm |= 4;
+        if (has(gx + 1, gy)) bm |= 8;
+        const spr = typeof bridgeSprite === "function" ? bridgeSprite(bm || 12, true, ((gx + gy) & 3) === 0, true) : tileSprite(T.BRIDGE, 2, 0);
+        g.drawImage(spr, bx, by, cell + 0.5, cell + 0.5);
       }
     } else if (f.type === "building") {
       const k = Math.min(1, (t - f.t0) / 0.5);
@@ -556,38 +567,51 @@ const DEMO_TOPICS = [
     ],
   },
   {
-    id: "bridges", name: "岛际大桥", desc: "命名岛连线 · 深海架桥 · 链式贯通", dur: 13,
+    id: "bridges", name: "跨海大桥", desc: "海岸锚点 · 四连通折线栈桥 · 石墩航标与合龙", dur: 14,
     steps: [
-      { t: 0, text: "已命名的邻近岛屿（中心距 ≤50）之间，规划署会立项跨海大桥。" },
-      { t: 3, text: "沿两岛中心连线逐格架桥——浅海架桥，深海也架桥，绝不填海绕路。" },
-      { t: 8, text: "桥一格接一格生长（链式 corridor），直到踏上对岸——两岛从此陆路相通。" },
+      { t: 0, text: "已命名邻近岛屿（中心距 ≤68）自动搜寻可达的相对海岸锚点，立项跨海大桥。" },
+      { t: 3, text: "路线严格走四连通正交折线（L/Z 栈道），工匠铺完一节直接接力下一节，深海立石砌桥墩。" },
+      { t: 8.8, text: "桥栏与转角望柱四向自动拼接，夜间亮起航标灯——全线合龙后两岛居民步行畅通！" },
     ],
     stage: { rows: [
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
-      "GGGGGGGDDDDDDDDDDDDGGGGGGG",
+      "GGGGGGGWWWWDDDDDDDDDDDDDDD",
+      "GGGGGGGWWWWDDDDDDDDDDDDDDD",
+      "GGGGGGGWWWWDDDDDDDDDDDDDDD",
+      "GGGGGGGWWWWDDDDDDDDDDDDDDD",
+      "GGGGGGGWWWWDDDDDDDDDDDDDDD",
+      "GGGGGGSWWWWDDDDDDDDDDDDDDD",
+      "WWWWWWWWWWWDDDDDDDDWWWWWWW",
+      "DDDDDDDDDDDDDDDDDDWWGGGGGG",
+      "DDDDDDDDDDDDDDDDDDWWGGGGGG",
+      "DDDDDDDDDDDDDDDDDDWWGGGGGG",
+      "DDDDDDDDDDDDDDDDDDWWGGGGGG",
+      "DDDDDDDDDDDDDDDDDDWWGGGGGG",
+      "DDDDDDDDDDDDDDDDDDWWGGGGGG",
     ] },
     actors: [
-      { kind: "man", look: 4, showAt: 8.5, moves: [
-        { t0: 8.5, t1: 12, from: [3, 6], to: [22, 6] },
-        { t0: 12, t1: 13, from: [22, 6], to: [22, 6], rest: "stand" },
+      { kind: "man", look: 1, moves: [
+        { t0: 0, t1: 1.4, from: [4, 4], to: [6, 4] },
+        { t0: 1.4, t1: 5.0, from: [6, 4], to: [12, 4], anim: "work" },
+        { t0: 5.0, t1: 7.0, from: [12, 4], to: [12, 8], anim: "work" },
+        { t0: 7.0, t1: 8.6, from: [12, 8], to: [18, 8], anim: "work" },
+        { t0: 8.6, t1: 14, from: [18, 8], to: [20, 8], rest: "cheer" },
+      ] },
+      { kind: "man", look: 4, showAt: 8.8, moves: [
+        { t0: 8.8, t1: 10.6, from: [3, 4], to: [12, 4] },
+        { t0: 10.6, t1: 11.6, from: [12, 4], to: [12, 8] },
+        { t0: 11.6, t1: 13.4, from: [12, 8], to: [22, 8] },
+        { t0: 13.4, t1: 14, from: [22, 8], to: [22, 8], rest: "cheer" },
       ] },
     ],
     fx: [
-      { type: "bridge", t0: 2, t1: 8.4, from: [7, 6], to: [18, 6], interval: 0.55 },
-      { type: "label", t0: 0.2, t1: 12.8, at: [2, 1.4], text: "测试西岛", color: "#e8d9a0" },
-      { type: "label", t0: 0.2, t1: 12.8, at: [22, 1.4], text: "测试东岛", color: "#e8d9a0" },
-      { type: "label", t0: 12.2, t1: 13, at: [12.5, 4.4], text: "贯通！两岛陆路相通", color: "#6fae4e" },
+      { type: "bridge", t0: 1.4, t1: 14, interval: 0.42, pts: [
+        [7, 4], [8, 4], [9, 4], [10, 4], [11, 4], [12, 4],
+        [12, 5], [12, 6], [12, 7], [12, 8],
+        [13, 8], [14, 8], [15, 8], [16, 8], [17, 8], [18, 8],
+      ] },
+      { type: "label", t0: 0.2, t1: 13.8, at: [2.5, 1.4], text: "西北主岛", color: "#e8d9a0" },
+      { type: "label", t0: 0.2, t1: 13.8, at: [22.5, 10.8], text: "东南新岛", color: "#e8d9a0" },
+      { type: "label", t0: 8.8, t1: 13.8, at: [13, 2.4], text: "🌉 长虹卧波 · 四连通合龙贯通！", color: "#6fae4e" },
     ],
   },
   {
@@ -1066,6 +1090,67 @@ const DEMO_TOPICS = [
       { type: "reveal", t0: 13.6, t1: 16.5, at: [22, 3], r: 3.2 },
       { type: "label", t0: 13.6, t1: 16.9, at: [21.5, 2.1], text: "🔭 星象台奇观：视野 +3 · 观星 ×2", color: "#8cc8ff" },
     ],
+  },
+  {
+    id: "culture", name: "弦歌与庆典", desc: "学堂授业 / 纪功丰碑 / 甘霖润田与灯会", dur: 16,
+    steps: [
+      { t: 0, text: "城邦兴建学堂：辖区内劳作技艺熟练度成长翻倍，宗师最高可获 +35% 施工与采集效率。" },
+      { t: 4, text: "少年与闲暇居民在学堂旁耳濡目染，潜移默化精进技艺并平添愉悦。" },
+      { t: 8, text: "城镇竖立纪功碑镌刻城史铭文，荣光所及居民心境平和（心情衰减 ×0.82）；甘霖天降滋润旱田。" },
+      { t: 12, text: "每年岁首正月与金秋九月举办祈福灯会：万家放飞孔明灯，全城欢欣鼓舞！" },
+    ],
+    stage: { rows: [
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGTGGGGHGGGG5GGGGGGHGGGGTG",
+      "GGGGGGGGGGGGYGGGGGGGGGGGGG",
+      "GGGGGGGGYYYYYYYYYGGGGGGGGG",
+      "GGGGGGGGYGGGGGGGYGGGGGGGGG",
+      "GGGGFFGGYGGG6GGGYGGFFGGGGG",
+      "GGGGFFGGGGGGGGGGGGGFFGGGGG",
+      "GGGGGGGGGGGG1GGGGGGGGGGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "GGGGGGGGWWWWWWWWWWGGGGGGGG",
+      "GGGGGGGGWWWWWWWWWWGGGGGGGG",
+      "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+    ] },
+    actors: [
+      { kind: "man", look: 4, moves: [
+        { t0: 0, t1: 4, from: [5.5, 5.2], to: [5.5, 5.2], anim: "work" },
+        { t0: 4, t1: 8, from: [5.5, 5.2], to: [11.2, 5.2] },
+        { t0: 8, t1: 12, from: [11.2, 5.2], to: [11.2, 7.2] },
+        { t0: 12, t1: 16, from: [11.2, 7.2], to: [11.2, 7.2], anim: "cheer" },
+      ] },
+      { kind: "man", look: 10, sex: "f", scale: 0.72, moves: [
+        { t0: 0, t1: 7.5, from: [12, 2.3], to: [12.5, 2.3] },
+        { t0: 7.5, t1: 12, from: [12.5, 2.3], to: [13.2, 7.2] },
+        { t0: 12, t1: 16, from: [13.2, 7.2], to: [13.2, 7.2], anim: "cheer" },
+      ] },
+    ],
+    fx: [
+      { type: "label", t0: 0.4, t1: 4.2, at: [12, 0.9], text: "📜 学堂授业：技艺成长 ×2 · 工效 +35%", color: "#ffe28a" },
+      { type: "label", t0: 4.2, t1: 7.8, at: [12.5, 2.1], text: "少年研习：潜心长技 + 愉悦", color: "#9cdcff" },
+      { type: "label", t0: 8.0, t1: 11.8, at: [12, 4.2], text: "🗿 纪功碑铭文 · 🌧 甘霖润泽旱田", color: "#e8c15a" },
+      { type: "label", t0: 12.0, t1: 15.8, at: [12.2, 6.2], text: "🎊 岁时祈福灯会：天灯冉冉 · 全城同乐", color: "#ffae58" },
+      { type: "bar", t0: 0, t1: 16, at: [15, 11.2], w: 126, ratio: t => Math.min(1, 0.2 + t * 0.055), color: "#e8c15a", label: "技艺熟练度（宗师 +35%）" },
+    ],
+    hud(g, W, H, t) {
+      if (t >= 8 && t < 12) {
+        g.strokeStyle = "rgba(202,228,255,0.34)"; g.lineWidth = 1;
+        for (let i = 0; i < 18; i++) {
+          const rx = ((i * 37 + t * 80) % W), ry = ((i * 29 + t * 190) % H);
+          g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 3, ry + 11); g.stroke();
+        }
+      } else if (t >= 12) {
+        for (let i = 0; i < 7; i++) {
+          const cyc = ((t - 12) * 0.22 + i * 0.14) % 1;
+          const lx = W * (0.25 + i * 0.08) + Math.sin(t * 2 + i) * 6;
+          const ly = H * 0.72 - cyc * H * 0.56;
+          g.fillStyle = "rgba(242,148,56,0.88)"; g.fillRect(lx - 3, ly - 4, 6, 8);
+          g.fillStyle = "rgba(255,244,186,0.95)"; g.fillRect(lx - 1.5, ly - 1, 3, 4);
+        }
+      }
+    },
   },
 ];
 

@@ -34,9 +34,10 @@
   .w-pop { width: 64px; }
   .w-food { width: 78px; }
   .w-house { width: 64px; }
-  .w-date { width: 184px; }
+  .w-date { width: 236px; }
   .w-era { width: 110px; }
   .season-tag { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid #2a3448; background: #141b29; font-weight: 600; }
+  .weather-tag { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid #263146; background: #111827; color: #b8c6dc; }
   #rate-box { width: 110px; }
   #speed-ctl { display: flex; gap: 5px; }
   #zoom-ctl { display: flex; align-items: center; gap: 8px; color: #6b7688; font-size: 12px; }
@@ -232,6 +233,10 @@
   .atlas-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: #8f9ab0; margin-bottom: 5px; align-items: center; }
   .atlas-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   #atlas-cv { width: 100%; height: 156px; display: block; }
+  #atlas-jobs { background: #0d1320; border: 1px solid #222b3e; border-radius: 6px; padding: 7px 10px; margin-bottom: 10px; }
+  .aj-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #161e30; margin-bottom: 6px; }
+  .aj-leg { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11px; color: #95a2b8; }
+  .aj-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .atlas-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
   .atlas-tab {
     background: #141b2a; color: #8f9ab0; border: 1px solid #263148; border-radius: 5px;
@@ -368,7 +373,7 @@
       <span class="stat w-house"><span class="lab">房屋</span><b id="stat-houses">0</b></span>
     </span>
     <span class="grp">
-      <span class="stat w-date"><span class="lab">历法</span><b id="stat-date">1年1月</b><span id="stat-season" class="season-tag">春</span><b id="stat-clock">--:--</b></span>
+      <span class="stat w-date"><span class="lab">历法</span><b id="stat-date">1年1月</b><span id="stat-season" class="season-tag">春</span><b id="stat-clock">--:--</b><span id="stat-weather" class="weather-tag">☀ 晴</span></span>
       <span class="stat w-era"><span class="lab">时代</span><b id="stat-era">蛮荒时代</b></span>
     </span>
     <span class="grp">
@@ -404,6 +409,7 @@
     </span>
     <span class="grp">
       <button id="atlas-btn" title="世界图鉴与文明统计曲线（快捷键 G）">📊 图鉴</button>
+      <button id="tour-btn" title="自动镜头巡礼：轮播聚焦灯会、商船、巧匠、奇观与珍稀生灵（快捷键 T）">🎬 巡礼</button>
       <button id="zen-btn" title="沉浸纯享观景模式（快捷键 V）">👁 沉浸</button>
       <button id="help-btn" title="玩法教程">教程</button>
       <button id="changelog-btn" title="更新日志">日志</button>
@@ -424,9 +430,17 @@
         <span>回原点</span><span>顶栏「回原点」按钮或 H / 0 键——平滑飞回主岛</span>
         <span>暂停 / 变速</span><span>空格暂停；1/2/3/4/5 键 = 1×/2×/10×/100×/1000×；顶栏同款按钮</span>
         <span>查看一切</span><span>点击小人 / 动物 / 商船与帆船 / 奇观与地块：查看状态、四维条、挚友、背包、商船货单、奇观增益、聚落繁荣度与农田节令；选中居民行走时浮现足迹路径</span>
-        <span>图鉴统计</span><span>顶栏「📊 图鉴」或 G 键——查看人口/存粮/心情/聚落历史折线图，以及奇观、海上商船队、珍稀生灵、长寿名人的飞达名录</span>
-        <span>沉浸观景</span><span>顶栏「👁 沉浸」或 V 键——隐藏全部界面面板，壁纸级纯享观景（按 V / Esc 或右上浮钮恢复）</span>
-        <span>视角跟随</span><span>信息框「跟随视角」按钮或 F 键——相机锁定选中目标（离世时全屏讣告）；Esc 键依次关闭弹窗、信息框或沉浸模式</span>
+        <span>图鉴统计</span><span>顶栏「📊 图鉴」或 G 键——查看人口/存粮/心情/聚落历史折线图、社会职业结构分布，以及奇观地标、商船队、珍稀生灵、宗师长寿名录</span>
+        <span>镜头巡礼</span><span>顶栏「🎬 巡礼」或 T 键——纯观察者导播镜头，每 9 秒自动平滑聚焦灯会庆典、在航商船、宗师巧匠、文化奇观与珍稀生灵（任意拖拽/点击即退出）</span>
+        <span>沉浸观景</span><span>顶栏「👁 沉浸」或 V 键——隐藏全部界面面板，壁纸级纯享观景（可与镜头巡礼同开，按 V / Esc 或右上浮钮恢复）</span>
+        <span>视角跟随</span><span>信息框「跟随视角」按钮或 F 键——相机锁定选中目标（离世时全屏讣告）；Esc 键依次关闭弹窗、信息框、巡礼或沉浸模式</span>
+      </div>
+      <div class="help-sec">学堂授业、纪功丰碑与岁时灯会（v0.10.0）</div>
+      <div class="help-grid">
+        <span>学堂与技艺</span><span>城邦兴建学堂（📜）：辖区内居民劳作技艺成长翻倍，少年与闲暇居民在旁耳濡目染精进技艺；从学徒晋至宗师最高可获 +35% 建造与采集效率</span>
+        <span>纪功丰碑</span><span>城镇竖立纪功碑（🗿）：自动镌刻聚落建碑年代、人口里程碑与铭文，荣光笼罩下周边居民心情衰减放缓（×0.82）</span>
+        <span>甘霖春雨</span><span>春夏秋偶降甘霖（🌧）：斜织雨丝与涟漪润泽全岛，旱田在雨中自然灌溉并加速生长（×1.12），户外居民渴意舒缓</span>
+        <span>祈福灯会</span><span>每年岁首正月与金秋九月，存粮丰足时主城举办祈福灯会（🎊）：万家放飞孔明灯冉冉升空，全城居民欢欣鼓舞</span>
       </div>
       <div class="help-sec">四季、商贸与四大奇观（v0.9.0）</div>
       <div class="help-grid">
@@ -522,6 +536,8 @@
       <div class="cl-line"><b>v0.7.0 存档与读档</b>——顶栏「存档/读档」：世界状态藏进 PNG 图片元数据（图片即已点亮地图），读档确认覆盖后完整还原进度与随机序列；新版本兼容旧存档</div>
       <div class="cl-line"><b>v0.8.0 全景观察与引擎提速</b>——新增交互式世界微缩图（点击/拖拽跨海移镜）、居民名册实时搜索、世界纪事五分类筛选与地名坐标一键飞达、海上船只与聚落粮仓深度检视、选中居民行进路线指引；补齐晨昏金辉、夜灯与月光花柔光、航船尾迹、工坊炊烟与农田丰收闪光，并大幅提升后期百倍/千倍速模拟流畅度</div>
       <div class="cl-line"><b>v0.9.0 四季商帆 · 奇观与百态</b>——画面与玩法全面升级：新增春/夏/秋/冬四季节令循环与生态粒子（春花瓣、夏夜萤火虫、秋林红叶、冬霜浓烟）、昼夜太阳斜影投射、虚空夜空繁星与浅海珊瑚礁；新增篝火广场、海岸灯塔（夜间 360° 探照领航）、风车磨坊（四翼旋转惠农增产）与全域奇观星象台；新增城际海上商船队跨岛调配富余物资、居民挚友羁绊与微表情气泡；新增「📊 世界图鉴与统计」历史趋势图弹窗、「👁 沉浸观赏模式」（V 键）及 17 主题机制演示</div>
+      <div class="cl-line"><b>v0.9.1 疆域连通修复</b>——修复一切探索与远航飞地断连问题：人类陆上行进与全部五类船只贴边即时点亮虚空，斑块采用光滑极坐标星形域确保已点亮版图 100% 四连通</div>
+      <div class="cl-line"><b>v0.10.0 跨海通衢 · 弦歌庆典与巡礼</b>——全面重构「跨海大桥」：搜寻两岛可达海岸锚点并规划严格四连通正交折线栈道（彻底根治 45° 斜角断路与射偏）、自动跨越海中沙洲/开凿对岸林石、支持桥工接力与 30 秒工程自愈，并重绘四向自动拼接护栏望柱、深海石砌桥墩与夜航桥灯；新增文化建筑「学堂」（百工技艺从学徒晋至宗师最高提速 +35%）与「纪功碑」（镌刻城史铭文）；新增「甘霖春雨」与岁首/金秋「祈福灯会」（孔明灯升空）、顶栏天象徽章、「🎬 自动镜头巡礼」（T 键）及图鉴职业结构条</div>
     </div>
   </div>
 </div>
@@ -578,11 +594,12 @@
         </div>
         <canvas id="atlas-cv" width="700" height="156"></canvas>
       </div>
+      <div id="atlas-jobs"></div>
       <div id="atlas-tabs" class="atlas-tabs">
-        <span class="atlas-tab active" data-atab="wonders">奇观与地标</span>
+        <span class="atlas-tab active" data-atab="wonders">奇观与文化</span>
         <span class="atlas-tab" data-atab="fleet">海上商船与舰队</span>
         <span class="atlas-tab" data-atab="rare">珍稀生灵名录</span>
-        <span class="atlas-tab" data-atab="notables">长寿与挚友</span>
+        <span class="atlas-tab" data-atab="notables">宗师·长寿·挚友</span>
       </div>
       <div id="atlas-list"></div>
     </div>
@@ -605,7 +622,7 @@
   <div id="logs"></div>
 </div>
 
-<div id="hint">拖拽平移 · 滚轮缩放 · 空格暂停 · 1~5 变速 · G 图鉴 · V 沉浸 · F 跟随 · M 微缩图 · H 回原点</div>
+<div id="hint">拖拽平移 · 滚轮缩放 · 空格暂停 · 1~5 变速 · G 图鉴 · T 巡礼 · V 沉浸 · F 跟随 · M 微缩图 · H 回原点</div>
 
 <div id="roster-panel">
   <div class="roster-title" id="roster-title">▾ 居民名册</div>
