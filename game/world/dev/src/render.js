@@ -833,6 +833,28 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
     }
   }
 
+  // 深浅海转化涟漪特效（v0.13.0：自然淤浅/冲深与人为筑浅/疏浚完工时海面泛起渐隐水纹圈，零 arc 调用）
+  if (world.seaFlashes && world.seaFlashes.length && s >= 6) {
+    for (let fi = world.seaFlashes.length - 1; fi >= 0; fi--) {
+      const sf = world.seaFlashes[fi];
+      const age = t - (sf.t0 || 0);
+      if (age < 0 || age > 3.2) {
+        if (age > 3.2) world.seaFlashes.splice(fi, 1);
+        continue;
+      }
+      const px = ox + sf.x * s, py = oy + sf.y * s;
+      if (px < -s * 2 || px > cw + s * 2 || py < -s * 2 || py > ch + s * 2) continue;
+      const k = age / 3.2;
+      const padR = s * (0.08 - k * 0.24);
+      const span = s - padR * 2;
+      ctx.strokeStyle = sf.kind === "shoal"
+        ? `rgba(116,238,224,${((1 - k) * 0.68).toFixed(2)})`
+        : `rgba(148,196,255,${((1 - k) * 0.65).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1, s * 0.08);
+      ctx.strokeRect(px + padR, py + padR, span, span);
+    }
+  }
+
   // 工程任务进度（视口裁剪）
   for (let ti = 0; ti < tasks.list.length; ti++) {
     const task = tasks.list[ti];
@@ -847,6 +869,18 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         ctx.fillStyle = "rgba(169,123,72,0.75)";
         ctx.fillRect(px + s * 0.18, py + s * 0.22, s * 0.64 * p, s * 0.5);
         ctx.fillStyle = "#e8d9a0";
+        ctx.fillRect(px + s * 0.15, py + s * 0.84, s * 0.7 * p, s * 0.1);
+      }
+    } else if (task.type === "SHOAL" || task.type === "DREDGE") {
+      const p = Math.min(1, task.progress / (task.need || 1));
+      const isShoal = task.type === "SHOAL";
+      ctx.strokeStyle = isShoal ? "rgba(112,232,218,0.78)" : "rgba(138,188,255,0.78)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + s * 0.15, py + s * 0.15, s * 0.7, s * 0.7);
+      if (p > 0) {
+        ctx.fillStyle = isShoal ? "rgba(86,204,196,0.52)" : "rgba(32,78,138,0.62)";
+        ctx.fillRect(px + s * 0.2, py + s * 0.22, s * 0.6 * p, s * 0.48);
+        ctx.fillStyle = isShoal ? "#8ef2e4" : "#9ec8ff";
         ctx.fillRect(px + s * 0.15, py + s * 0.84, s * 0.7 * p, s * 0.1);
       }
     } else if (task.type === "BUILD" || task.type === "FARM" || tileAt(task.x, task.y) === T.SITE) {

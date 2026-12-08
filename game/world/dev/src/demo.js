@@ -1152,6 +1152,50 @@ const DEMO_TOPICS = [
       }
     },
   },
+  {
+    id: "tides", name: "潮汐与造海", desc: "远洋成岛与深浅海互化", dur: 16,
+    stage: {
+      rows: [
+        "DDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "DDWWWWWWWWDDDDDDWWWWWWWWDD",
+        "DWWSSSSSSWWDDDDWWSSSSSSWWD",
+        "DWSSGGGGSSWWDDWWSSGGGGSSWD",
+        "DWSGHTGGGSKWWWWWSGGTFGGSWD",
+        "DWSGGGGGGSWDDDDDWSGGGGGSWD",
+        "DWSSGGGGSSWDDDDDWSSGGGSSWD",
+        "DWWSSSSSSWWDDDDDWWSSSSSWWD",
+        "DDWWWWWWWWDDDDDDDWWWWWWWDD",
+        "DDDDDDDDDDDDWWWWDDDDDDDDDD",
+        "DDDDDDDDDDDWWSSWWDDDDDDDDD",
+        "DDDDDDDDDDDWWSSWWDDDDDDDDD",
+        "DDDDDDDDDDDDWWWWDDDDDDDDDD",
+      ],
+    },
+    steps: [
+      { t: 0, text: "探索者与航船点亮远洋虚空时，海面上星罗显现全新群岛与琉璃浅滩，不再是一望无际的空海。" },
+      { t: 4, text: "自然潮汐演化：沿岸泥沙沉积令近岸深海淤浅为浅海，外海强洋流与台风巨浪则将孤悬浅滩冲深。" },
+      { t: 8, text: "人为抛石筑浅（SHOAL）：工匠在岸畔投石填渊，将深海垫高为浅水渔场与造陆基底。" },
+      { t: 12, text: "人为疏浚航道（DREDGE）：工匠在外港挖深浅滩辟出深水良港（船速 ×1.12），并淘得海沙入库。" },
+    ],
+    actors: [
+      { kind: "man", id: 1, at: [9, 5], moves: [
+        { t0: 0, t1: 4, from: [8, 5], to: [9, 5] },
+        { t0: 4, t1: 11.5, from: [9, 5], to: [9, 6], anim: "work" },
+        { t0: 11.5, t1: 16, from: [9, 6], to: [10, 4], anim: "work" },
+      ] },
+      { kind: "man", id: 4, at: [18, 5], moves: [
+        { t0: 0, t1: 8, from: [17, 5], to: [19, 5] },
+        { t0: 8, t1: 16, from: [19, 5], to: [18, 6] },
+      ] },
+    ],
+    fx: [
+      { type: "label", t0: 0.3, t1: 4.0, at: [18, 2.5], text: "🏝 点亮虚空保底成岛 · 星罗群岛", color: "#9be07a" },
+      { type: "label", t0: 4.0, t1: 8.0, at: [13, 8.8], text: "🌊 自然潮汐：近岸泥沙淤浅 ⇄ 外海洋流冲深", color: "#7fd6ff" },
+      { type: "label", t0: 8.0, t1: 12.0, at: [9.5, 6.2], text: "🪨 抛石筑浅：深海 → 琉璃浅海", color: "#8ef2e4" },
+      { type: "label", t0: 12.0, t1: 15.8, at: [11.5, 3.6], text: "⛏ 疏浚深港：浅海 → 深水航槽（产海沙 +3）", color: "#ffe28a" },
+      { type: "bar", t0: 4, t1: 16, at: [14, 11.3], w: 128, ratio: t => Math.min(1, (t - 4) / 10), color: "#7fd6ff", label: "深浅海双向演化进度" },
+    ],
+  },
 ];
 
 // ---- 加载期自检断言（v0.6.13）：逐主题沙盘 13 行 × 等宽、actors/fx 坐标落在 [0,25]×[0,12] ----

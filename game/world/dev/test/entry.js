@@ -300,6 +300,14 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
   assert(v12Ok && step1Ok && step2Ok && step3Ok &&
     html.includes("viewport-fit=cover") && html.includes('id="mobile-dock"') && html.includes("safe-area-inset-bottom") && html.includes("v0.12.0"),
     "v0.12.0 手机版 UI（安全区适配/底部导航坞互斥抽屉切换/触控微缩图/回主岛）与更新日志校验通过");
+
+  const v13Info = vm.runInContext(`({
+    nTopics: DEMO_TOPICS.length,
+    hasTides: DEMO_TOPICS.some(t => t.id === "tides"),
+  })`, entryCtx);
+  const v13Ok = verParts[0] > 0 || verParts[1] >= 13;
+  assert(v13Ok && v13Info.nTopics >= 19 && v13Info.hasTides && html.includes("v0.13.0") && html.includes("潮汐群岛"),
+    "v0.13.0 潮汐群岛（第 19 主题潮汐与造海机制演示、更新日志与版本号）校验通过");
 }
 
 process.exitCode = failed ? 1 : 0;

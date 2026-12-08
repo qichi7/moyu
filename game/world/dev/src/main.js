@@ -288,9 +288,9 @@
 
   // 纪事分类判定（纯观察层派生，不触碰 world.logs 数据结构）
   const _LOG_CAT_RE = {
-    city: /粮仓|新居|农田|咖啡田|木桥|大桥|合龙|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|学堂|纪功碑|纪念碑|丰碑|灯会|天灯|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席/,
-    explore: /探险|探索|未知|命名|渡海|航海|扬帆|靠岸|救援船|渔船|商船|边疆|原住民|河流|新地/,
-    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临/,
+    city: /粮仓|新居|农田|咖啡田|木桥|大桥|合龙|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|学堂|纪功碑|纪念碑|丰碑|灯会|天灯|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席|抛石|筑浅|疏浚|航槽/,
+    explore: /探险|探索|未知|命名|渡海|航海|扬帆|靠岸|救援船|渔船|商船|边疆|原住民|河流|新地|远洋深处/,
+    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临|潮汐|泥沙沉积|冲刷海床/,
     life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|转职|挨饿|饥荒|挚友|启蒙|百工技艺/,
   };
   function matchLogCat(text, cat) {
@@ -487,7 +487,7 @@
     };
   };
 
-  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑" };
+  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", SHOAL: "抛石筑浅", DREDGE: "疏浚航道", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑" };
   const STATE_CN = { walk: "赶路中", eat: "进食", sleep: "酣睡", work: "干活", idle: "闲逛", voyage: "航海中", drink: "喝水", play: "游玩中" };
   const SETTLE_CN = ["定居点", "村庄", "城镇", "城市"];
   const SHIP_STATE_CN = { sailing: "远航开拓中", return: "调头返航中", stranded: "补给耗尽 · 待援", rescue: "驰援送粮中", fishing: "近海捕捞中", fishingReturn: "满舱归港中", trading: "跨海商贸航行中", docked: "停泊休整" };
@@ -713,10 +713,45 @@
     } else if (t === T.OBSERVATORY) {
       lines.push(`文明奇观 · 聚落繁荣 +8（全域唯一）`);
       lines.push(`观星穹顶：探险视野 +${SIM.OBSERVATORY_REVEAL_BONUS} 格 · 流星夜观星回甘 ×${SIM.OBSERVATORY_METEOR_MUL}`);
+    } else if (t === T.DOCK) {
+      const deepOk = typeof dockHasDeepChannel === "function" && dockHasDeepChannel({ x: tx, y: ty });
+      lines.push(deepOk
+        ? `深水良港：外港航槽已通深海（进出港船速 ×${SIM.DOCK_CHANNEL_FAST || 1.12}）`
+        : "近海泊位：外缘尚处浅滩（工匠疏浚后可晋深水良港）");
     } else if (t === T.BERRY || t === T.FRUIT) {
       lines.push(`当前果量：${world.berryStock.get(tx + "," + ty) || 0} / ${SIM.BERRY_STOCK}`);
-    } else if (t === T.WATER && world.fishStock.has(tx + "," + ty)) {
-      lines.push(`野生鱼群资源：${world.fishStock.get(tx + "," + ty)} 份`);
+    } else if (t === T.WATER || t === T.DEEP) {
+      if (t === T.WATER && world.fishStock.has(tx + "," + ty)) {
+        lines.push(`野生鱼群资源：${world.fishStock.get(tx + "," + ty)} 份`);
+      }
+      const isPond = t === T.WATER && world.ponds.has(tx + "," + ty);
+      const isRiver = t === T.WATER && world.rivers && world.rivers.has(tx + "," + ty);
+      if (!isPond && !isRiver) {
+        let landN = 0, deepN = 0, waterN = 0;
+        for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) {
+          const nt = tileAt(nx, ny);
+          if (nt === T.DEEP) deepN++;
+          else if (nt === T.WATER) waterN++;
+          else if (nt !== T.VOID && nt !== T.BRIDGE) landN++;
+        }
+        if (t === T.DEEP) {
+          lines.push(landN > 0 || waterN >= 3
+            ? "水文态势：沿岸泥沙淤积带（潮汐或抛石筑浅可化为浅海）"
+            : "水文态势：远洋深海航槽（可架设深海石墩桥）");
+        } else {
+          const inStorm = world.storm && Math.hypot(world.storm.x - tx, world.storm.y - ty) < world.storm.r;
+          lines.push(inStorm
+            ? "水文态势：台风浪涌掏蚀中（易冲刷加深为深海）"
+            : (landN === 0 && deepN >= 2
+              ? "水文态势：外海孤悬浅滩（洋流冲刷或人工疏浚可化为深海）"
+              : "水文态势：近岸琉璃浅海（可架桥、填海或疏浚航槽）"));
+        }
+        const totSilt = (world.seaSiltCount || 0) + (world.humanShoalCount || 0);
+        const totScour = (world.seaScourCount || 0) + (world.humanDredgeCount || 0);
+        if (totSilt || totScour) {
+          lines.push(`群岛沧海桑田：成浅 ${totSilt} 处（潮淤 ${world.seaSiltCount || 0} / 筑浅 ${world.humanShoalCount || 0}）· 成深 ${totScour} 处（冲刷 ${world.seaScourCount || 0} / 疏浚 ${world.humanDredgeCount || 0}）`);
+        }
+      }
     } else if (meta && meta.diggable) lines.push("可开凿 · 工时 " + meta.hp);
     else if (meta && meta.fillable) lines.push("可" + (meta.bridgeable ? "架桥/填埋" : "填埋") + " · 工时 " + meta.hp);
 

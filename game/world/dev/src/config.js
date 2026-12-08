@@ -1,6 +1,6 @@
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.12.0";
+const BUILD_ID = "v0.13.0";
 
 // tile 类型
 const T = {
@@ -260,6 +260,16 @@ const SIM = {
   FESTIVAL_POP_MIN: 14,       // 岁首迎春灯会/金秋丰年祭触发最低人口（era≥1 且存粮充裕）
   FESTIVAL_DUR: 25,           // 岁时庆典持续时长（sim 秒，放飞孔明灯、全城回甘）
   FESTIVAL_MOOD: 0.42,        // 庆典举办城居民每秒喜悦心情回复
+  // ---- 远洋星罗群岛与深浅海双向演化（v0.13.0：全 hash2 确定性，零 rand 消耗）----
+  DISCOVERY_GRID: 34,         // 远洋发现岛网格尺度（34×34，较旧 48×48 加密一倍）
+  DISCOVERY_CHANCE: 0.68,     // 每网格天然成岛概率（68%，保障点亮虚空群岛星罗棋布）
+  REVEAL_ISLAND_MIN_R: 9,     // 触发点亮虚空保底成岛的最小揭示半径
+  REVEAL_ISLAND_MIN_LIT: 40,  // 触发点亮虚空保底成岛的最少新揭示虚空格数
+  SEA_MORPH_INTERVAL: 6,      // 自然潮汐冲淤周期（sim 秒）
+  SEA_SILT_CHANCE: 0.16,      // 沿岸/河口/连片浅滩旁深海泥沙淤浅概率（DEEP → WATER）
+  SEA_SCOUR_CHANCE: 0.14,     // 外海孤立浅滩受强洋流下切冲深概率（WATER → DEEP）
+  SEA_STORM_SCOUR_CHANCE: 0.36,// 台风圈内受风暴潮侵蚀浅海加深概率（WATER → DEEP）
+  DOCK_CHANNEL_FAST: 1.12,    // 拥有深水航道（2 格内通深海）的港口出港船速倍率
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）

@@ -14,12 +14,13 @@ const tasks = {
 };
 
 const TASK_DEFAULT_NEED = { BUILD: 10, FARM: 9, GATHER: 4, HUNT: 6, PASTURE: 16, CAPTURE: 5, FISH: 5, PLANT: 4, QUARRY: 18, SANDPIT: 12, PLANT_BERRY: 5, BRIDGE: 3, FILL: 10, EXCAV: 8,
+  SHOAL: 7, DREDGE: 8,
   WELL: 12, BREWERY: 18, PRESS: 14, ROASTERY: 16, FETCH_WATER: 4, PRESS_JUICE: 6, BREW_BEER: 8, BREW_COFFEE: 7,
   GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20,
   BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28, ACADEMY: 20, MONUMENT: 24 };
-// 工程资源消耗：架桥耗木材、造陆耗沙土（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
+// 工程资源消耗：架桥耗木材、造陆耗沙土、筑浅耗石材（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
 // 制作型任务耗水/粮/豆（非联合库存：完工时从所属城市库存扣除，tasksTake 领取时同步过滤——不足跳过省工）
-const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 },
+const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 }, SHOAL: { stone: 1 },
   PRESS_JUICE: { water: 1, food: 2 }, BREW_BEER: { water: 1, food: 3 }, BREW_COFFEE: { water: 1, beans: 2 } };
 
 function tasksAdd(t) {
@@ -65,7 +66,7 @@ function tasksPending(type, excludeFrozen) {
 function taskJobPref(t) {
   switch (t.type) {
     case "FARM": return "FARM";
-    case "BUILD": case "BRIDGE": case "FILL": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT": case "EXCAV":
+    case "BUILD": case "BRIDGE": case "FILL": case "SHOAL": case "DREDGE": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT": case "EXCAV":
     case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
     case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
@@ -82,8 +83,8 @@ function taskJobPref(t) {
 // 工程任务资源不足时跳过（小人转去做资源采集，不空转）；
 // 先做"够得着"的（blockedCount 低者优先），再按距离取最近
 // 同时间步活跃候选池：后期大量冻结任务（blockedCount≥3）与缺料工程驻留 tasks.list，
-// 按 (time, _taskVer, length, wood, sand) 预筛一次活跃子集，同帧多居民共享遍历，行为逐位等价
-let _eligT = -1, _eligVer = -1, _eligLen = -1, _eligWood = -1, _eligSand = -1;
+// 按 (time, _taskVer, length, wood, sand, stone) 预筛一次活跃子集，同帧多居民共享遍历，行为逐位等价
+let _eligT = -1, _eligVer = -1, _eligLen = -1, _eligWood = -1, _eligSand = -1, _eligStone = -1;
 const _eligTasks = [];
 
 function tasksTake(agent) {
@@ -92,9 +93,10 @@ function tasksTake(agent) {
   if (!nList) return null;
   const woodStock = jointStock("wood");
   const sandStock = jointStock("sand");
+  const stoneStock = jointStock("stone");
   const now = world.time;
-  if (now !== _eligT || _taskVer !== _eligVer || nList !== _eligLen || woodStock !== _eligWood || sandStock !== _eligSand) {
-    _eligT = now; _eligVer = _taskVer; _eligLen = nList; _eligWood = woodStock; _eligSand = sandStock;
+  if (now !== _eligT || _taskVer !== _eligVer || nList !== _eligLen || woodStock !== _eligWood || sandStock !== _eligSand || stoneStock !== _eligStone) {
+    _eligT = now; _eligVer = _taskVer; _eligLen = nList; _eligWood = woodStock; _eligSand = sandStock; _eligStone = stoneStock;
     _eligTasks.length = 0;
     for (let i = 0; i < nList; i++) {
       const t = list[i];
@@ -102,6 +104,7 @@ function tasksTake(agent) {
       const tp = t.type;
       if (tp === "BRIDGE" && woodStock < 1) continue;
       if (tp === "FILL" && sandStock < 1) continue;
+      if (tp === "SHOAL" && stoneStock < 1) continue;
       _eligTasks.push(t);
     }
   }
@@ -152,12 +155,13 @@ function taskToolOf(t) {
     case "FISH": return "rod";
     case "FARM": return "hoe";
     case "DIG": return t.res === "stone" ? "pick" : "axe";
+    case "DREDGE": return "pick";
     case "BUILD": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT":
     case "EXCAV": case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
     case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
     case "ACADEMY": case "MONUMENT":
-    case "BRIDGE": case "FILL": case "DOCK": return "hammer";
+    case "BRIDGE": case "FILL": case "SHOAL": case "DOCK": return "hammer";
     default: return null;   // HUNT/GATHER/CAPTURE/FETCH_WATER 等徒手活不发工具
   }
 }
@@ -634,6 +638,41 @@ function tasksFinish(t, agent, was) {
       world.ponds.add(t.x + "," + t.y);
       _lastPond = { x: t.x, y: t.y };   // 连击记忆：下一个塘默认贴着这个挖
       logThrottled("居民挖出了新的水塘，水波在塘里荡开。", 30);
+      break;
+    }
+    case "SHOAL": {
+      // 抛石筑浅（v0.13.0 人为深海→浅海）：近岸深海投石垫高为琉璃浅滩，可引鱼群聚集或供后续造陆
+      if (tileAt(t.x, t.y) === T.DEEP) {
+        setTile(t.x, t.y, T.WATER);
+        world.humanShoalCount = (world.humanShoalCount || 0) + 1;
+        if (hash2(t.x + 19, t.y + 83) < 0.35) world.fishStock.set(t.x + "," + t.y, 3);
+        if (typeof recordSeaFlash === "function") recordSeaFlash(t.x, t.y, "shoal");
+        logThrottled("工匠们抛石填渊，将一处近岸深海垫筑为碧波浅滩。", 25);
+      }
+      break;
+    }
+    case "DREDGE": {
+      // 疏浚航道（v0.13.0 人为浅海→深海）：外港浅滩挖深为深海良港航槽，并产出海沙回仓
+      if (tileAt(t.x, t.y) === T.WATER && !world.ponds.has(t.x + "," + t.y)) {
+        const fk = t.x + "," + t.y;
+        if (world.fishStock.has(fk)) {
+          world.fishStock.delete(fk);
+          for (let fi = creatures.length - 1; fi >= 0; fi--) {
+            const c = creatures[fi];
+            if (c.type === "fish" && !c.pasture && Math.hypot(c.x - t.x - 0.5, c.y - t.y - 0.5) < 1.5) {
+              const refuge = findSpot(Math.round(c.x), Math.round(c.y), 1, 8, T.WATER);
+              if (refuge) { c.x = refuge.x + 0.5; c.y = refuge.y + 0.5; }
+              else creatures.splice(fi, 1);
+            }
+          }
+        }
+        setTile(t.x, t.y, T.DEEP);
+        world.humanDredgeCount = (world.humanDredgeCount || 0) + 1;
+        if (typeof recordSeaFlash === "function") recordSeaFlash(t.x, t.y, "dredge");
+        logThrottled("工匠们疏浚近岸浅滩，辟出深水航槽并淘得丰厚海沙。", 25);
+        grantCarry(agent, "sand", 3);
+        return null;
+      }
       break;
     }
     case "CAPTURE": {

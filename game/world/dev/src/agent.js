@@ -1645,12 +1645,12 @@ class Agent {
       this.skill = Math.min(1, (this.skill || 0) + (SIM.SKILL_GAIN || 0.0025) * gainMul * dt);
       effort *= 1 + this.skill * (SIM.SKILL_MAX_BONUS || 0.35);
     }
-    // 工程资源检查：架桥耗木材、造陆耗沙土（联合库存，跨聚落汇总），不足则挂起等补给
-    if (t.type === "BRIDGE" || t.type === "FILL") {
+    // 工程资源检查：架桥耗木材、造陆耗沙土、筑浅耗石材（联合库存，跨聚落汇总），不足则挂起等补给
+    if (t.type === "BRIDGE" || t.type === "FILL" || t.type === "SHOAL") {
       const cost = TASK_RESOURCE_COST[t.type];
       const res = Object.keys(cost)[0];
       if (jointStock(res) < cost[res]) {
-        logThrottled(`${res === "wood" ? "木材" : "沙土"}不足，工程暂停等待补给。`, 30);
+        logThrottled(`${res === "wood" ? "木材" : res === "stone" ? "石材" : "沙土"}不足，工程暂停等待补给。`, 30);
         return;
       }
       t.progress += effort;

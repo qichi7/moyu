@@ -240,6 +240,10 @@ function saveExport() {
     bridges: (w.bridges || []).map(b => Object.assign(dumpPlain(b), { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) })),
     tradeCount: w.tradeCount || 0,
     festivalCount: w.festivalCount || 0,
+    seaSiltCount: w.seaSiltCount || 0,
+    seaScourCount: w.seaScourCount || 0,
+    humanShoalCount: w.humanShoalCount || 0,
+    humanDredgeCount: w.humanDredgeCount || 0,
     history: (w.history || []).slice(-180).map(dumpPlain),
     ships: w.ships.map(s => {
       const d = dumpPlain(s);
@@ -422,6 +426,11 @@ function saveImport(data) {
   }
   w.tradeCount = data.tradeCount || 0;
   w.festivalCount = data.festivalCount || 0;
+  w.seaSiltCount = data.seaSiltCount || 0;
+  w.seaScourCount = data.seaScourCount || 0;
+  w.humanShoalCount = data.humanShoalCount || 0;
+  w.humanDredgeCount = data.humanDredgeCount || 0;
+  w.seaFlashes = [];
   w.history = (data.history || []).map(o => Object.assign({}, o));
   w.ships = (data.ships || []).map(o => Object.assign({}, o));
 

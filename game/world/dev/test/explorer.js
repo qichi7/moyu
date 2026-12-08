@@ -192,6 +192,83 @@ function auditLitConnectivity() {
   assert(c4b.comps === 1 && c4b.missingInLitCells === 0,
     "场景D4b：2500 步全员自由探索与航行演化后全图严格保持单一 4-连通块（连通块=" + c4b.comps + "，格数=" + c4b.count + "）");
 }
+
+// ---- 场景 E：v0.13.0 点亮虚空必现群岛 + 深浅海自然与人为双向转化 ----
+{
+  simInit(42);
+  // E1：在远洋全虚空区（屏蔽网格发现岛以专门检验保底成岛 + 远洋天然浅滩）执行 revealArea
+  const fx0 = 320, fy0 = -280;
+  for (let gy = -20; gy <= 0; gy++) for (let gx = 0; gx <= 20; gx++) world.foundGrid.add(gx + "," + gy);
+  const islBefore = world.islands.length;
+  revealArea(fx0, fy0, 16);
+  let landTiles = 0, shallowTiles = 0, deepTiles = 0;
+  for (let y = fy0 - 24; y <= fy0 + 24; y++) {
+    for (let x = fx0 - 24; x <= fx0 + 24; x++) {
+      const t = tileAt(x, y);
+      if (t === T.DEEP) deepTiles++;
+      else if (t === T.WATER) shallowTiles++;
+      else if (t !== T.VOID) landTiles++;
+    }
+  }
+  assert(world.islands.length > islBefore && landTiles >= 25 && shallowTiles > 0 && deepTiles > 0,
+    "场景E1（v0.13.0）：点亮远洋虚空保底生成新岛屿且海床兼具深海与琉璃浅滩（新岛+" +
+    (world.islands.length - islBefore) + "，陆格=" + landTiles + "，浅海=" + shallowTiles + "，深海=" + deepTiles + "）");
+
+  // E2：自然双向转化——沿岸泥沙淤浅（DEEP → WATER）与外海洋流/台风冲深（WATER → DEEP），且保护内陆池塘
+  simInit(42);
+  const bx = world.store.x + 96, by = world.store.y + 96;
+  // 构造一片 9×9 已生成测试海域（含沿岸深海湾、孤悬外海浅滩与受保护池塘）
+  for (let dy = -4; dy <= 4; dy++) {
+    for (let dx = -4; dx <= 4; dx++) setTile(bx + dx, by + dy, T.DEEP);
+  }
+  // 左侧陆岸包裹一格深海 (bx-2, by) → 必可自然淤浅为 T.WATER
+  setTile(bx - 3, by, T.SAND); setTile(bx - 2, by - 1, T.SAND); setTile(bx - 2, by + 1, T.WATER);
+  // 右侧深海中央孤悬一格浅滩 (bx+2, by) → 必可被外海洋流冲深为 T.DEEP
+  setTile(bx + 2, by, T.WATER);
+  // 受保护人工池塘 (bx, by+3) → 绝不可被冲刷为深海
+  setTile(bx, by + 3, T.WATER); world.ponds.add(bx + "," + (by + 3));
+  // 裁剪 chunks 仅遍历或推进多个时间槽让采样命中该 chunk
+  for (let stepSlot = 1; stepSlot <= 240; stepSlot++) {
+    world.time = stepSlot * (SIM.SEA_MORPH_INTERVAL || 6);
+    seaMorphTick();
+    if (tileAt(bx - 2, by) === T.WATER && tileAt(bx + 2, by) === T.DEEP) break;
+  }
+  assert(tileAt(bx - 2, by) === T.WATER && (world.seaSiltCount || 0) >= 1,
+    "场景E2a（v0.13.0）：自然潮汐泥沙沉积使沿岸深海转化为浅海（seaSiltCount=" + (world.seaSiltCount || 0) + "）");
+  assert(tileAt(bx + 2, by) === T.DEEP && (world.seaScourCount || 0) >= 1 && tileAt(bx, by + 3) === T.WATER,
+    "场景E2b（v0.13.0）：外海洋流冲刷使孤悬浅滩转化为深海且人工池塘完好受护（seaScourCount=" + (world.seaScourCount || 0) + "）");
+
+  // E3：人为双向改造——工匠抛石筑浅（SHOAL: DEEP → WATER）与疏浚外港航道（DREDGE: WATER → DEEP + 海沙入包 + 深水港提速）
+  simInit(42);
+  const st0 = world.settlements[0];
+  ensureStock(st0).stone = 10;
+  ensureStock(st0).sand = 0;
+  jointStockDirty();
+  const builder = agents[0];
+  builder.job = "builder"; builder.thinkCd = 9999; builder.energy = 95; builder.hunger = 95; builder.thirst = 95;
+  builder.pack = new Array(10).fill(null);
+  const sx = st0.x + 3, sy = st0.y;
+  setTile(sx, sy, T.SAND);
+  setTile(sx + 1, sy, T.DEEP);
+  const tShoal = tasksAdd({ type: "SHOAL", x: sx + 1, y: sy });
+  builder.x = sx + 0.5; builder.y = sy + 0.5; builder.state = "work"; builder.task = tShoal; tShoal.workers.add(builder);
+  for (let i = 0; i < 120 && !tShoal.done; i++) builder.doWork(0.1);
+  assert(tShoal.done && tileAt(sx + 1, sy) === T.WATER && ensureStock(st0).stone === 9 && world.humanShoalCount === 1,
+    "场景E3a（v0.13.0）：人为抛石筑浅（SHOAL）消耗 1 石材将深海转化为浅海");
+
+  // 在 (sx, sy) 设码头，近邻 (sx+1, sy) 保持浅海泊位，2 格外港 (sx+2, sy) 设为浅海并贴岸 (sx+2, sy-1) 供工匠疏浚
+  setTile(sx, sy, T.DOCK); world.docks.push({ x: sx, y: sy });
+  setTile(sx + 2, sy, T.WATER); setTile(sx + 2, sy - 1, T.SAND);
+  const probeShip = { x: sx + 0.5, y: sy + 0.5 };
+  const navBefore = shipNavMul(probeShip, 1, 0);
+  const tDredge = tasksAdd({ type: "DREDGE", x: sx + 2, y: sy });
+  builder.x = sx + 2.5; builder.y = sy - 0.5; builder.state = "work"; builder.task = tDredge; tDredge.workers.add(builder);
+  for (let i = 0; i < 120 && !tDredge.done; i++) builder.doWork(0.1);
+  const navAfter = shipNavMul(probeShip, 1, 0);
+  assert(tDredge.done && tileAt(sx + 2, sy) === T.DEEP && packHaulCount(builder.pack) === 3 &&
+    world.humanDredgeCount === 1 && dockHasDeepChannel({ x: sx, y: sy }) && navAfter > navBefore * 1.1,
+    "场景E3b（v0.13.0）：人为疏浚航道（DREDGE）将浅海挖深为深海、产 3 海沙入包并激活深水良港船速 ×1.12");
+}
 `;
 
 const sandbox = { console, __failed: false };

@@ -290,9 +290,38 @@ function monumentNear(x, y, rad) {
   }
   return false;
 }
-// 船只综合航速乘数（v0.9.0）：环境乘数之上叠加海岸灯塔领航加成（保留 shipEnvMul 纯环境契约）
+// 码头深水外港判定（v0.13.0）：码头近邻保留浅海停泊位，2~3 格外缘通达深海航槽即享深水港出港提速
+function dockHasDeepChannel(dk) {
+  if (!dk) return false;
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const md = Math.abs(dx) + Math.abs(dy);
+      if (md >= 2 && md <= 3 && tileAt(dk.x + dx, dk.y + dy) === T.DEEP) return true;
+    }
+  }
+  return false;
+}
+function dockDeepChannelNear(x, y) {
+  const list = world.docks;
+  if (!list || !list.length) return false;
+  for (let i = 0; i < list.length; i++) {
+    const dk = list[i];
+    const dx = dk.x + 0.5 - x, dy = dk.y + 0.5 - y;
+    if (dx * dx + dy * dy <= 100 && dockHasDeepChannel(dk)) return true;
+  }
+  return false;
+}
+function recordSeaFlash(x, y, kind) {
+  if (!world.seaFlashes) world.seaFlashes = [];
+  if (world.seaFlashes.length >= 24) world.seaFlashes.shift();
+  world.seaFlashes.push({ x, y, kind: kind || "shoal", t0: world.time });
+}
+// 船只综合航速乘数（v0.9.0+v0.13.0）：环境乘数之上叠加海岸灯塔领航与深水港航道加成（保留 shipEnvMul 纯环境契约）
 function shipNavMul(s, hx, hy) {
-  return shipEnvMul(s, hx, hy) * (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_SHIP_FAST || 1.18) : 1);
+  let m = shipEnvMul(s, hx, hy);
+  if (lighthouseNear(s.x, s.y)) m *= (SIM.LIGHTHOUSE_SHIP_FAST || 1.18);
+  if (dockDeepChannelNear(s.x, s.y)) m *= (SIM.DOCK_CHANNEL_FAST || 1.12);
+  return m;
 }
 // 查询某格所属的跨海大桥工程（v0.10.0：用于格点详情面板与图鉴统计）
 function bridgeInfoAt(x, y) {
@@ -308,16 +337,15 @@ function bridgeInfoAt(x, y) {
   return null;
 }
 
-// ---- 探索发现：虚空被探索到时，随机显现小岛（确定性 hash，同一网格结果恒定） ----
-const DISCOVERY_GRID = 48;
-const DISCOVERY_CHANCE = 0.16;
-
+// ---- 探索发现：虚空被探索到时，星罗显现群岛（确定性 hash，同一网格结果恒定） ----
 function discoveryIslandAt(gx, gy) {
-  if (hash2(gx * 7919 + 13, gy * 104729 + 7) > DISCOVERY_CHANCE) return null;
+  const grid = SIM.DISCOVERY_GRID || 34;
+  const chance = SIM.DISCOVERY_CHANCE || 0.68;
+  if (hash2(gx * 7919 + 13, gy * 104729 + 7) > chance) return null;
   return {
-    x: gx * DISCOVERY_GRID + 8 + hash2(gx + 101, gy + 57) * (DISCOVERY_GRID - 16),
-    y: gy * DISCOVERY_GRID + 8 + hash2(gx + 911, gy + 37) * (DISCOVERY_GRID - 16),
-    r: 3.5 + hash2(gx + 5, gy + 555) * 4.5,
+    x: gx * grid + 6 + hash2(gx + 101, gy + 57) * (grid - 12),
+    y: gy * grid + 6 + hash2(gx + 911, gy + 37) * (grid - 12),
+    r: 4.8 + hash2(gx + 5, gy + 555) * 4.8,
   };
 }
 
@@ -333,15 +361,16 @@ function pointSegDist(px, py, ax, ay, bx, by) {
 // 收集本区域覆盖的发现岛：仅当本次点亮斑块（litTest）真正触及岛缘影响圈时才发现，杜绝远处网格岛孤立凭空冒出
 function collectDiscoveries(x0, y0, x1, y1, litTest) {
   const found = [];
-  const gx0 = Math.floor(x0 / DISCOVERY_GRID), gx1 = Math.floor(x1 / DISCOVERY_GRID);
-  const gy0 = Math.floor(y0 / DISCOVERY_GRID), gy1 = Math.floor(y1 / DISCOVERY_GRID);
+  const grid = SIM.DISCOVERY_GRID || 34;
+  const gx0 = Math.floor(x0 / grid), gx1 = Math.floor(x1 / grid);
+  const gy0 = Math.floor(y0 / grid), gy1 = Math.floor(y1 / grid);
   for (let gy = gy0; gy <= gy1; gy++) {
     for (let gx = gx0; gx <= gx1; gx++) {
       const key = gx + "," + gy;
       if (world.foundGrid.has(key)) continue;
       const d = discoveryIslandAt(gx, gy);
       if (!d) continue;
-      if (world.islands.some(o => Math.hypot(o.x - d.x, o.y - d.y) < o.r + d.r + 20)) { world.foundGrid.add(key); continue; }
+      if (world.islands.some(o => Math.hypot(o.x - d.x, o.y - d.y) < o.r + d.r + 10)) { world.foundGrid.add(key); continue; }
       const ix = Math.round(d.x), iy = Math.round(d.y);
       if (litTest) {
         const cr = Math.ceil(d.r) + 5;
@@ -665,15 +694,25 @@ function shipTick(dt) {
       if (t.sailor) logMsg(`救援船与航海家 ${t.sailor.name} 的船会合，粮草已送达，船队踏上归途。`);
       continue;
     }
-    // 朝目标平滑转向；前方近处是陆地则侧向绕行
-    const ax = Math.round(s.x + Math.cos(s.ang) * 3), ay = Math.round(s.y + Math.sin(s.ang) * 3);
-    const aheadT = tileAt(ax, ay);
-    if (aheadT !== T.VOID && aheadT !== T.DEEP && aheadT !== T.WATER && aheadT !== T.BRIDGE) {
-      s.ang += (hash2(Math.floor(s.x), Math.floor(s.y)) < 0.5 ? 1 : -1) * 1.8 * dt;
+    // 朝目标平滑转向；已在海面航行时若前方遇岛礁，向目标角两侧扇形扫描最近开阔水道绕行（出港离陆段直驶入海不打转）
+    const isSea = tt => tt === T.VOID || tt === T.DEEP || tt === T.WATER || tt === T.BRIDGE;
+    const onSea = isSea(tileAt(Math.floor(s.x), Math.floor(s.y)));
+    const want = Math.atan2(dy, dx);
+    let steer = want;
+    const aheadT = tileAt(Math.round(s.x + Math.cos(s.ang) * 3), Math.round(s.y + Math.sin(s.ang) * 3));
+    if (onSea && d > 5 && !isSea(aheadT)) {
+      const sign = s._avoidDir || (s._avoidDir = (hash2(Math.round(t.x), Math.round(t.y)) < 0.5 ? 1 : -1));
+      for (const off of [0.45, 0.85, 1.25, 1.65]) {
+        const cand = want + sign * off;
+        if (isSea(tileAt(Math.round(s.x + Math.cos(cand) * 3.2), Math.round(s.y + Math.sin(cand) * 3.2)))) { steer = cand; break; }
+        const cand2 = want - sign * off;
+        if (isSea(tileAt(Math.round(s.x + Math.cos(cand2) * 3.2), Math.round(s.y + Math.sin(cand2) * 3.2)))) { steer = cand2; break; }
+      }
     } else {
-      let diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.ang), Math.cos(Math.atan2(dy, dx) - s.ang));
-      s.ang += diff * Math.min(1, dt * 2);
+      s._avoidDir = 0;
     }
+    const diff = Math.atan2(Math.sin(steer - s.ang), Math.cos(steer - s.ang));
+    s.ang += diff * Math.min(1, dt * 3.2);
     const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));
     const nx = s.x + Math.cos(s.ang) * spd * dt;
     const ny = s.y + Math.sin(s.ang) * spd * dt;
@@ -862,28 +901,37 @@ function carveRiver(isl) {
   if (carved > 4) logMsg(`勘探发现一条河流蜿蜒穿过「${isl.name || "岛屿"}」，河岸沙土丰厚。`);
 }
 
+// 远洋海床水深采样（v0.13.0：零 rand 确定性噪声——深海航槽间自然分布琉璃浅滩与远海鱼群，不再整片死板纯深海）
+function _farSeaTile(x, y) {
+  const N = world.noise;
+  if (N && N.fbm(x * 0.055 + 31.7, y * 0.055 + 73.1, 3) > 0.62) {
+    if (hash2(x + 555, y + 777) < 0.016) world.fishStock.set(x + "," + y, 3);
+    return T.WATER;
+  }
+  return T.DEEP;
+}
+
 // 无陆地影响格的落格规则（点亮永久不黑回）
 function settleFarTile(c, i, x, y, reveal, litTest, wasGen) {
   if (reveal) {
     // 点亮只作用于虚空（未生成格）：已生成的地形/造物绝不被海域覆盖
     if (c.tiles[i] === T.VOID && (!litTest || litTest(x, y))) {
-      c.tiles[i] = T.DEEP;
+      c.tiles[i] = _farSeaTile(x, y);
       world.litCells.add(x + "," + y);
     }
     // 非 VOID 或斑块外：保持原状（虚空留给未来探索）
   } else if (!wasGen) {
     c.tiles[i] = T.VOID;                       // 首次视口生成：未探索虚空
   } else if (world.litCells.has(x + "," + y)) {
-    // v0.6.18 接缝修复：重算恢复点亮也只作用于 VOID——旧写法无守卫，把落在点亮区内的
-    // 已建桥/造物整格抹回 DEEP（船/探索者每 2s revealArea 高频重算，桥建到一半被静默拆除）
-    if (c.tiles[i] === T.VOID) c.tiles[i] = T.DEEP;
+    // v0.6.18 接缝修复：重算恢复点亮也只作用于 VOID——绝不覆盖已建桥/造物或已演化深浅海
+    if (c.tiles[i] === T.VOID) c.tiles[i] = _farSeaTile(x, y);
   }
-  // 其余重算：保持原值
 }
 
-// 居民/船只探索点亮：把目标区域一块随机大小、边界自然的连续斑块显形（海 + 随机发现岛）
-// v0.9.1 连通性保证：采用导数受限的光滑极坐标谐波星形域（3+5+7 倍频 + 椭圆偏心，移除逐像素无相关散点跳变），
-// 严格保证单次点亮内部 100% 4-连通（零碎屑孤点、最小内切半径 ≥ 0.634×r），并对发现岛补齐平滑海域桥接走廊
+// 居民/船只探索点亮：把目标区域一块随机大小、边界自然的连续斑块显形（多层次海床 + 星罗群岛 + 点亮保底成岛）
+// v0.9.1 连通性保证：光滑极坐标谐波星形域严格保证单次点亮 100% 4-连通；
+// v0.13.0 群岛保底：在首次改写 VOID 前先统计新揭示虚空质心，若开阔新海域未命中网格岛且距既有岛缘留有航道，
+// 则零 rand 确定性在前沿生成新岛屿，彻底杜绝「点亮大片虚空全是海」
 function revealArea(cx, cy, r) {
   cx = Math.round(cx); cy = Math.round(cy);
   r = Math.max(4, r);
@@ -905,8 +953,30 @@ function revealArea(cx, cy, r) {
     return d <= edge * (1 + Math.cos(ang - ph) * (stretch - 1));
   };
   const pad = Math.ceil(pr * 1.16 + wob * 2 + 4);
-  const discovered = generateRegion(cx - pad, cy - pad, cx + pad, cy + pad, false, true, litTest);
-  // 发现岛显现：点亮范围 = 探索斑块 ∪ 光滑岛缘海圆 ∪ 中心至岛心的胶囊走廊——确保 100% 4-连通且无矩形痕迹
+  const discovered = collectDiscoveries(cx - pad, cy - pad, cx + pad, cy + pad, litTest);
+  if (!discovered.length && r >= (SIM.REVEAL_ISLAND_MIN_R || 9)) {
+    const scanR = Math.ceil(pr + wob + 1);
+    let newlyLit = 0, sx = 0, sy = 0;
+    for (let y = cy - scanR; y <= cy + scanR; y++) {
+      for (let x = cx - scanR; x <= cx + scanR; x++) {
+        if (tileAt(x, y) === T.VOID && litTest(x, y)) {
+          newlyLit++; sx += x; sy += y;
+        }
+      }
+    }
+    if (newlyLit >= (SIM.REVEAL_ISLAND_MIN_LIT || 40)) {
+      const fx = Math.round(sx / newlyLit), fy = Math.round(sy / newlyLit);
+      const irRad = 5.2 + hash2(fx * 131 + 17, fy * 197 + 29) * 3.6;
+      if (!world.islands.some(o => Math.hypot(o.x - fx, o.y - fy) < o.r + irRad + 9)) {
+        const bonus = { x: fx, y: fy, r: irRad, claimed: false };
+        world.islands.push(bonus);
+        discovered.push(bonus);
+        logThrottled("探险队在新点亮的远洋深处发现了新的岛屿！", 12);
+      }
+    }
+  }
+  generateRegion(cx - pad, cy - pad, cx + pad, cy + pad, true, true, litTest);
+  // 发现岛显现：点亮范围 = 探索斑块 ∪ 光滑岛缘海圆 ∪ 中心至岛心的胶囊走廊——确保 100% 4-连通且岛体完整显形后再激活生态
   for (const isl of discovered) {
     const ir = Math.ceil(isl.r) + 9;
     const islTest = (x, y) => {
@@ -924,6 +994,7 @@ function revealArea(cx, cy, r) {
       Math.ceil(Math.max(cy + 8, isl.y + ir + 3)),
       true, true, combined
     );
+    emit("discovery", isl);
   }
 }
 

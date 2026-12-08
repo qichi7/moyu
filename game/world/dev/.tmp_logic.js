@@ -16,7 +16,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.12.0";
+const BUILD_ID = "v0.13.0";
 
 // tile 类型
 const T = {
@@ -276,6 +276,16 @@ const SIM = {
   FESTIVAL_POP_MIN: 14,       // 岁首迎春灯会/金秋丰年祭触发最低人口（era≥1 且存粮充裕）
   FESTIVAL_DUR: 25,           // 岁时庆典持续时长（sim 秒，放飞孔明灯、全城回甘）
   FESTIVAL_MOOD: 0.42,        // 庆典举办城居民每秒喜悦心情回复
+  // ---- 远洋星罗群岛与深浅海双向演化（v0.13.0：全 hash2 确定性，零 rand 消耗）----
+  DISCOVERY_GRID: 34,         // 远洋发现岛网格尺度（34×34，较旧 48×48 加密一倍）
+  DISCOVERY_CHANCE: 0.68,     // 每网格天然成岛概率（68%，保障点亮虚空群岛星罗棋布）
+  REVEAL_ISLAND_MIN_R: 9,     // 触发点亮虚空保底成岛的最小揭示半径
+  REVEAL_ISLAND_MIN_LIT: 40,  // 触发点亮虚空保底成岛的最少新揭示虚空格数
+  SEA_MORPH_INTERVAL: 6,      // 自然潮汐冲淤周期（sim 秒）
+  SEA_SILT_CHANCE: 0.16,      // 沿岸/河口/连片浅滩旁深海泥沙淤浅概率（DEEP → WATER）
+  SEA_SCOUR_CHANCE: 0.14,     // 外海孤立浅滩受强洋流下切冲深概率（WATER → DEEP）
+  SEA_STORM_SCOUR_CHANCE: 0.36,// 台风圈内受风暴潮侵蚀浅海加深概率（WATER → DEEP）
+  DOCK_CHANNEL_FAST: 1.12,    // 拥有深水航道（2 格内通深海）的港口出港船速倍率
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）
@@ -788,9 +798,38 @@ function monumentNear(x, y, rad) {
   }
   return false;
 }
-// 船只综合航速乘数（v0.9.0）：环境乘数之上叠加海岸灯塔领航加成（保留 shipEnvMul 纯环境契约）
+// 码头深水外港判定（v0.13.0）：码头近邻保留浅海停泊位，2~3 格外缘通达深海航槽即享深水港出港提速
+function dockHasDeepChannel(dk) {
+  if (!dk) return false;
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const md = Math.abs(dx) + Math.abs(dy);
+      if (md >= 2 && md <= 3 && tileAt(dk.x + dx, dk.y + dy) === T.DEEP) return true;
+    }
+  }
+  return false;
+}
+function dockDeepChannelNear(x, y) {
+  const list = world.docks;
+  if (!list || !list.length) return false;
+  for (let i = 0; i < list.length; i++) {
+    const dk = list[i];
+    const dx = dk.x + 0.5 - x, dy = dk.y + 0.5 - y;
+    if (dx * dx + dy * dy <= 100 && dockHasDeepChannel(dk)) return true;
+  }
+  return false;
+}
+function recordSeaFlash(x, y, kind) {
+  if (!world.seaFlashes) world.seaFlashes = [];
+  if (world.seaFlashes.length >= 24) world.seaFlashes.shift();
+  world.seaFlashes.push({ x, y, kind: kind || "shoal", t0: world.time });
+}
+// 船只综合航速乘数（v0.9.0+v0.13.0）：环境乘数之上叠加海岸灯塔领航与深水港航道加成（保留 shipEnvMul 纯环境契约）
 function shipNavMul(s, hx, hy) {
-  return shipEnvMul(s, hx, hy) * (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_SHIP_FAST || 1.18) : 1);
+  let m = shipEnvMul(s, hx, hy);
+  if (lighthouseNear(s.x, s.y)) m *= (SIM.LIGHTHOUSE_SHIP_FAST || 1.18);
+  if (dockDeepChannelNear(s.x, s.y)) m *= (SIM.DOCK_CHANNEL_FAST || 1.12);
+  return m;
 }
 // 查询某格所属的跨海大桥工程（v0.10.0：用于格点详情面板与图鉴统计）
 function bridgeInfoAt(x, y) {
@@ -806,16 +845,15 @@ function bridgeInfoAt(x, y) {
   return null;
 }
 
-// ---- 探索发现：虚空被探索到时，随机显现小岛（确定性 hash，同一网格结果恒定） ----
-const DISCOVERY_GRID = 48;
-const DISCOVERY_CHANCE = 0.16;
-
+// ---- 探索发现：虚空被探索到时，星罗显现群岛（确定性 hash，同一网格结果恒定） ----
 function discoveryIslandAt(gx, gy) {
-  if (hash2(gx * 7919 + 13, gy * 104729 + 7) > DISCOVERY_CHANCE) return null;
+  const grid = SIM.DISCOVERY_GRID || 34;
+  const chance = SIM.DISCOVERY_CHANCE || 0.68;
+  if (hash2(gx * 7919 + 13, gy * 104729 + 7) > chance) return null;
   return {
-    x: gx * DISCOVERY_GRID + 8 + hash2(gx + 101, gy + 57) * (DISCOVERY_GRID - 16),
-    y: gy * DISCOVERY_GRID + 8 + hash2(gx + 911, gy + 37) * (DISCOVERY_GRID - 16),
-    r: 3.5 + hash2(gx + 5, gy + 555) * 4.5,
+    x: gx * grid + 6 + hash2(gx + 101, gy + 57) * (grid - 12),
+    y: gy * grid + 6 + hash2(gx + 911, gy + 37) * (grid - 12),
+    r: 4.8 + hash2(gx + 5, gy + 555) * 4.8,
   };
 }
 
@@ -831,15 +869,16 @@ function pointSegDist(px, py, ax, ay, bx, by) {
 // 收集本区域覆盖的发现岛：仅当本次点亮斑块（litTest）真正触及岛缘影响圈时才发现，杜绝远处网格岛孤立凭空冒出
 function collectDiscoveries(x0, y0, x1, y1, litTest) {
   const found = [];
-  const gx0 = Math.floor(x0 / DISCOVERY_GRID), gx1 = Math.floor(x1 / DISCOVERY_GRID);
-  const gy0 = Math.floor(y0 / DISCOVERY_GRID), gy1 = Math.floor(y1 / DISCOVERY_GRID);
+  const grid = SIM.DISCOVERY_GRID || 34;
+  const gx0 = Math.floor(x0 / grid), gx1 = Math.floor(x1 / grid);
+  const gy0 = Math.floor(y0 / grid), gy1 = Math.floor(y1 / grid);
   for (let gy = gy0; gy <= gy1; gy++) {
     for (let gx = gx0; gx <= gx1; gx++) {
       const key = gx + "," + gy;
       if (world.foundGrid.has(key)) continue;
       const d = discoveryIslandAt(gx, gy);
       if (!d) continue;
-      if (world.islands.some(o => Math.hypot(o.x - d.x, o.y - d.y) < o.r + d.r + 20)) { world.foundGrid.add(key); continue; }
+      if (world.islands.some(o => Math.hypot(o.x - d.x, o.y - d.y) < o.r + d.r + 10)) { world.foundGrid.add(key); continue; }
       const ix = Math.round(d.x), iy = Math.round(d.y);
       if (litTest) {
         const cr = Math.ceil(d.r) + 5;
@@ -1163,15 +1202,25 @@ function shipTick(dt) {
       if (t.sailor) logMsg(`救援船与航海家 ${t.sailor.name} 的船会合，粮草已送达，船队踏上归途。`);
       continue;
     }
-    // 朝目标平滑转向；前方近处是陆地则侧向绕行
-    const ax = Math.round(s.x + Math.cos(s.ang) * 3), ay = Math.round(s.y + Math.sin(s.ang) * 3);
-    const aheadT = tileAt(ax, ay);
-    if (aheadT !== T.VOID && aheadT !== T.DEEP && aheadT !== T.WATER && aheadT !== T.BRIDGE) {
-      s.ang += (hash2(Math.floor(s.x), Math.floor(s.y)) < 0.5 ? 1 : -1) * 1.8 * dt;
+    // 朝目标平滑转向；已在海面航行时若前方遇岛礁，向目标角两侧扇形扫描最近开阔水道绕行（出港离陆段直驶入海不打转）
+    const isSea = tt => tt === T.VOID || tt === T.DEEP || tt === T.WATER || tt === T.BRIDGE;
+    const onSea = isSea(tileAt(Math.floor(s.x), Math.floor(s.y)));
+    const want = Math.atan2(dy, dx);
+    let steer = want;
+    const aheadT = tileAt(Math.round(s.x + Math.cos(s.ang) * 3), Math.round(s.y + Math.sin(s.ang) * 3));
+    if (onSea && d > 5 && !isSea(aheadT)) {
+      const sign = s._avoidDir || (s._avoidDir = (hash2(Math.round(t.x), Math.round(t.y)) < 0.5 ? 1 : -1));
+      for (const off of [0.45, 0.85, 1.25, 1.65]) {
+        const cand = want + sign * off;
+        if (isSea(tileAt(Math.round(s.x + Math.cos(cand) * 3.2), Math.round(s.y + Math.sin(cand) * 3.2)))) { steer = cand; break; }
+        const cand2 = want - sign * off;
+        if (isSea(tileAt(Math.round(s.x + Math.cos(cand2) * 3.2), Math.round(s.y + Math.sin(cand2) * 3.2)))) { steer = cand2; break; }
+      }
     } else {
-      let diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.ang), Math.cos(Math.atan2(dy, dx) - s.ang));
-      s.ang += diff * Math.min(1, dt * 2);
+      s._avoidDir = 0;
     }
+    const diff = Math.atan2(Math.sin(steer - s.ang), Math.cos(steer - s.ang));
+    s.ang += diff * Math.min(1, dt * 3.2);
     const spd = SIM.SHIP_SPEED * shipNavMul(s, Math.cos(s.ang), Math.sin(s.ang));
     const nx = s.x + Math.cos(s.ang) * spd * dt;
     const ny = s.y + Math.sin(s.ang) * spd * dt;
@@ -1360,28 +1409,37 @@ function carveRiver(isl) {
   if (carved > 4) logMsg(`勘探发现一条河流蜿蜒穿过「${isl.name || "岛屿"}」，河岸沙土丰厚。`);
 }
 
+// 远洋海床水深采样（v0.13.0：零 rand 确定性噪声——深海航槽间自然分布琉璃浅滩与远海鱼群，不再整片死板纯深海）
+function _farSeaTile(x, y) {
+  const N = world.noise;
+  if (N && N.fbm(x * 0.055 + 31.7, y * 0.055 + 73.1, 3) > 0.62) {
+    if (hash2(x + 555, y + 777) < 0.016) world.fishStock.set(x + "," + y, 3);
+    return T.WATER;
+  }
+  return T.DEEP;
+}
+
 // 无陆地影响格的落格规则（点亮永久不黑回）
 function settleFarTile(c, i, x, y, reveal, litTest, wasGen) {
   if (reveal) {
     // 点亮只作用于虚空（未生成格）：已生成的地形/造物绝不被海域覆盖
     if (c.tiles[i] === T.VOID && (!litTest || litTest(x, y))) {
-      c.tiles[i] = T.DEEP;
+      c.tiles[i] = _farSeaTile(x, y);
       world.litCells.add(x + "," + y);
     }
     // 非 VOID 或斑块外：保持原状（虚空留给未来探索）
   } else if (!wasGen) {
     c.tiles[i] = T.VOID;                       // 首次视口生成：未探索虚空
   } else if (world.litCells.has(x + "," + y)) {
-    // v0.6.18 接缝修复：重算恢复点亮也只作用于 VOID——旧写法无守卫，把落在点亮区内的
-    // 已建桥/造物整格抹回 DEEP（船/探索者每 2s revealArea 高频重算，桥建到一半被静默拆除）
-    if (c.tiles[i] === T.VOID) c.tiles[i] = T.DEEP;
+    // v0.6.18 接缝修复：重算恢复点亮也只作用于 VOID——绝不覆盖已建桥/造物或已演化深浅海
+    if (c.tiles[i] === T.VOID) c.tiles[i] = _farSeaTile(x, y);
   }
-  // 其余重算：保持原值
 }
 
-// 居民/船只探索点亮：把目标区域一块随机大小、边界自然的连续斑块显形（海 + 随机发现岛）
-// v0.9.1 连通性保证：采用导数受限的光滑极坐标谐波星形域（3+5+7 倍频 + 椭圆偏心，移除逐像素无相关散点跳变），
-// 严格保证单次点亮内部 100% 4-连通（零碎屑孤点、最小内切半径 ≥ 0.634×r），并对发现岛补齐平滑海域桥接走廊
+// 居民/船只探索点亮：把目标区域一块随机大小、边界自然的连续斑块显形（多层次海床 + 星罗群岛 + 点亮保底成岛）
+// v0.9.1 连通性保证：光滑极坐标谐波星形域严格保证单次点亮 100% 4-连通；
+// v0.13.0 群岛保底：在首次改写 VOID 前先统计新揭示虚空质心，若开阔新海域未命中网格岛且距既有岛缘留有航道，
+// 则零 rand 确定性在前沿生成新岛屿，彻底杜绝「点亮大片虚空全是海」
 function revealArea(cx, cy, r) {
   cx = Math.round(cx); cy = Math.round(cy);
   r = Math.max(4, r);
@@ -1403,8 +1461,30 @@ function revealArea(cx, cy, r) {
     return d <= edge * (1 + Math.cos(ang - ph) * (stretch - 1));
   };
   const pad = Math.ceil(pr * 1.16 + wob * 2 + 4);
-  const discovered = generateRegion(cx - pad, cy - pad, cx + pad, cy + pad, false, true, litTest);
-  // 发现岛显现：点亮范围 = 探索斑块 ∪ 光滑岛缘海圆 ∪ 中心至岛心的胶囊走廊——确保 100% 4-连通且无矩形痕迹
+  const discovered = collectDiscoveries(cx - pad, cy - pad, cx + pad, cy + pad, litTest);
+  if (!discovered.length && r >= (SIM.REVEAL_ISLAND_MIN_R || 9)) {
+    const scanR = Math.ceil(pr + wob + 1);
+    let newlyLit = 0, sx = 0, sy = 0;
+    for (let y = cy - scanR; y <= cy + scanR; y++) {
+      for (let x = cx - scanR; x <= cx + scanR; x++) {
+        if (tileAt(x, y) === T.VOID && litTest(x, y)) {
+          newlyLit++; sx += x; sy += y;
+        }
+      }
+    }
+    if (newlyLit >= (SIM.REVEAL_ISLAND_MIN_LIT || 40)) {
+      const fx = Math.round(sx / newlyLit), fy = Math.round(sy / newlyLit);
+      const irRad = 5.2 + hash2(fx * 131 + 17, fy * 197 + 29) * 3.6;
+      if (!world.islands.some(o => Math.hypot(o.x - fx, o.y - fy) < o.r + irRad + 9)) {
+        const bonus = { x: fx, y: fy, r: irRad, claimed: false };
+        world.islands.push(bonus);
+        discovered.push(bonus);
+        logThrottled("探险队在新点亮的远洋深处发现了新的岛屿！", 12);
+      }
+    }
+  }
+  generateRegion(cx - pad, cy - pad, cx + pad, cy + pad, true, true, litTest);
+  // 发现岛显现：点亮范围 = 探索斑块 ∪ 光滑岛缘海圆 ∪ 中心至岛心的胶囊走廊——确保 100% 4-连通且岛体完整显形后再激活生态
   for (const isl of discovered) {
     const ir = Math.ceil(isl.r) + 9;
     const islTest = (x, y) => {
@@ -1422,6 +1502,7 @@ function revealArea(cx, cy, r) {
       Math.ceil(Math.max(cy + 8, isl.y + ir + 3)),
       true, true, combined
     );
+    emit("discovery", isl);
   }
 }
 
@@ -1956,12 +2037,13 @@ const tasks = {
 };
 
 const TASK_DEFAULT_NEED = { BUILD: 10, FARM: 9, GATHER: 4, HUNT: 6, PASTURE: 16, CAPTURE: 5, FISH: 5, PLANT: 4, QUARRY: 18, SANDPIT: 12, PLANT_BERRY: 5, BRIDGE: 3, FILL: 10, EXCAV: 8,
+  SHOAL: 7, DREDGE: 8,
   WELL: 12, BREWERY: 18, PRESS: 14, ROASTERY: 16, FETCH_WATER: 4, PRESS_JUICE: 6, BREW_BEER: 8, BREW_COFFEE: 7,
   GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20,
   BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28, ACADEMY: 20, MONUMENT: 24 };
-// 工程资源消耗：架桥耗木材、造陆耗沙土（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
+// 工程资源消耗：架桥耗木材、造陆耗沙土、筑浅耗石材（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
 // 制作型任务耗水/粮/豆（非联合库存：完工时从所属城市库存扣除，tasksTake 领取时同步过滤——不足跳过省工）
-const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 },
+const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 }, SHOAL: { stone: 1 },
   PRESS_JUICE: { water: 1, food: 2 }, BREW_BEER: { water: 1, food: 3 }, BREW_COFFEE: { water: 1, beans: 2 } };
 
 function tasksAdd(t) {
@@ -2007,7 +2089,7 @@ function tasksPending(type, excludeFrozen) {
 function taskJobPref(t) {
   switch (t.type) {
     case "FARM": return "FARM";
-    case "BUILD": case "BRIDGE": case "FILL": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT": case "EXCAV":
+    case "BUILD": case "BRIDGE": case "FILL": case "SHOAL": case "DREDGE": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT": case "EXCAV":
     case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
     case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
@@ -2024,8 +2106,8 @@ function taskJobPref(t) {
 // 工程任务资源不足时跳过（小人转去做资源采集，不空转）；
 // 先做"够得着"的（blockedCount 低者优先），再按距离取最近
 // 同时间步活跃候选池：后期大量冻结任务（blockedCount≥3）与缺料工程驻留 tasks.list，
-// 按 (time, _taskVer, length, wood, sand) 预筛一次活跃子集，同帧多居民共享遍历，行为逐位等价
-let _eligT = -1, _eligVer = -1, _eligLen = -1, _eligWood = -1, _eligSand = -1;
+// 按 (time, _taskVer, length, wood, sand, stone) 预筛一次活跃子集，同帧多居民共享遍历，行为逐位等价
+let _eligT = -1, _eligVer = -1, _eligLen = -1, _eligWood = -1, _eligSand = -1, _eligStone = -1;
 const _eligTasks = [];
 
 function tasksTake(agent) {
@@ -2034,9 +2116,10 @@ function tasksTake(agent) {
   if (!nList) return null;
   const woodStock = jointStock("wood");
   const sandStock = jointStock("sand");
+  const stoneStock = jointStock("stone");
   const now = world.time;
-  if (now !== _eligT || _taskVer !== _eligVer || nList !== _eligLen || woodStock !== _eligWood || sandStock !== _eligSand) {
-    _eligT = now; _eligVer = _taskVer; _eligLen = nList; _eligWood = woodStock; _eligSand = sandStock;
+  if (now !== _eligT || _taskVer !== _eligVer || nList !== _eligLen || woodStock !== _eligWood || sandStock !== _eligSand || stoneStock !== _eligStone) {
+    _eligT = now; _eligVer = _taskVer; _eligLen = nList; _eligWood = woodStock; _eligSand = sandStock; _eligStone = stoneStock;
     _eligTasks.length = 0;
     for (let i = 0; i < nList; i++) {
       const t = list[i];
@@ -2044,6 +2127,7 @@ function tasksTake(agent) {
       const tp = t.type;
       if (tp === "BRIDGE" && woodStock < 1) continue;
       if (tp === "FILL" && sandStock < 1) continue;
+      if (tp === "SHOAL" && stoneStock < 1) continue;
       _eligTasks.push(t);
     }
   }
@@ -2094,12 +2178,13 @@ function taskToolOf(t) {
     case "FISH": return "rod";
     case "FARM": return "hoe";
     case "DIG": return t.res === "stone" ? "pick" : "axe";
+    case "DREDGE": return "pick";
     case "BUILD": case "PASTURE": case "PLANT": case "PLANT_BERRY": case "QUARRY": case "SANDPIT":
     case "EXCAV": case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
     case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
     case "ACADEMY": case "MONUMENT":
-    case "BRIDGE": case "FILL": case "DOCK": return "hammer";
+    case "BRIDGE": case "FILL": case "SHOAL": case "DOCK": return "hammer";
     default: return null;   // HUNT/GATHER/CAPTURE/FETCH_WATER 等徒手活不发工具
   }
 }
@@ -2576,6 +2661,41 @@ function tasksFinish(t, agent, was) {
       world.ponds.add(t.x + "," + t.y);
       _lastPond = { x: t.x, y: t.y };   // 连击记忆：下一个塘默认贴着这个挖
       logThrottled("居民挖出了新的水塘，水波在塘里荡开。", 30);
+      break;
+    }
+    case "SHOAL": {
+      // 抛石筑浅（v0.13.0 人为深海→浅海）：近岸深海投石垫高为琉璃浅滩，可引鱼群聚集或供后续造陆
+      if (tileAt(t.x, t.y) === T.DEEP) {
+        setTile(t.x, t.y, T.WATER);
+        world.humanShoalCount = (world.humanShoalCount || 0) + 1;
+        if (hash2(t.x + 19, t.y + 83) < 0.35) world.fishStock.set(t.x + "," + t.y, 3);
+        if (typeof recordSeaFlash === "function") recordSeaFlash(t.x, t.y, "shoal");
+        logThrottled("工匠们抛石填渊，将一处近岸深海垫筑为碧波浅滩。", 25);
+      }
+      break;
+    }
+    case "DREDGE": {
+      // 疏浚航道（v0.13.0 人为浅海→深海）：外港浅滩挖深为深海良港航槽，并产出海沙回仓
+      if (tileAt(t.x, t.y) === T.WATER && !world.ponds.has(t.x + "," + t.y)) {
+        const fk = t.x + "," + t.y;
+        if (world.fishStock.has(fk)) {
+          world.fishStock.delete(fk);
+          for (let fi = creatures.length - 1; fi >= 0; fi--) {
+            const c = creatures[fi];
+            if (c.type === "fish" && !c.pasture && Math.hypot(c.x - t.x - 0.5, c.y - t.y - 0.5) < 1.5) {
+              const refuge = findSpot(Math.round(c.x), Math.round(c.y), 1, 8, T.WATER);
+              if (refuge) { c.x = refuge.x + 0.5; c.y = refuge.y + 0.5; }
+              else creatures.splice(fi, 1);
+            }
+          }
+        }
+        setTile(t.x, t.y, T.DEEP);
+        world.humanDredgeCount = (world.humanDredgeCount || 0) + 1;
+        if (typeof recordSeaFlash === "function") recordSeaFlash(t.x, t.y, "dredge");
+        logThrottled("工匠们疏浚近岸浅滩，辟出深水航槽并淘得丰厚海沙。", 25);
+        grantCarry(agent, "sand", 3);
+        return null;
+      }
       break;
     }
     case "CAPTURE": {
@@ -4914,12 +5034,12 @@ class Agent {
       this.skill = Math.min(1, (this.skill || 0) + (SIM.SKILL_GAIN || 0.0025) * gainMul * dt);
       effort *= 1 + this.skill * (SIM.SKILL_MAX_BONUS || 0.35);
     }
-    // 工程资源检查：架桥耗木材、造陆耗沙土（联合库存，跨聚落汇总），不足则挂起等补给
-    if (t.type === "BRIDGE" || t.type === "FILL") {
+    // 工程资源检查：架桥耗木材、造陆耗沙土、筑浅耗石材（联合库存，跨聚落汇总），不足则挂起等补给
+    if (t.type === "BRIDGE" || t.type === "FILL" || t.type === "SHOAL") {
       const cost = TASK_RESOURCE_COST[t.type];
       const res = Object.keys(cost)[0];
       if (jointStock(res) < cost[res]) {
-        logThrottled(`${res === "wood" ? "木材" : "沙土"}不足，工程暂停等待补给。`, 30);
+        logThrottled(`${res === "wood" ? "木材" : res === "stone" ? "石材" : "沙土"}不足，工程暂停等待补给。`, 30);
         return;
       }
       t.progress += effort;
@@ -6175,6 +6295,9 @@ function plannerTick() {
     }
   }
 
+  // 8b. 海洋工程：抛石筑浅（DEEP→WATER）与外港航道疏浚（WATER→DEEP + 采海沙）
+  planSeaEngineering(pop);
+
   // 9. 时代演进：文明整体迈入新纪元
   eraCheck(pop);
 
@@ -6402,6 +6525,8 @@ let _resScanTick = 0;   // 资源采集选址扫描节流计数（每 5 个规�
 let _interBridgeCd = -999;   // 岛际大桥立项节流（30s 一查）
 let _frontierCd = -999;
 let _tradeCd = -999;         // 城际海贸商船调度节流（v0.9.0）
+let _seaMorphCd = 6;         // 自然深浅海潮汐冲淤节流（v0.13.0）
+let _seaEngCd = -999;        // 人为抛石筑浅与疏浚航道立项节流（v0.13.0）
 
 function simResetTimers(tNow) {
   const base = (tNow || 0) - 999;
@@ -6411,6 +6536,8 @@ function simResetTimers(tNow) {
   _interBridgeCd = base;
   _frontierCd = base;
   _tradeCd = base;
+  _seaMorphCd = SIM.SEA_MORPH_INTERVAL || 6;
+  _seaEngCd = base;
   _skySec = Math.floor(tNow || 0) - 1;
   _lastSeason = typeof seasonOf === "function" ? seasonOf(tNow || 0) : "spring";
   _lastHistMonth = -1;
@@ -6439,11 +6566,25 @@ function simUpdate(dt) {
   spawnWhaleOccasionally();
   quarryTick();
 
+  _seaMorphCd -= dt;
+  if (_seaMorphCd <= 0) {
+    _seaMorphCd = SIM.SEA_MORPH_INTERVAL || 6;
+    seaMorphTick();
+  }
+
   _plannerCd -= dt;
   if (_plannerCd <= 0) { _plannerCd = SIM.PLANNER_INTERVAL; plannerTick(); }
 }
 
+const _BUILDER_TASK_TYPES = new Set([
+  "BUILD", "BRIDGE", "FILL", "SHOAL", "DREDGE", "EXCAV", "PASTURE", "DOCK", "QUARRY", "SANDPIT",
+  "PLANT", "PLANT_BERRY", "WELL", "BREWERY", "PRESS", "ROASTERY",
+  "GAZEBO", "THEATER", "ARENA", "PARK", "FERRIS", "CAROUSEL", "COASTER",
+  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT",
+]);
+
 // 劳动力市场：职业随需求平滑流转——零待办的职业逐渐转出，最缺工的职业逐渐补入
+// v0.13.0 优化：将原 29 次 tasksPending 全表重复遍历合并为单次 O(N) 扫描
 function jobMarketTick(pop) {
   // 探索者名额：按人口每 20 人 1 名（世界边界推进的主力），至少 1 人
   // 缺额时从人数最多的非探索者职业中挑 adventure 最高者转职（不抽独苗职业，避免抽走唯一的渔夫/猎人）
@@ -6463,28 +6604,18 @@ function jobMarketTick(pop) {
       logMsg(`${best.name} 放下手中活计，专职成为探索者——去把世界的边界找出来。（${explorerN + 1}/${explorerWant}）`);
     }
   }
-  const demand = {
-    farmer:      tasksPending("FARM", true).length,
-    lumberjack:  tasksPending("DIG", true).filter(t => t.res === "wood").length,
-    miner:       tasksPending("DIG", true).filter(t => t.res === "stone").length,
-    hunter:      tasksPending("HUNT", true).length + tasksPending("CAPTURE", true).length,
-    fisher:      tasksPending("FISH", true).length,
-    builder:     tasksPending("BUILD", true).length + tasksPending("BRIDGE", true).length +
-                 tasksPending("FILL", true).length + tasksPending("EXCAV", true).length +
-                 tasksPending("PASTURE", true).length + tasksPending("DOCK", true).length +
-                 tasksPending("QUARRY", true).length + tasksPending("SANDPIT", true).length +
-                 tasksPending("PLANT", true).length + tasksPending("PLANT_BERRY", true).length +
-                 tasksPending("WELL", true).length + tasksPending("BREWERY", true).length +
-                 tasksPending("PRESS", true).length + tasksPending("ROASTERY", true).length +
-                 tasksPending("GAZEBO", true).length + tasksPending("THEATER", true).length +
-                 tasksPending("ARENA", true).length + tasksPending("PARK", true).length +
-                 tasksPending("FERRIS", true).length + tasksPending("CAROUSEL", true).length +
-                 tasksPending("COASTER", true).length +
-                 tasksPending("BONFIRE", true).length + tasksPending("LIGHTHOUSE", true).length +
-                 tasksPending("WINDMILL", true).length + tasksPending("OBSERVATORY", true).length +
-                 tasksPending("ACADEMY", true).length + tasksPending("MONUMENT", true).length,
-    explorer:    1,   // 探索自有行为，恒有需求
-  };
+  const demand = { farmer: 0, lumberjack: 0, miner: 0, hunter: 0, fisher: 0, builder: 0, explorer: 1 };
+  const tList = tasks.list;
+  for (let i = 0; i < tList.length; i++) {
+    const tk = tList[i];
+    if (tk.done || (tk.blockedCount || 0) >= 3) continue;
+    const tp = tk.type;
+    if (tp === "FARM") demand.farmer++;
+    else if (tp === "DIG") { if (tk.res === "stone") demand.miner++; else demand.lumberjack++; }
+    else if (tp === "HUNT" || tp === "CAPTURE") demand.hunter++;
+    else if (tp === "FISH") demand.fisher++;
+    else if (_BUILDER_TASK_TYPES.has(tp)) demand.builder++;
+  }
   const workers = {};
   for (const a of agents) if (!a.dead) workers[a.job] = (workers[a.job] || 0) + 1;
   world.jobIdle = world.jobIdle || {};
@@ -6742,6 +6873,201 @@ function healCrossSeaBridges() {
   }
 }
 
+// ============================================================
+// 深浅海双向动态演化（v0.13.0：自然潮汐淤浅/洋流台风冲深 + 人为抛石筑浅 SHOAL / 疏浚深港 DREDGE）
+// ============================================================
+function _seaTileProtected(x, y, allowOuterDock) {
+  const lk = x + "," + y;
+  if (world.ponds.has(lk) || (world.rivers && world.rivers.has(lk))) return true;
+  for (let i = 0; i < world.docks.length; i++) {
+    const md = Math.abs(world.docks[i].x - x) + Math.abs(world.docks[i].y - y);
+    if (md <= (allowOuterDock ? 1 : 3)) return true;
+  }
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nt = tileAt(x + dx, y + dy);
+      if (nt === T.PIER || nt === T.PARK_GATE) return true;
+    }
+  }
+  for (let i = 0; i < tasks.list.length; i++) {
+    const tk = tasks.list[i];
+    if (!tk.done && tk.x === x && tk.y === y) return true;
+  }
+  for (let i = 0; i < creatures.length; i++) {
+    const c = creatures[i];
+    if (!c.dead && c.pasture && Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.6) return true;
+  }
+  return false;
+}
+
+function _relocateWildFish(x, y) {
+  const fk = x + "," + y;
+  if (!world.fishStock.has(fk)) return;
+  world.fishStock.delete(fk);
+  for (let i = creatures.length - 1; i >= 0; i--) {
+    const c = creatures[i];
+    if (!c.dead && c.type === "fish" && !c.pasture && Math.hypot(c.x - x - 0.5, c.y - y - 0.5) < 1.5) {
+      const refuge = findSpot(x, y, 1, 6, T.WATER);
+      if (refuge) { c.x = refuge.x + 0.5; c.y = refuge.y + 0.5; }
+      else creatures.splice(i, 1);
+    }
+  }
+}
+
+// 自然作用（零 rand 确定性 hash2）：沿岸泥沙淤积（DEEP→WATER）与外海洋流/台风冲刷加深（WATER→DEEP）
+function seaMorphTick() {
+  const keys = [...world.chunks.keys()];
+  if (!keys.length) return;
+  const slot = Math.max(1, Math.floor(world.time / (SIM.SEA_MORPH_INTERVAL || 6)));
+  let morphed = 0;
+  const tryCell = (x, y, salt, stormBias) => {
+    if (morphed >= 3) return;
+    const t = tileAt(x, y);
+    if (t !== T.WATER && t !== T.DEEP) return;
+    if (_seaTileProtected(x, y, false)) return;
+    let landN = 0, waterN = 0, deepN = 0, voidN = 0;
+    const nbs = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+    for (let k = 0; k < 4; k++) {
+      const nt = tileAt(nbs[k][0], nbs[k][1]);
+      if (nt === T.VOID) voidN++;
+      else if (nt === T.WATER) waterN++;
+      else if (nt === T.DEEP) deepN++;
+      else if (nt !== T.BRIDGE) landN++;
+    }
+    if (voidN > 0) return;
+    const roll = hash2(x * 73 + slot * 17 + salt, y * 139 + (world.seed || 1));
+    if (t === T.DEEP) {
+      if ((landN >= 1 || waterN >= 3) && !stormBias && roll < (SIM.SEA_SILT_CHANCE || 0.16)) {
+        setTile(x, y, T.WATER);
+        world.seaSiltCount = (world.seaSiltCount || 0) + 1;
+        if (hash2(x + 31, y + 67 + slot) < 0.2) world.fishStock.set(x + "," + y, 3);
+        if (typeof recordSeaFlash === "function") recordSeaFlash(x, y, "shoal");
+        logThrottled("潮汐挟带沿岸泥沙沉积，一处深海渊薮渐化为碧波浅滩。", 45);
+        morphed++;
+      }
+    } else if (t === T.WATER) {
+      const inStorm = stormBias || (world.storm && Math.hypot(world.storm.x - x, world.storm.y - y) < world.storm.r);
+      if (inStorm && deepN >= 1 && landN <= 1 && roll < (SIM.SEA_STORM_SCOUR_CHANCE || 0.36)) {
+        _relocateWildFish(x, y);
+        setTile(x, y, T.DEEP);
+        world.seaScourCount = (world.seaScourCount || 0) + 1;
+        if (typeof recordSeaFlash === "function") recordSeaFlash(x, y, "dredge");
+        logThrottled("台风巨浪掏蚀海床，一片外缘浅滩被冲刷为深海。", 45);
+        morphed++;
+      } else if (!inStorm && landN === 0 && (deepN >= 3 || (deepN >= 2 && waterN <= 1)) && roll < (SIM.SEA_SCOUR_CHANCE || 0.14)) {
+        _relocateWildFish(x, y);
+        setTile(x, y, T.DEEP);
+        world.seaScourCount = (world.seaScourCount || 0) + 1;
+        if (typeof recordSeaFlash === "function") recordSeaFlash(x, y, "dredge");
+        logThrottled("外海强洋流冲刷海床，一处孤悬浅滩下切为深海航槽。", 45);
+        morphed++;
+      }
+    }
+  };
+  if (world.storm) {
+    const sx = Math.round(world.storm.x), sy = Math.round(world.storm.y), sr = Math.max(4, Math.round(world.storm.r || 10));
+    for (let k = 0; k < 12 && morphed < 3; k++) {
+      const ox = Math.round((hash2(slot + k * 13, 503) * 2 - 1) * sr);
+      const oy = Math.round((hash2(slot + k * 19, 607) * 2 - 1) * sr);
+      if (ox * ox + oy * oy <= sr * sr) tryCell(sx + ox, sy + oy, k + 90, true);
+    }
+  }
+  const nKeys = keys.length;
+  const sampleChunks = Math.min(nKeys, 16);
+  for (let ci = 0; ci < sampleChunks && morphed < 3; ci++) {
+    const ck = keys[(slot * 5 + ci) % nKeys];
+    const ch = world.chunks.get(ck);
+    if (!ch || !ch.gen) continue;
+    const p = ck.indexOf(",");
+    const bx = (+ck.slice(0, p)) * CHUNK, by = (+ck.slice(p + 1)) * CHUNK;
+    for (let r = 0; r < 2 && morphed < 3; r++) {
+      const ly = (slot * 2 + r) & (CHUNK - 1);
+      for (let c0 = 0; c0 < CHUNK && morphed < 3; c0++) {
+        const lx = (c0 * 7 + slot) & (CHUNK - 1);
+        tryCell(bx + lx, by + ly, ci * 64 + r * 32 + c0, false);
+      }
+    }
+  }
+}
+
+// 人为海洋工程立项（零 rand 确定性扫描）：工匠疏浚码头深水航道/淘取海沙（WATER→DEEP）与抛石填渊筑浅（DEEP→WATER）
+function planSeaEngineering() {
+  if (world.era < 1 || world.time - _seaEngCd < 20) return;
+  _seaEngCd = world.time;
+  let nShoal = 0, nDredge = 0;
+  for (let i = 0; i < tasks.list.length; i++) {
+    const tk = tasks.list[i];
+    if (tk.done || (tk.blockedCount || 0) >= 3) continue;
+    if (tk.type === "SHOAL") nShoal++;
+    else if (tk.type === "DREDGE") nDredge++;
+  }
+  const hasWalkNeighbor = (x, y) =>
+    walkable(x + 1, y) || walkable(x - 1, y) || walkable(x, y + 1) || walkable(x, y - 1);
+
+  // 1. 疏浚外港深水航道或缺沙时疏浚近岸浅海（WATER → DEEP，产沙 +3 并赋予港口出港加速）
+  if (nDredge < 2) {
+    for (let i = 0; i < world.docks.length && nDredge < 2; i++) {
+      const dk = world.docks[i];
+      if (typeof dockHasDeepChannel === "function" && dockHasDeepChannel(dk)) continue;
+      let picked = null;
+      for (let dy = -2; dy <= 2 && !picked; dy++) {
+        for (let dx = -2; dx <= 2 && !picked; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) !== 2) continue;
+          const wx = dk.x + dx, wy = dk.y + dy;
+          if (tileAt(wx, wy) === T.WATER && !_seaTileProtected(wx, wy, true) && hasWalkNeighbor(wx, wy)) {
+            picked = { x: wx, y: wy };
+          }
+        }
+      }
+      if (picked) {
+        tasksAdd({ type: "DREDGE", x: picked.x, y: picked.y });
+        nDredge++;
+      }
+    }
+    if (nDredge < 1 && jointStock("sand") < 12) {
+      for (let si = 0; si < world.settlements.length && nDredge < 1; si++) {
+        const st = world.settlements[si];
+        for (let r = 3; r <= SIM.SETTLEMENT_RADIUS + 3 && nDredge < 1; r++) {
+          for (let k = 0; k < 12; k++) {
+            const ang = (k / 12) * Math.PI * 2;
+            const wx = Math.round(st.x + Math.cos(ang) * r), wy = Math.round(st.y + Math.sin(ang) * r);
+            if (tileAt(wx, wy) !== T.WATER || _seaTileProtected(wx, wy, false) || !hasWalkNeighbor(wx, wy)) continue;
+            if (tileAt(wx + 1, wy) === T.DEEP || tileAt(wx - 1, wy) === T.DEEP ||
+                tileAt(wx, wy + 1) === T.DEEP || tileAt(wx, wy - 1) === T.DEEP ||
+                tileAt(wx + 1, wy) === T.WATER || tileAt(wx - 1, wy) === T.WATER) {
+              tasksAdd({ type: "DREDGE", x: wx, y: wy });
+              nDredge++;
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 2. 石材充裕时在近岸或跨海桥侧抛石筑浅（DEEP → WATER，拓展浅水渔场与造陆基底）
+  if (nShoal < 2 && jointStock("stone") >= 8) {
+    for (let si = 0; si < world.settlements.length && nShoal < 2; si++) {
+      const st = world.settlements[si];
+      let picked = null;
+      for (let r = 2; r <= SIM.SETTLEMENT_RADIUS + 4 && !picked; r++) {
+        for (let k = 0; k < 16; k++) {
+          const ang = (k / 16) * Math.PI * 2;
+          const dx = Math.round(st.x + Math.cos(ang) * r), dy = Math.round(st.y + Math.sin(ang) * r);
+          if (tileAt(dx, dy) === T.DEEP && !_seaTileProtected(dx, dy, false) && hasWalkNeighbor(dx, dy)) {
+            picked = { x: dx, y: dy };
+            break;
+          }
+        }
+      }
+      if (picked) {
+        tasksAdd({ type: "SHOAL", x: picked.x, y: picked.y });
+        nShoal++;
+      }
+    }
+  }
+}
+
 
 "use strict";
 // ============ 存档与读档（v0.7.0）============
@@ -6985,6 +7311,10 @@ function saveExport() {
     bridges: (w.bridges || []).map(b => Object.assign(dumpPlain(b), { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) })),
     tradeCount: w.tradeCount || 0,
     festivalCount: w.festivalCount || 0,
+    seaSiltCount: w.seaSiltCount || 0,
+    seaScourCount: w.seaScourCount || 0,
+    humanShoalCount: w.humanShoalCount || 0,
+    humanDredgeCount: w.humanDredgeCount || 0,
     history: (w.history || []).slice(-180).map(dumpPlain),
     ships: w.ships.map(s => {
       const d = dumpPlain(s);
@@ -7167,6 +7497,11 @@ function saveImport(data) {
   }
   w.tradeCount = data.tradeCount || 0;
   w.festivalCount = data.festivalCount || 0;
+  w.seaSiltCount = data.seaSiltCount || 0;
+  w.seaScourCount = data.seaScourCount || 0;
+  w.humanShoalCount = data.humanShoalCount || 0;
+  w.humanDredgeCount = data.humanDredgeCount || 0;
+  w.seaFlashes = [];
   w.history = (data.history || []).map(o => Object.assign({}, o));
   w.ships = (data.ships || []).map(o => Object.assign({}, o));
 

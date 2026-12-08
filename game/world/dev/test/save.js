@@ -256,6 +256,18 @@ assert(world.logSeq === snap.logSeq && JSON.stringify(world.logs) === JSON.strin
     !!world.rain && !!world.festival && world.festivalCount === 2 && Math.abs((agents[0].skill || 0) - 0.76) < 1e-6,
     "v0.10.0：跨海大桥工程表、学堂/纪功碑、甘霖庆典与居民技艺专精往返无损还原");
 
+  // v0.13.0：深浅海自然冲淤与人为筑浅/疏浚统计计数及在办海洋工程往返无损还原
+  world.seaSiltCount = 5;
+  world.seaScourCount = 3;
+  world.humanShoalCount = 4;
+  world.humanDredgeCount = 6;
+  const snap13 = saveExport();
+  world.seaSiltCount = 0; world.seaScourCount = 0; world.humanShoalCount = 0; world.humanDredgeCount = 0;
+  assert(saveImport(snap13) &&
+    world.seaSiltCount === 5 && world.seaScourCount === 3 &&
+    world.humanShoalCount === 4 && world.humanDredgeCount === 6,
+    "v0.13.0：深浅海自然冲淤与人为筑浅/疏浚计数往返无损还原");
+
   console.log("---- save.js 断言结束 ----");
   __done();
 
