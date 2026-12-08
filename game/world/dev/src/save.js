@@ -308,7 +308,7 @@ const _AGENT_DEFAULTS = {
   age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null,
   fatherId: null, motherId: null, gen: 1, mount: null,
   friend: null, friendId: null, bonfireNear: false, friendNear: false,
-  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false,
+  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false, mythicNear: null,
 };
 const _CREATURE_DEFAULTS = {
   dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0, phase: 0,

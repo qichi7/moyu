@@ -1050,12 +1050,24 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           } else ctx.drawImage(mspr, fx - fs / 2, fy - fs / 3, fs, fs * 0.6);
         }
       } else if (meta.flier) {
-        const fw = Math.floor(t * 6 + (c.phase || 0)) % 2;
+        const fw = Math.floor(t * (c.type === "azure_dragon" ? 4.5 : 6) + (c.phase || 0)) % 2;
+        const fSpr = creatureSprite(c.type, fw, cview);
         const bw = Math.max(5, s * 0.34 * (meta.size / 0.3));
-        // 飞禽地面微影：营造空中悬浮高度感
-        ctx.fillStyle = "rgba(0,0,0,0.18)";
-        ctx.beginPath(); ctx.ellipse(px, py + s * 0.12, bw * 0.28, bw * 0.1, 0, 0, 7); ctx.fill();
-        drawC(creatureSprite(c.type, fw, cview), px - bw / 2, py - s * 0.4 - bw * 0.25, bw, bw * 0.5);
+        const bh = bw * (fSpr.height / Math.max(1, fSpr.width));
+        const hoverY = py - s * (meta.mythic ? 0.55 : 0.4) + Math.sin(waveT * 2.2 + (c.phase || 0)) * s * 0.08;
+        ctx.fillStyle = meta.mythic ? "rgba(12,24,36,0.22)" : "rgba(0,0,0,0.18)";
+        ctx.beginPath(); ctx.ellipse(px, py + s * 0.14, bw * 0.3, bw * 0.1, 0, 0, 7); ctx.fill();
+        drawC(fSpr, px - bw / 2, hoverY - bh * 0.5, bw, bh);
+        if (meta.mythic && s >= 7) {
+          const mCol = c.type === "azure_dragon" ? "rgba(126,248,224,0.78)" : "rgba(255,196,84,0.82)";
+          ctx.fillStyle = mCol;
+          const mSz = Math.max(1.4, s * 0.09);
+          for (let mi = 0; mi < 3; mi++) {
+            const ma = waveT * 2.1 + mi * 2.09 + (c.phase || 0);
+            ctx.fillRect(px + Math.cos(ma) * bw * 0.46 - mSz * 0.5, hoverY + Math.sin(ma) * bh * 0.45 - mSz * 0.5, mSz, mSz);
+          }
+          if (collectGlow && _nightGlows.length < 220) _nightGlows.push(px, hoverY, s * 1.85, 1);
+        }
       } else {
         const spr = creatureSprite(c.type, 0, cview);
         const w = Math.max(6, s * 0.66 * meta.size);
@@ -1069,12 +1081,27 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           ctx.fillText("!", px, py - hh * 0.9);
         }
         drawC(spr, px - w / 2, py - hh * 0.62, w, hh);
-        if (c.type === "whale") {
-          const sp2 = (t * 0.5) % 2;
+        if (c.type === "whale" || c.type === "kunpeng") {
+          const sp2 = (t * 0.5 + (c.phase || 0)) % 2;
           if (sp2 < 1) {
-            ctx.fillStyle = `rgba(240,248,255,${(0.6 - sp2 * 0.6).toFixed(2)})`;
+            ctx.fillStyle = c.type === "kunpeng"
+              ? `rgba(164,244,255,${(0.72 - sp2 * 0.65).toFixed(2)})`
+              : `rgba(240,248,255,${(0.6 - sp2 * 0.6).toFixed(2)})`;
             ctx.fillRect(px + w * 0.08, py - hh * 0.8 - sp2 * hh * 0.5, w * 0.06, hh * 0.45);
           }
+        }
+        if (meta.mythic && s >= 7) {
+          const mCol = c.type === "qilin" ? "rgba(255,226,116,0.82)"
+            : c.type === "nine_tailed_fox" ? "rgba(255,180,222,0.82)"
+            : c.type === "kunpeng" ? "rgba(130,234,255,0.78)"
+            : "rgba(124,240,212,0.78)";
+          ctx.fillStyle = mCol;
+          const mSz = Math.max(1.4, s * 0.085);
+          for (let mi = 0; mi < 3; mi++) {
+            const ma = waveT * 1.8 + mi * 2.09 + (c.phase || 0);
+            ctx.fillRect(px + Math.cos(ma) * w * 0.48 - mSz * 0.5, py - hh * 0.25 + Math.sin(ma) * hh * 0.36 - mSz * 0.5, mSz, mSz);
+          }
+          if (collectGlow && _nightGlows.length < 220) _nightGlows.push(px, py - hh * 0.15, s * 1.75, 1);
         }
       }
       if (c.pasture) {
@@ -1250,19 +1277,23 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
 
     const look = agentLook(a.id);
     const pose = agentPoseOf(a);
-    const top = a.state === "work" ? "#ff9f43" : a.state === "sleep" ? "#8fa3e8" : look.shirt;
+    const top = a.state === "sleep" ? "#8fa3e8" : look.shirt;
+    const aAge = a.age === undefined ? 25 : a.age;
+    const isElder = aAge >= 60;
+    const ageScale = aAge < 6 ? 0.68 : aAge < 15 ? 0.80 : isElder ? 0.94 : 1.0;
 
     if (s < 6) {
       ctx.fillStyle = top;
-      ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, r), 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1.4, r * ageScale), 0, 7); ctx.fill();
       continue;
     }
 
-    const k = s / SPR;
+    const k = (s / SPR) * ageScale;
+    const drawSz = (s + 0.5) * ageScale;
     const bob = (pose.key === "walk1" || pose.key === "walk2" || pose.key === "run1" || pose.key === "run2")
       ? Math.abs(Math.sin(a.phase * 9)) * r * 0.3 : 0;
     const wob = pose.wobble || 0;
-    const ax = px - 8 * k + wob, ay = py - 0.7 * s - bob;
+    const ax = px - 8 * k + wob, ay = (py + 0.3 * s) - 16 * k - bob;
 
     if (a.mount && typeof riderSprite === "function") {
       const rspr = riderSprite(Math.floor(t * 5) % 2);
@@ -1283,19 +1314,19 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
 
       if (pose.legs)
         putLayer(agentPantsSprite(look.pants, pose.legs, a.sex, look.skin, view === "side" ? "side" : "vert"),
-          ax, ay, s + 0.5, s + 0.5);
+          ax, ay, drawSz, drawSz);
       if (a.pack) {
         for (const sl of a.pack) {
           if (sl && sl.haul) { putLayer(agentPackSprite(sl.item), ax, ay + 3 * k, 8 * k, 8 * k); break; }
         }
       }
-      putLayer(agentBodySprite(top, pose.key, a.sex, view), ax, ay, s + 0.5, s + 0.5);
+      putLayer(agentBodySprite(top, pose.key, a.sex, view), ax, ay, drawSz, drawSz);
       const headSpr = pose.key === "sleep"
-        ? agentHeadLieSprite(look.skin, look.hairC)
+        ? agentHeadLieSprite(look.skin, isElder ? "#dfe5ef" : look.hairC)
         : agentHeadSprite(look.skin,
             (a.sex === "f" ? HAIR_STYLES_F : HAIR_STYLES_M)[look.hairStyle] || "short",
-            look.hairC, a.sex, a.native, view);
-      putLayer(headSpr, ax, ay, s + 0.5, s + 0.5);
+            look.hairC, a.sex, a.native, view, isElder);
+      putLayer(headSpr, ax, ay, drawSz, drawSz);
       if (flip) ctx.restore();
     }
 

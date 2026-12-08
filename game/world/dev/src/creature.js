@@ -23,12 +23,22 @@ const CREATURE_META = {
   crab:    { name: "蟹",     yield: 1, speed: 0.5,  flee: 0.9,  size: 0.3,  habitat: "sand",   hunt: true },
   dolphin: { name: "海豚",   yield: 0, speed: 2.2,  flee: 0,    size: 0.9,  habitat: "water",  hunt: false },
   shark:   { name: "鲨",     yield: 0, speed: 1.2,  flee: 0,    size: 1.7,  habitat: "deep",   hunt: false },
-  unicorn: { name: "独角兽", yield: 0, speed: 1.6,  flee: 1.5,  size: 0.9,  habitat: "grass",  hunt: false, tamable: true, tameJoy: 25, rare: true },
-  moonfish:{ name: "月光鱼", yield: 0, speed: 0.7,  flee: 0,    size: 0.45, habitat: "deep",   hunt: false, rare: true, fishJoy: 25 },
-  koi:     { name: "锦鲤",   yield: 0, speed: 0.9,  flee: 0,    size: 0.4,  habitat: "water",  hunt: false, rare: true, fishJoy: 15 },
-  phoenix: { name: "凤凰",   yield: 0, speed: 2.4,  flee: 0,    size: 0.65, habitat: "air",    hunt: false, flier: true, rare: true },
-  fairy:   { name: "小仙龙", yield: 0, speed: 2.6,  flee: 0,    size: 0.4,  habitat: "air",    hunt: false, flier: true, rare: true },
-  mermaid: { name: "人鱼",   yield: 0, speed: 0.6,  flee: 0,    size: 0.7,  habitat: "water",  hunt: false, rare: true },
+  unicorn: { name: "独角兽", yield: 0, speed: 1.6,  flee: 1.5,  size: 0.95, habitat: "grass",  hunt: false, tamable: true, tameJoy: 25, rare: true, lore: "踏露而行的雪白灵驹，额生流金螺旋圣角", blessing: "圣洁灵韵：认主时赐予驯服者 +25 喜悦" },
+  moonfish:{ name: "月光鱼", yield: 0, speed: 0.7,  flee: 0,    size: 0.48, habitat: "deep",   hunt: false, rare: true, fishJoy: 25, lore: "汲取深海月华的幽蓝奇鱼，夜海游弋如流萤" },
+  koi:     { name: "锦鲤",   yield: 0, speed: 0.9,  flee: 0,    size: 0.45, habitat: "water",  hunt: false, rare: true, fishJoy: 15, lore: "红白相映的金尾瑞鱼，寓意连年丰饶" },
+  phoenix: { name: "凤凰",   yield: 0, speed: 2.4,  flee: 0,    size: 0.95, habitat: "air",    hunt: false, flier: true, rare: true, mythic: true, lore: "丹穴山浴火神鸟，五彩羽尾垂曳金辉，非梧桐不栖", blessing: "丹凤朝阳：掠过之处居民心怀欣喜（+0.35/s）" },
+  fairy:   { name: "小仙龙", yield: 0, speed: 2.6,  flee: 0,    size: 0.55, habitat: "air",    hunt: false, flier: true, rare: true, lore: "林间晨雾孕育的翠翼微龙，振翅洒落星辉" },
+  mermaid: { name: "人鱼",   yield: 0, speed: 0.6,  flee: 0,    size: 0.75, habitat: "water",  hunt: false, rare: true, mythic: true, lore: "南海鲛人，泣泪成珠，常于珊瑚浅湾抚歌伴航", blessing: "鲛歌伴航：浅湾歌声抚慰过往渔民与水手心境" },
+  // ---- v0.15.0 自然珍禽异兽与山海神兽录 ----
+  crane:   { name: "丹顶鹤", yield: 0, speed: 2.1,  flee: 0,    size: 0.58, habitat: "air",    hunt: false, flier: true, lore: "雪羽朱冠的云间仙禽，常伴松竹清泉翩然起舞" },
+  panda:   { name: "食铁兽", yield: 0, speed: 0.65, flee: 0.5,  size: 0.95, habitat: "forest", hunt: false, tamable: true, tameJoy: 22, lore: "隐居翠竹深林的黑白憨兽，古称食铁，性情温厚可亲" },
+  alpaca:  { name: "羊驼",   yield: 0, speed: 0.85, flee: 1.2,  size: 0.88, habitat: "grass",  hunt: false, tamable: true, tameJoy: 18, lore: "披覆蓬松云绒的高地灵兽，步态悠然讨人喜爱" },
+  otter:   { name: "水獭",   yield: 0, speed: 1.25, flee: 1.1,  size: 0.50, habitat: "water",  hunt: false, lore: "嬉游浅湾礁石间的灵巧水兽，常仰浮水面抱贝而食" },
+  azure_dragon:    { name: "青龙",     yield: 0, speed: 2.3,  flee: 0,   size: 1.35, habitat: "air",    hunt: false, flier: true, rare: true, mythic: true, lore: "东方苍龙，角似鹿、鳞若翠玉，乘云气御阴阳而泽被苍生", blessing: "行云布雨：14 格内旱田免水源润泽且生长 ×1.25 · 居民心情 +0.45/s" },
+  qilin:           { name: "麒麟",     yield: 0, speed: 1.5,  flee: 1.1, size: 1.08, habitat: "grass",  hunt: false, tamable: true, tameJoy: 40, rare: true, mythic: true, lore: "含仁怀义之瑞兽，金鳞翠鬃，步履生莲而不折生草", blessing: "仁瑞安康：10 格内居民心情 +0.5/s · 精力 +0.6/s · 消融抑郁" },
+  kunpeng:         { name: "鲲鹏",     yield: 0, speed: 0.85, flee: 0,   size: 3.1,  habitat: "deep",   hunt: false, rare: true, mythic: true, lore: "北冥有鱼其名为鲲，背若垂天星海，翼展激起千里顺风洋流", blessing: "扶摇护航：24 格海域内船速 ×1.22 · 远航补给消耗 ×0.75" },
+  nine_tailed_fox: { name: "九尾灵狐", yield: 0, speed: 1.55, flee: 1.3, size: 0.88, habitat: "forest", hunt: false, tamable: true, tameJoy: 35, rare: true, mythic: true, lore: "青丘神兽，雪毛绯耳、九尾流苏如月华，通晓百工巧思", blessing: "青丘启智：10 格内百工技艺成长 ×1.35 · 居民心情 +0.38/s" },
+  xuanwu:          { name: "玄武",     yield: 0, speed: 0.35, flee: 0,   size: 1.38, habitat: "water",  hunt: false, rare: true, mythic: true, lore: "北海灵岳神龟，甲镌古篆、背负灵蛇松影，镇守岛礁潮汐", blessing: "镇海丰渔：游弋之处自动滋养丰沛近海鱼群" },
 };
 
 // 栖息地判定（v0.10.0 预编译查表加速：长跑约 176 万次/8000 步高频调用，O(1) 定长数组直读替代字符串分支）
@@ -573,6 +583,35 @@ function populateIslandCreatures(bx, by, r) {
     const s = findSpot(bx, by, 3, r, T.GRASS);
     if (s) { spawnCreature(s.x, s.y, "unicorn"); n++; logThrottled("传闻这座岛上有独角兽出没。", 60); }
   }
+  // v0.15.0 自然珍禽异兽与山海神兽岛屿生态（按岛坐标 hash2 判定出没，保持早期动物确定性平衡）
+  const ih = hash2(bx * 73 + 19, by * 131 + 7);
+  if (ih < 0.45 && underCap("alpaca")) {
+    const s = findSpot(bx, by, 2, r, T.GRASS);
+    if (s) { spawnCreature(s.x, s.y, "alpaca"); n++; }
+  }
+  if (forestEdge > 5 && hash2(bx * 89 + 3, by * 53 + 11) < 0.42 && underCap("panda")) {
+    const s = findSpot(bx, by, 2, r, T.GRASS, [T.BAMBOO, T.TREE]) || findSpot(bx, by, 2, r, T.TREE);
+    if (s) { spawnCreature(s.x, s.y, "panda"); n++; }
+  }
+  if (water > 8 && hash2(bx * 41 + 23, by * 97 + 5) < 0.48 && underCap("otter")) {
+    const s = findSpot(bx, by, 2, r, T.WATER);
+    if (s) { spawnCreature(s.x, s.y, "otter"); n++; }
+  }
+  if (hash2(bx * 61 + 29, by * 107 + 13) < 0.38 && underCap("crane")) {
+    spawnCreature(bx, by, "crane"); n++;
+  }
+  if (hash2(bx * 149 + 31, by * 163 + 17) < 0.14 && underCap("qilin")) {
+    const s = findSpot(bx, by, 3, r, T.GRASS);
+    if (s) { spawnCreature(s.x, s.y, "qilin"); n++; logThrottled("瑞气盈岛，草甸间隐约可见神兽麒麟踏莲而行！", 60); }
+  }
+  if (forestEdge > 6 && hash2(bx * 173 + 37, by * 181 + 19) < 0.15 && underCap("nine_tailed_fox")) {
+    const s = findSpot(bx, by, 2, r, T.GRASS) || findSpot(bx, by, 2, r, T.TREE);
+    if (s) { spawnCreature(s.x, s.y, "nine_tailed_fox"); n++; logThrottled("林间月影摇曳，一只青丘九尾灵狐悄然现身。", 60); }
+  }
+  if (water > 10 && hash2(bx * 191 + 43, by * 197 + 23) < 0.14 && underCap("xuanwu")) {
+    const s = findSpot(bx, by, 3, r, T.WATER);
+    if (s) { spawnCreature(s.x, s.y, "xuanwu"); n++; logThrottled("浅湾潮平浪静，北海灵兽玄武浮出碧海巡弋。", 60); }
+  }
   return n;
 }
 
@@ -656,6 +695,59 @@ function spawnWhaleOccasionally() {
     if (tileAt(x, y) === T.DEEP && !creatures.some(c => !c.dead && Math.hypot(c.x - x, c.y - y) < 40)) {
       spawnCreature(x, y, "whale");
       return;
+    }
+  }
+}
+
+// 山海神兽降世与镇海滋养（v0.15.0：随文明演进感召青龙、鲲鹏、麒麟、九尾灵狐、玄武降临）
+function mythicEcologyTick() {
+  const sec = Math.floor(world.time);
+  if (sec === world._mythicSec) return;
+  world._mythicSec = sec;
+  // 玄武镇海丰渔：每 30 秒滋养脚下及邻格浅海鱼群
+  if (sec % 30 === 0 && world.fishStock) {
+    const maxF = SIM.FISH_STOCK || 16;
+    for (let i = 0; i < creatures.length; i++) {
+      const c = creatures[i];
+      if (c.dead || c.type !== "xuanwu") continue;
+      const cx = Math.floor(c.x), cy = Math.floor(c.y);
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const tx = cx + dx, ty = cy + dy;
+        if (tileAt(tx, ty) === T.WATER) {
+          const fk = tx + "," + ty;
+          if (world.fishStock.has(fk)) world.fishStock.set(fk, Math.min(maxF, (world.fishStock.get(fk) || 0) + 2));
+        }
+      }
+    }
+  }
+  // 每 150 秒随文明兴盛确定性感召上古神兽降世（仅在真正生成时落位）
+  if (sec > 0 && sec % 150 === 0 && (world.era || 0) >= 1) {
+    const countOf = tp => { let k = 0; for (let i = 0; i < creatures.length; i++) if (!creatures[i].dead && creatures[i].type === tp) k++; return k; };
+    const capOf = tp => (SIM.SPECIES_CAP && SIM.SPECIES_CAP[tp]) || 2;
+    const roll = hash2(sec, (world.seed || 1) + 4507);
+    if ((world.era || 0) >= 2 && countOf("azure_dragon") < capOf("azure_dragon") && roll < 0.38) {
+      const ref = world.settlements[(sec / 150 | 0) % Math.max(1, world.settlements.length)] || world.store;
+      spawnCreature(ref.x + 6, ref.y - 6, "azure_dragon");
+      logMsg("祥云缭绕，东海青龙凌空掠过群岛天际，行云布雨泽被田畴！");
+    } else if (countOf("kunpeng") < capOf("kunpeng") && roll < 0.68) {
+      for (let tr = 0; tr < 40; tr++) {
+        const ang = hash2(sec + tr, 4513) * Math.PI * 2;
+        const dist = 36 + hash2(sec + tr, 4517) * 85;
+        const tx = Math.round(world.store.x + Math.cos(ang) * dist);
+        const ty = Math.round(world.store.y + Math.sin(ang) * dist);
+        if (tileAt(tx, ty) === T.DEEP) {
+          spawnCreature(tx, ty, "kunpeng");
+          logMsg("远洋波涌如星海，北冥神兽鲲鹏浮现深海，翼展激起万里顺风！");
+          break;
+        }
+      }
+    } else if (countOf("qilin") < capOf("qilin")) {
+      const ref = world.settlements[0] || world.store;
+      const s = findSpot(ref.x, ref.y, 4, 18, T.GRASS);
+      if (s) {
+        spawnCreature(s.x, s.y, "qilin");
+        logMsg("紫气东来，瑞兽麒麟降临草甸，所行之处百草生辉、民心安宁！");
+      }
     }
   }
 }

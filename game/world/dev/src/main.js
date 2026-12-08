@@ -290,7 +290,7 @@
   const _LOG_CAT_RE = {
     city: /粮仓|新居|农田|咖啡田|木桥|大桥|合龙|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|学堂|纪功碑|纪念碑|丰碑|温泉|山麓温泉|灯会|天灯|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席|抛石|筑浅|疏浚|航槽/,
     explore: /探险|探索|未知|命名|渡海|航海|扬帆|靠岸|救援船|渔船|商船|边疆|原住民|河流|新地|远洋深处/,
-    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|雨霁云开|双彩虹|极光|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临|潮汐|泥沙沉积|冲刷海床/,
+    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|青龙|麒麟|鲲鹏|九尾灵狐|玄武|食铁兽|丹顶鹤|羊驼|水獭|瑞气|紫气东来|祥云缭绕|北冥|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|雨霁云开|双彩虹|极光|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临|潮汐|泥沙沉积|冲刷海床/,
     life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|泡了山麓温泉|转职|挨饿|饥荒|挚友|启蒙|百工技艺/,
   };
   function matchLogCat(text, cat) {
@@ -839,6 +839,7 @@
       a.academyNear ? "学堂耳濡" : "",
       a.monumentNear ? "丰碑荣光" : "",
       a.hotspringNear ? "温泉氤氲" : "",
+      (a.mythicNear && CREATURE_META[a.mythicNear]) ? (CREATURE_META[a.mythicNear].name + "祥瑞") : "",
       a.rescuing && a.rescuing.carriedBy === a ? (CREATURE_META[a.rescuing.type] ? "搬运" + CREATURE_META[a.rescuing.type].name : "搬运动物") : "",
       a.mount ? "骑乘中" : "",
     ].filter(Boolean);
@@ -923,16 +924,19 @@
     else if (meta.tamable) {
       if (c.tamed && c.owner) status = "陪伴着 " + escHtml(c.owner.name);
       else if ((c.tameness || 0) > 0) status = `野生 · 驯化中 ${Math.min(99, Math.floor(c.tameness / 3 * 100))}%`;
-      else status = "野生 · 靠近可驯化";
+      else status = (meta.mythic ? "上古瑞兽 · 有缘可认主" : "野生 · 靠近可驯化");
     } else if (c.pasture) status = "圈养于牧场";
     else if (c.migration) status = "远行迁徙中";
-    else if (meta.rare) status = "珍稀 · 在野";
+    else if (meta.mythic) status = "山海神兽 · 巡游天地";
+    else if (meta.rare) status = "珍稀灵物 · 在野";
     else status = "在野";
     const strandWarn = (c.strandT || 0) > 3
       ? `<br><span style="color:#e07a6a">· 受困求救中（剩余 ${Math.max(0, Math.ceil(SIM.ANIMAL_STRAND_DEATH - c.strandT))}s）</span>` : "";
-    return `物种：${meta.name}<br>` +
+    const loreLine = meta.lore ? `<div class="ip-sec">山 海 图 志</div><div class="ip-line ip-tag">${escHtml(meta.lore)}</div>` : "";
+    const blessLine = meta.blessing ? `<div class="ip-line" style="color:#8ef2d4">祥瑞：${escHtml(meta.blessing)}</div>` : "";
+    return `物种：<b>${meta.name}</b>${meta.mythic ? " <span class=\"ip-tag\" style=\"color:#ffd86b\">[山海神兽]</span>" : ""}<br>` +
       `年龄：${Math.floor(c.age)} 岁 · ${ageTier(c.age, c.type)}<br>` +
-      `状态：${status}${c.isWild() && !c.dead && meta.hunt ? "<br>· 可狩猎/可捕获" : ""}${strandWarn}`;
+      `状态：${status}${c.isWild() && !c.dead && meta.hunt ? "<br>· 可狩猎/可捕获" : ""}${strandWarn}${loreLine}${blessLine}`;
   }
 
   function showCreaturePanel(c) {
@@ -1665,16 +1669,19 @@
         cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">当前海面尚无在航船只</div><div class="ac-desc">码头建成后将派出远航船与渔船；多城进入城邦时代后自动开辟城际商船航线</div></div></div>`);
       }
     } else if (atlasTab === "rare") {
-      const rares = creatures.filter(c => !c.dead && (CREATURE_META[c.type].rare || c.type === "whale"));
+      const rares = creatures.filter(c => !c.dead && (CREATURE_META[c.type].mythic || CREATURE_META[c.type].rare || c.type === "whale" || c.type === "panda" || c.type === "crane"))
+        .sort((a, b) => (CREATURE_META[b.type].mythic ? 1 : 0) - (CREATURE_META[a.type].mythic ? 1 : 0));
       for (let i = 0; i < rares.length; i++) {
         const c = rares[i];
         const idx = creatures.indexOf(c);
         const meta = CREATURE_META[c.type];
-        const st = c.tamed && c.owner ? `陪伴 ${escHtml(c.owner.name)}` : "野生漫游";
-        cards.push(`<div class="atlas-card clickable" data-acreat="${idx}"><div><div class="ac-title">✨ ${meta.name}（${Math.floor(c.age)} 岁）</div><div class="ac-desc">${st} · (${Math.floor(c.x)}, ${Math.floor(c.y)})</div></div><span class="ac-go">观赏 ⌖</span></div>`);
+        const st = c.tamed && c.owner ? `认主陪伴 ${escHtml(c.owner.name)}` : (meta.mythic ? "山海巡游" : "自在漫游");
+        const badge = meta.mythic ? "🐉 [山海神兽] " : "✨ ";
+        const extra = meta.blessing ? ` · ${escHtml(meta.blessing.split("：")[0])}` : (meta.lore ? ` · ${escHtml(meta.lore.slice(0, 16))}…` : "");
+        cards.push(`<div class="atlas-card clickable" data-acreat="${idx}"><div><div class="ac-title">${badge}${meta.name}（${Math.floor(c.age)} 岁）</div><div class="ac-desc">${st} · (${Math.floor(c.x)}, ${Math.floor(c.y)})${extra}</div></div><span class="ac-go">寻踪 ⌖</span></div>`);
       }
       if (!rares.length) {
-        cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">尚未发现珍稀幻兽与深海巨鲸</div><div class="ac-desc">随着探索者点亮更多远方岛屿与深海，独角兽、凤凰、人鱼、锦鲤与巨鲸将陆续现身</div></div></div>`);
+        cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">尚未发现山海神兽与珍稀灵物</div><div class="ac-desc">随文明昌盛与远洋开拓，青龙、麒麟、鲲鹏、九尾灵狐、玄武、凤凰及食铁兽等将陆续现世</div></div></div>`);
       }
     } else if (atlasTab === "clans") {
       const cmap = new Map();

@@ -179,6 +179,50 @@ for (let i = 0; i < 30000; i++) {
 }
 assert(bad === 0, "稳定性：3000s 采样生物坐标/年龄无 NaN");
 
+// ===== 11. v0.15.0 山海神兽与自然珍兽生态及祥瑞增益契约 =====
+{
+  const V15_ALL = ["crane", "panda", "alpaca", "otter", "azure_dragon", "qilin", "kunpeng", "nine_tailed_fox", "xuanwu"];
+  let bad15 = 0;
+  for (const tp of V15_ALL) {
+    if (!CREATURE_META[tp] || !SPECIES_AGE[tp] || SIM.SPECIES_CAP[tp] === undefined) bad15++;
+  }
+  assert(bad15 === 0 && CREATURE_META.azure_dragon.mythic && CREATURE_META.qilin.mythic &&
+    CREATURE_META.kunpeng.mythic && CREATURE_META.nine_tailed_fox.mythic && CREATURE_META.xuanwu.mythic,
+    "v0.15.0 物种契约：9 大新增珍禽异兽与五大山海神兽元数据/寿命/上限齐备");
+
+  // 东海青龙行云布雨：14 格内缺水旱田亦能生长
+  const drg = spawnCreature(world.store.x + 60, world.store.y + 60, "azure_dragon");
+  const dryF = { x: world.store.x + 62, y: world.store.y + 60, grow: 0, irrigated: false, waterCd: 99 };
+  world.farms.push(dryF);
+  world.rain = null;
+  farmTick(2.0);
+  world.farms.pop();
+  drg.dead = true;
+  assert(dryF.grow > 0, "v0.15.0 青龙行云布雨：14 格内旱田免水源获甘霖润泽生长（grow=" + dryF.grow.toFixed(2) + "）");
+
+  // 仁兽麒麟疗愈光环：10 格内清醒居民恢复精力、心情回甘并消解抑郁
+  const ql = spawnCreature(world.store.x + 2, world.store.y + 2, "qilin");
+  const qa = spawnAgent(world.store.x + 3, world.store.y + 2, false);
+  const qb = spawnAgent(world.store.x + 48, world.store.y + 48, false);
+  for (const u of [qa, qb]) {
+    u.state = "idle"; u.task = null; u.thinkCd = 500;
+    u.hunger = 90; u.thirst = 90; u.energy = 60; u.mood = 50; u.depressT = 10; u.bloomCd = 0;
+  }
+  for (let i = 0; i < 6; i++) { qa.update(0.25); qb.update(0.25); }
+  assert(qa.mythicNear === "qilin" && qa.mood > qb.mood + 0.3 && qa.energy > qb.energy + 0.4 && qa.depressT < 9,
+    "v0.15.0 仁兽麒麟祥瑞：邻近居民获心情与精力回甘并消融抑郁");
+  ql.dead = true; qa.dead = true; qb.dead = true;
+
+  // 北冥鲲鹏顺风护航：24 格海域内 shipNavMul ×1.22
+  const testShip = { x: -120, y: -120 };
+  const baseMul = shipNavMul(testShip, 1, 0);
+  const kp = spawnCreature(-115, -120, "kunpeng");
+  const boostMul = shipNavMul(testShip, 1, 0);
+  kp.dead = true;
+  assert(Math.abs(boostMul / baseMul - SIM.KUNPENG_SHIP_FAST) < 1e-6,
+    "v0.15.0 北冥鲲鹏护航：24 格海域内船速 ×" + SIM.KUNPENG_SHIP_FAST + " 生效");
+}
+
 console.log("---- species.js 断言结束 ----");
 `;
 

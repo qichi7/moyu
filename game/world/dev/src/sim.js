@@ -1169,13 +1169,14 @@ function farmTick(dt) {
       if (was && !f.irrigated) logThrottled("一片农田失去了灌溉水源，收成停滞了。", 60);
     }
     const raining = !!world.rain;
-    if (!f.irrigated && !raining) continue;   // 缺水且无甘霖：停止生长（甘霖降临时旱田亦受滋润）
-    // 气候因子（v0.6.15）× 四季节令因子（v0.9.0）× 风车磨坊惠农因子（v0.9.0）× 甘霖润泽（v0.10.0）
+    const dragonBless = typeof azureDragonNear === "function" && azureDragonNear(f.x + 0.5, f.y + 0.5);
+    if (!f.irrigated && !raining && !dragonBless) continue;   // 缺水且无甘霖/青龙灵雨：停止生长
+    // 气候因子（v0.6.15）× 四季节令因子（v0.9.0）× 风车磨坊惠农因子（v0.9.0）× 甘霖润泽（v0.10.0）× 青龙行云布雨（v0.15.0）
     const cl = climateAt(f.x, f.y);
     const sMul = (SIM.SEASON_FARM && SIM.SEASON_FARM[seasonOf()]) || 1;
     const wm = windmillNear(f.x, f.y);
     const wMul = wm ? (SIM.WINDMILL_FARM_FAST || 1.2) : 1;
-    const rMul = raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1;
+    const rMul = (raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1) * (dragonBless ? (SIM.DRAGON_FARM_FAST || 1.25) : 1);
     f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1) * sMul * wMul * rMul;
     // 咖啡田走独立成熟周期与产出：产咖啡豆（不产粮，不进粮食产能口径）
     if (f.grow >= (f.crop === "coffee" ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY)) {
@@ -1379,6 +1380,7 @@ function simUpdate(dt) {
   berryTick();
   wildBreedTick();
   spawnWhaleOccasionally();
+  if (typeof mythicEcologyTick === "function") mythicEcologyTick();
   quarryTick();
 
   _seaMorphCd -= dt;

@@ -978,5 +978,45 @@ assert(v0140Render.ok && v0140Render.hsPx >= 100 && v0140Render.hsCol >= 5 &&
   "虹霓山汤与极光天象（v0.14.0）：山麓温泉精灵非空（" + v0140Render.hsPx + "px/" + v0140Render.hsCol + "色）、双彩虹折线与冬夜极光帷幕渲染无异常" +
   (v0140Render.err ? "（" + v0140Render.err + "）" : ""));
 
+// v0.15.0：小人全龄银髯造型、精绘地形建筑与九大珍兽/山海神兽精灵及祥瑞粒子渲染验证
+const v0150Render = vm.runInContext(`
+  (() => {
+    const youngH = agentHeadSprite(AGENT_SKINS[0], "short", AGENT_HAIRS[0], "m", false, "front", false);
+    const elderH = agentHeadSprite(AGENT_SKINS[0], "short", AGENT_HAIRS[0], "m", false, "front", true);
+    const elderDiff = __differs(youngH, elderH);
+    const spKeys = ["crane", "panda", "alpaca", "otter", "azure_dragon", "qilin", "kunpeng", "nine_tailed_fox", "xuanwu"];
+    let spOk = true;
+    for (const k of spKeys) {
+      for (const vw of ["side", "front", "back"]) {
+        const st = sprStats(creatureSprite(k, 0, vw));
+        if (st.opaque < 24 || st.colors < 3) spOk = false;
+      }
+    }
+    const sx = world.store.x, sy = world.store.y;
+    const spawned = [
+      spawnCreature(sx + 2, sy + 1, "azure_dragon"),
+      spawnCreature(sx + 3, sy + 2, "qilin"),
+      spawnCreature(sx - 2, sy + 2, "nine_tailed_fox"),
+      spawnCreature(sx + 1, sy - 2, "panda"),
+    ];
+    const oldAges = agents.slice(0, 3).map(a => a.age);
+    if (agents[0]) agents[0].age = 3;
+    if (agents[1]) agents[1].age = 11;
+    if (agents[2]) agents[2].age = 68;
+    let ok = true, err = "";
+    try {
+      const c = __freshCtx();
+      drawScene(c, 1280, 800, agents[2] || agents[0], spawned[1], 0.52, 4.2);
+      drawScene(c, 1280, 800, agents[0], spawned[0], 0.95, 5.8);
+    } catch (e) { ok = false; err = e.message; }
+    oldAges.forEach((ag, idx) => { if (agents[idx]) agents[idx].age = ag; });
+    for (const mc of spawned) mc.dead = true;
+    return { ok, err, elderDiff, spOk };
+  })()
+`, ctx);
+assert(v0150Render.ok && v0150Render.elderDiff && v0150Render.spOk,
+  "山海灵境美术升级（v0.15.0）：全龄幼童/银髯老者区分、九大珍兽与五大山海神兽三视图及灵韵光环渲染无异常" +
+  (v0150Render.err ? "（" + v0150Render.err + "）" : ""));
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

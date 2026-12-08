@@ -1,6 +1,6 @@
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.14.0";
+const BUILD_ID = "v0.15.0";
 
 // tile 类型
 const T = {
@@ -105,7 +105,9 @@ const SIM = {
   // v0.6.17 补：goat/deer/boar/wolf（旧版无专键 → 无每物种上限，wildBreedTick 全局池随机选亲致种群失衡灭绝）
   SPECIES_CAP: { fish: 60, rabbit: 30, fox: 16, bear: 8, horse: 14, penguin: 20, crab: 26,
     dolphin: 14, shark: 8, unicorn: 6, moonfish: 10, koi: 12, mermaid: 6,
-    goat: 40, deer: 20, boar: 16, wolf: 6 },
+    goat: 40, deer: 20, boar: 16, wolf: 6,
+    crane: 14, panda: 8, alpaca: 12, otter: 14,
+    azure_dragon: 2, qilin: 3, kunpeng: 2, nine_tailed_fox: 3, xuanwu: 3 },
   ECO_FLOOR: 4,         // 狩猎/捕获保护线（v0.6.17）：目标物种非圈养活体（驯服计入）≤ 此值 → 该物种不立项（在办任务照常完成）
   ANIMAL_STRAND_DEATH: 180, // 动物被困（脚下不再是栖息地）坚持时长（秒），超时死亡——给救援留足窗口
   // ---- 航海 ----
@@ -283,6 +285,13 @@ const SIM = {
   AURORA_DUR_MIN: 28,         // 极光最短持续秒数
   AURORA_DUR_MAX: 42,         // 极光最长持续秒数
   AURORA_MOOD: 0.25,          // 冬夜仰望极光时清醒居民每秒心情回复
+  // ---- 山海神兽与祥瑞设定（v0.15.0）----
+  MYTHIC_BLESS_R: 10,         // 陆栖神兽（麒麟/九尾灵狐）祥瑞光环半径（格）
+  DRAGON_RAIN_R: 14,          // 东海青龙行云布雨半径（格）：圈内农田免水源润泽且生长提速
+  DRAGON_FARM_FAST: 1.25,     // 青龙甘霖下农田生长倍率
+  KUNPENG_SHIP_R: 24,         // 北冥鲲鹏顺风护航半径（格）
+  KUNPENG_SHIP_FAST: 1.22,    // 鲲鹏航迹圈内船速倍率
+  KUNPENG_PROV_FACTOR: 0.75,  // 鲲鹏航迹圈内远航补给消耗倍率
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）
@@ -316,6 +325,16 @@ const SPECIES_AGE = {
   phoenix: { name: "凤凰",   lifespan: 200, stages: [20, 80, 150] },
   fairy:   { name: "小仙龙", lifespan: 150, stages: [10, 50, 100] },
   mermaid: { name: "人鱼",   lifespan: 100, stages: [10, 40, 70] },
+  // ---- 自然珍禽异兽与山海神兽（v0.15.0）----
+  crane:           { name: "丹顶鹤",   lifespan: 40,  stages: [3, 12, 28] },
+  panda:           { name: "食铁兽",   lifespan: 26,  stages: [3, 10, 18] },
+  alpaca:          { name: "羊驼",     lifespan: 20,  stages: [2, 8, 14] },
+  otter:           { name: "水獭",     lifespan: 14,  stages: [1, 5, 10] },
+  azure_dragon:    { name: "青龙",     lifespan: 500, stages: [40, 180, 380] },
+  qilin:           { name: "麒麟",     lifespan: 360, stages: [30, 120, 260] },
+  kunpeng:         { name: "鲲鹏",     lifespan: 600, stages: [50, 220, 460] },
+  nine_tailed_fox: { name: "九尾灵狐", lifespan: 300, stages: [25, 100, 220] },
+  xuanwu:          { name: "玄武",     lifespan: 500, stages: [40, 180, 380] },
 };
 
 // 时代划分：按已达到的最高聚落等级 / 人口里程碑

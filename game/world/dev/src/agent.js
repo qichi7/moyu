@@ -618,6 +618,35 @@ class Agent {
             this.mood = Math.min(100, this.mood + (SIM.AURORA_MOOD || 0.25));
           }
         }
+        // 山海神兽祥瑞沐浴（v0.15.0：1s 节流，thinkCd<1000 隔离冻结样本）
+        this.mythicNear = null;
+        const mr = SIM.MYTHIC_BLESS_R || 10, mr2 = mr * mr;
+        for (let ci = 0; ci < creatures.length; ci++) {
+          const c = creatures[ci];
+          if (c.dead) continue;
+          const cm = CREATURE_META[c.type];
+          if (!cm || !cm.mythic) continue;
+          const rad2 = c.type === "azure_dragon" ? (SIM.DRAGON_RAIN_R || 14) * (SIM.DRAGON_RAIN_R || 14) : mr2;
+          const dx = c.x - this.x, dy = c.y - this.y;
+          if (dx * dx + dy * dy <= rad2) {
+            this.mythicNear = c.type;
+            if (this.state !== "sleep") {
+              if (c.type === "qilin") {
+                this.mood = Math.min(100, this.mood + 0.50);
+                this.energy = Math.min(100, this.energy + 0.60);
+                if (this.depressT > 0) this.depressT = Math.max(0, this.depressT - 1.5);
+              } else if (c.type === "azure_dragon") {
+                this.mood = Math.min(100, this.mood + 0.45);
+              } else if (c.type === "nine_tailed_fox") {
+                this.mood = Math.min(100, this.mood + 0.38);
+                this.skill = Math.min(1, (this.skill || 0) + 0.002);
+              } else {
+                this.mood = Math.min(100, this.mood + 0.32);
+              }
+            }
+            break;
+          }
+        }
       }
       // 台风邻近（1s 节流缓存）：圈内的行人顶风跋涉，stepAlong 移速 ×TYPHOON_MAN
       this.stormNear = !!(world.storm && Math.hypot(world.storm.x - this.x, world.storm.y - this.y) < SIM.TYPHOON_R);
@@ -1667,7 +1696,7 @@ class Agent {
     if (tool && packCount(this.pack, tool) > 0) effort *= SIM.PACK_TOOL_BONUS;
     // 技艺专精与学堂研习（v0.10.0：thinkCd<1000 隔离单元测试样本；学堂旁熟练度成长翻倍，满级提速 +35%）
     if (this.thinkCd < 1000) {
-      const gainMul = this.academyNear ? (SIM.SKILL_ACADEMY_MUL || 2.0) : 1;
+      const gainMul = (this.academyNear ? (SIM.SKILL_ACADEMY_MUL || 2.0) : 1) * (this.mythicNear === "nine_tailed_fox" ? 1.35 : 1);
       this.skill = Math.min(1, (this.skill || 0) + (SIM.SKILL_GAIN || 0.0025) * gainMul * dt);
       effort *= 1 + this.skill * (SIM.SKILL_MAX_BONUS || 0.35);
     }

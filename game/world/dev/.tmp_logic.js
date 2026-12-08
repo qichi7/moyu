@@ -16,7 +16,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.14.0";
+const BUILD_ID = "v0.15.0";
 
 // tile 类型
 const T = {
@@ -121,7 +121,9 @@ const SIM = {
   // v0.6.17 补：goat/deer/boar/wolf（旧版无专键 → 无每物种上限，wildBreedTick 全局池随机选亲致种群失衡灭绝）
   SPECIES_CAP: { fish: 60, rabbit: 30, fox: 16, bear: 8, horse: 14, penguin: 20, crab: 26,
     dolphin: 14, shark: 8, unicorn: 6, moonfish: 10, koi: 12, mermaid: 6,
-    goat: 40, deer: 20, boar: 16, wolf: 6 },
+    goat: 40, deer: 20, boar: 16, wolf: 6,
+    crane: 14, panda: 8, alpaca: 12, otter: 14,
+    azure_dragon: 2, qilin: 3, kunpeng: 2, nine_tailed_fox: 3, xuanwu: 3 },
   ECO_FLOOR: 4,         // 狩猎/捕获保护线（v0.6.17）：目标物种非圈养活体（驯服计入）≤ 此值 → 该物种不立项（在办任务照常完成）
   ANIMAL_STRAND_DEATH: 180, // 动物被困（脚下不再是栖息地）坚持时长（秒），超时死亡——给救援留足窗口
   // ---- 航海 ----
@@ -299,6 +301,13 @@ const SIM = {
   AURORA_DUR_MIN: 28,         // 极光最短持续秒数
   AURORA_DUR_MAX: 42,         // 极光最长持续秒数
   AURORA_MOOD: 0.25,          // 冬夜仰望极光时清醒居民每秒心情回复
+  // ---- 山海神兽与祥瑞设定（v0.15.0）----
+  MYTHIC_BLESS_R: 10,         // 陆栖神兽（麒麟/九尾灵狐）祥瑞光环半径（格）
+  DRAGON_RAIN_R: 14,          // 东海青龙行云布雨半径（格）：圈内农田免水源润泽且生长提速
+  DRAGON_FARM_FAST: 1.25,     // 青龙甘霖下农田生长倍率
+  KUNPENG_SHIP_R: 24,         // 北冥鲲鹏顺风护航半径（格）
+  KUNPENG_SHIP_FAST: 1.22,    // 鲲鹏航迹圈内船速倍率
+  KUNPENG_PROV_FACTOR: 0.75,  // 鲲鹏航迹圈内远航补给消耗倍率
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）
@@ -332,6 +341,16 @@ const SPECIES_AGE = {
   phoenix: { name: "凤凰",   lifespan: 200, stages: [20, 80, 150] },
   fairy:   { name: "小仙龙", lifespan: 150, stages: [10, 50, 100] },
   mermaid: { name: "人鱼",   lifespan: 100, stages: [10, 40, 70] },
+  // ---- 自然珍禽异兽与山海神兽（v0.15.0）----
+  crane:           { name: "丹顶鹤",   lifespan: 40,  stages: [3, 12, 28] },
+  panda:           { name: "食铁兽",   lifespan: 26,  stages: [3, 10, 18] },
+  alpaca:          { name: "羊驼",     lifespan: 20,  stages: [2, 8, 14] },
+  otter:           { name: "水獭",     lifespan: 14,  stages: [1, 5, 10] },
+  azure_dragon:    { name: "青龙",     lifespan: 500, stages: [40, 180, 380] },
+  qilin:           { name: "麒麟",     lifespan: 360, stages: [30, 120, 260] },
+  kunpeng:         { name: "鲲鹏",     lifespan: 600, stages: [50, 220, 460] },
+  nine_tailed_fox: { name: "九尾灵狐", lifespan: 300, stages: [25, 100, 220] },
+  xuanwu:          { name: "玄武",     lifespan: 500, stages: [40, 180, 380] },
 };
 
 // 时代划分：按已达到的最高聚落等级 / 人口里程碑
@@ -852,11 +871,34 @@ function recordSeaFlash(x, y, kind) {
   if (world.seaFlashes.length >= 24) world.seaFlashes.shift();
   world.seaFlashes.push({ x, y, kind: kind || "shoal", t0: world.time });
 }
-// 船只综合航速乘数（v0.9.0+v0.13.0）：环境乘数之上叠加海岸灯塔领航与深水港航道加成（保留 shipEnvMul 纯环境契约）
+function kunpengNear(x, y) {
+  if (typeof creatures === "undefined" || !creatures.length) return false;
+  const r = SIM.KUNPENG_SHIP_R || 24, r2 = r * r;
+  for (let i = 0; i < creatures.length; i++) {
+    const c = creatures[i];
+    if (c.dead || c.type !== "kunpeng") continue;
+    const dx = c.x - x, dy = c.y - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function azureDragonNear(x, y) {
+  if (typeof creatures === "undefined" || !creatures.length) return false;
+  const r = SIM.DRAGON_RAIN_R || 14, r2 = r * r;
+  for (let i = 0; i < creatures.length; i++) {
+    const c = creatures[i];
+    if (c.dead || c.type !== "azure_dragon") continue;
+    const dx = c.x - x, dy = c.y - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+// 船只综合航速乘数（v0.9.0+v0.13.0+v0.15.0）：环境乘数之上叠加海岸灯塔领航、深水港航道与北冥鲲鹏顺风护航加成
 function shipNavMul(s, hx, hy) {
   let m = shipEnvMul(s, hx, hy);
   if (lighthouseNear(s.x, s.y)) m *= (SIM.LIGHTHOUSE_SHIP_FAST || 1.18);
   if (dockDeepChannelNear(s.x, s.y)) m *= (SIM.DOCK_CHANNEL_FAST || 1.12);
+  if (kunpengNear(s.x, s.y)) m *= (SIM.KUNPENG_SHIP_FAST || 1.22);
   return m;
 }
 // 查询某格所属的跨海大桥工程（v0.10.0：用于格点详情面板与图鉴统计）
@@ -1142,8 +1184,8 @@ function shipTick(dt) {
   for (const s of ships) {
     if (s.state !== "sailing") continue;
     s.ang += (rand() - 0.5) * 0.25;   // 轻微偏航，航线自然弯曲
-    // 补给消耗与预留：余量不足以返航即调头（灯塔海域领航降低 15% 补给损耗）
-    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    // 补给消耗与预留：余量不足以返航即调头（灯塔领航与鲲鹏顺风海域降低补给损耗）
+    const provMul = (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1) * (kunpengNear(s.x, s.y) ? (SIM.KUNPENG_PROV_FACTOR || 0.75) : 1);
     s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     const dHome = Math.hypot(world.store.x - s.x, world.store.y - s.y);
     if (s.prov <= 0) {
@@ -1192,7 +1234,7 @@ function shipTick(dt) {
     if (s.state !== "return") continue;
     const dx = world.store.x - s.x, dy = world.store.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
-    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    const provMul = (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1) * (kunpengNear(s.x, s.y) ? (SIM.KUNPENG_PROV_FACTOR || 0.75) : 1);
     s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     if (s.prov <= 0) {
       s.state = "stranded";
@@ -2789,12 +2831,22 @@ const CREATURE_META = {
   crab:    { name: "蟹",     yield: 1, speed: 0.5,  flee: 0.9,  size: 0.3,  habitat: "sand",   hunt: true },
   dolphin: { name: "海豚",   yield: 0, speed: 2.2,  flee: 0,    size: 0.9,  habitat: "water",  hunt: false },
   shark:   { name: "鲨",     yield: 0, speed: 1.2,  flee: 0,    size: 1.7,  habitat: "deep",   hunt: false },
-  unicorn: { name: "独角兽", yield: 0, speed: 1.6,  flee: 1.5,  size: 0.9,  habitat: "grass",  hunt: false, tamable: true, tameJoy: 25, rare: true },
-  moonfish:{ name: "月光鱼", yield: 0, speed: 0.7,  flee: 0,    size: 0.45, habitat: "deep",   hunt: false, rare: true, fishJoy: 25 },
-  koi:     { name: "锦鲤",   yield: 0, speed: 0.9,  flee: 0,    size: 0.4,  habitat: "water",  hunt: false, rare: true, fishJoy: 15 },
-  phoenix: { name: "凤凰",   yield: 0, speed: 2.4,  flee: 0,    size: 0.65, habitat: "air",    hunt: false, flier: true, rare: true },
-  fairy:   { name: "小仙龙", yield: 0, speed: 2.6,  flee: 0,    size: 0.4,  habitat: "air",    hunt: false, flier: true, rare: true },
-  mermaid: { name: "人鱼",   yield: 0, speed: 0.6,  flee: 0,    size: 0.7,  habitat: "water",  hunt: false, rare: true },
+  unicorn: { name: "独角兽", yield: 0, speed: 1.6,  flee: 1.5,  size: 0.95, habitat: "grass",  hunt: false, tamable: true, tameJoy: 25, rare: true, lore: "踏露而行的雪白灵驹，额生流金螺旋圣角", blessing: "圣洁灵韵：认主时赐予驯服者 +25 喜悦" },
+  moonfish:{ name: "月光鱼", yield: 0, speed: 0.7,  flee: 0,    size: 0.48, habitat: "deep",   hunt: false, rare: true, fishJoy: 25, lore: "汲取深海月华的幽蓝奇鱼，夜海游弋如流萤" },
+  koi:     { name: "锦鲤",   yield: 0, speed: 0.9,  flee: 0,    size: 0.45, habitat: "water",  hunt: false, rare: true, fishJoy: 15, lore: "红白相映的金尾瑞鱼，寓意连年丰饶" },
+  phoenix: { name: "凤凰",   yield: 0, speed: 2.4,  flee: 0,    size: 0.95, habitat: "air",    hunt: false, flier: true, rare: true, mythic: true, lore: "丹穴山浴火神鸟，五彩羽尾垂曳金辉，非梧桐不栖", blessing: "丹凤朝阳：掠过之处居民心怀欣喜（+0.35/s）" },
+  fairy:   { name: "小仙龙", yield: 0, speed: 2.6,  flee: 0,    size: 0.55, habitat: "air",    hunt: false, flier: true, rare: true, lore: "林间晨雾孕育的翠翼微龙，振翅洒落星辉" },
+  mermaid: { name: "人鱼",   yield: 0, speed: 0.6,  flee: 0,    size: 0.75, habitat: "water",  hunt: false, rare: true, mythic: true, lore: "南海鲛人，泣泪成珠，常于珊瑚浅湾抚歌伴航", blessing: "鲛歌伴航：浅湾歌声抚慰过往渔民与水手心境" },
+  // ---- v0.15.0 自然珍禽异兽与山海神兽录 ----
+  crane:   { name: "丹顶鹤", yield: 0, speed: 2.1,  flee: 0,    size: 0.58, habitat: "air",    hunt: false, flier: true, lore: "雪羽朱冠的云间仙禽，常伴松竹清泉翩然起舞" },
+  panda:   { name: "食铁兽", yield: 0, speed: 0.65, flee: 0.5,  size: 0.95, habitat: "forest", hunt: false, tamable: true, tameJoy: 22, lore: "隐居翠竹深林的黑白憨兽，古称食铁，性情温厚可亲" },
+  alpaca:  { name: "羊驼",   yield: 0, speed: 0.85, flee: 1.2,  size: 0.88, habitat: "grass",  hunt: false, tamable: true, tameJoy: 18, lore: "披覆蓬松云绒的高地灵兽，步态悠然讨人喜爱" },
+  otter:   { name: "水獭",   yield: 0, speed: 1.25, flee: 1.1,  size: 0.50, habitat: "water",  hunt: false, lore: "嬉游浅湾礁石间的灵巧水兽，常仰浮水面抱贝而食" },
+  azure_dragon:    { name: "青龙",     yield: 0, speed: 2.3,  flee: 0,   size: 1.35, habitat: "air",    hunt: false, flier: true, rare: true, mythic: true, lore: "东方苍龙，角似鹿、鳞若翠玉，乘云气御阴阳而泽被苍生", blessing: "行云布雨：14 格内旱田免水源润泽且生长 ×1.25 · 居民心情 +0.45/s" },
+  qilin:           { name: "麒麟",     yield: 0, speed: 1.5,  flee: 1.1, size: 1.08, habitat: "grass",  hunt: false, tamable: true, tameJoy: 40, rare: true, mythic: true, lore: "含仁怀义之瑞兽，金鳞翠鬃，步履生莲而不折生草", blessing: "仁瑞安康：10 格内居民心情 +0.5/s · 精力 +0.6/s · 消融抑郁" },
+  kunpeng:         { name: "鲲鹏",     yield: 0, speed: 0.85, flee: 0,   size: 3.1,  habitat: "deep",   hunt: false, rare: true, mythic: true, lore: "北冥有鱼其名为鲲，背若垂天星海，翼展激起千里顺风洋流", blessing: "扶摇护航：24 格海域内船速 ×1.22 · 远航补给消耗 ×0.75" },
+  nine_tailed_fox: { name: "九尾灵狐", yield: 0, speed: 1.55, flee: 1.3, size: 0.88, habitat: "forest", hunt: false, tamable: true, tameJoy: 35, rare: true, mythic: true, lore: "青丘神兽，雪毛绯耳、九尾流苏如月华，通晓百工巧思", blessing: "青丘启智：10 格内百工技艺成长 ×1.35 · 居民心情 +0.38/s" },
+  xuanwu:          { name: "玄武",     yield: 0, speed: 0.35, flee: 0,   size: 1.38, habitat: "water",  hunt: false, rare: true, mythic: true, lore: "北海灵岳神龟，甲镌古篆、背负灵蛇松影，镇守岛礁潮汐", blessing: "镇海丰渔：游弋之处自动滋养丰沛近海鱼群" },
 };
 
 // 栖息地判定（v0.10.0 预编译查表加速：长跑约 176 万次/8000 步高频调用，O(1) 定长数组直读替代字符串分支）
@@ -3339,6 +3391,35 @@ function populateIslandCreatures(bx, by, r) {
     const s = findSpot(bx, by, 3, r, T.GRASS);
     if (s) { spawnCreature(s.x, s.y, "unicorn"); n++; logThrottled("传闻这座岛上有独角兽出没。", 60); }
   }
+  // v0.15.0 自然珍禽异兽与山海神兽岛屿生态（按岛坐标 hash2 判定出没，保持早期动物确定性平衡）
+  const ih = hash2(bx * 73 + 19, by * 131 + 7);
+  if (ih < 0.45 && underCap("alpaca")) {
+    const s = findSpot(bx, by, 2, r, T.GRASS);
+    if (s) { spawnCreature(s.x, s.y, "alpaca"); n++; }
+  }
+  if (forestEdge > 5 && hash2(bx * 89 + 3, by * 53 + 11) < 0.42 && underCap("panda")) {
+    const s = findSpot(bx, by, 2, r, T.GRASS, [T.BAMBOO, T.TREE]) || findSpot(bx, by, 2, r, T.TREE);
+    if (s) { spawnCreature(s.x, s.y, "panda"); n++; }
+  }
+  if (water > 8 && hash2(bx * 41 + 23, by * 97 + 5) < 0.48 && underCap("otter")) {
+    const s = findSpot(bx, by, 2, r, T.WATER);
+    if (s) { spawnCreature(s.x, s.y, "otter"); n++; }
+  }
+  if (hash2(bx * 61 + 29, by * 107 + 13) < 0.38 && underCap("crane")) {
+    spawnCreature(bx, by, "crane"); n++;
+  }
+  if (hash2(bx * 149 + 31, by * 163 + 17) < 0.14 && underCap("qilin")) {
+    const s = findSpot(bx, by, 3, r, T.GRASS);
+    if (s) { spawnCreature(s.x, s.y, "qilin"); n++; logThrottled("瑞气盈岛，草甸间隐约可见神兽麒麟踏莲而行！", 60); }
+  }
+  if (forestEdge > 6 && hash2(bx * 173 + 37, by * 181 + 19) < 0.15 && underCap("nine_tailed_fox")) {
+    const s = findSpot(bx, by, 2, r, T.GRASS) || findSpot(bx, by, 2, r, T.TREE);
+    if (s) { spawnCreature(s.x, s.y, "nine_tailed_fox"); n++; logThrottled("林间月影摇曳，一只青丘九尾灵狐悄然现身。", 60); }
+  }
+  if (water > 10 && hash2(bx * 191 + 43, by * 197 + 23) < 0.14 && underCap("xuanwu")) {
+    const s = findSpot(bx, by, 3, r, T.WATER);
+    if (s) { spawnCreature(s.x, s.y, "xuanwu"); n++; logThrottled("浅湾潮平浪静，北海灵兽玄武浮出碧海巡弋。", 60); }
+  }
   return n;
 }
 
@@ -3422,6 +3503,59 @@ function spawnWhaleOccasionally() {
     if (tileAt(x, y) === T.DEEP && !creatures.some(c => !c.dead && Math.hypot(c.x - x, c.y - y) < 40)) {
       spawnCreature(x, y, "whale");
       return;
+    }
+  }
+}
+
+// 山海神兽降世与镇海滋养（v0.15.0：随文明演进感召青龙、鲲鹏、麒麟、九尾灵狐、玄武降临）
+function mythicEcologyTick() {
+  const sec = Math.floor(world.time);
+  if (sec === world._mythicSec) return;
+  world._mythicSec = sec;
+  // 玄武镇海丰渔：每 30 秒滋养脚下及邻格浅海鱼群
+  if (sec % 30 === 0 && world.fishStock) {
+    const maxF = SIM.FISH_STOCK || 16;
+    for (let i = 0; i < creatures.length; i++) {
+      const c = creatures[i];
+      if (c.dead || c.type !== "xuanwu") continue;
+      const cx = Math.floor(c.x), cy = Math.floor(c.y);
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const tx = cx + dx, ty = cy + dy;
+        if (tileAt(tx, ty) === T.WATER) {
+          const fk = tx + "," + ty;
+          if (world.fishStock.has(fk)) world.fishStock.set(fk, Math.min(maxF, (world.fishStock.get(fk) || 0) + 2));
+        }
+      }
+    }
+  }
+  // 每 150 秒随文明兴盛确定性感召上古神兽降世（仅在真正生成时落位）
+  if (sec > 0 && sec % 150 === 0 && (world.era || 0) >= 1) {
+    const countOf = tp => { let k = 0; for (let i = 0; i < creatures.length; i++) if (!creatures[i].dead && creatures[i].type === tp) k++; return k; };
+    const capOf = tp => (SIM.SPECIES_CAP && SIM.SPECIES_CAP[tp]) || 2;
+    const roll = hash2(sec, (world.seed || 1) + 4507);
+    if ((world.era || 0) >= 2 && countOf("azure_dragon") < capOf("azure_dragon") && roll < 0.38) {
+      const ref = world.settlements[(sec / 150 | 0) % Math.max(1, world.settlements.length)] || world.store;
+      spawnCreature(ref.x + 6, ref.y - 6, "azure_dragon");
+      logMsg("祥云缭绕，东海青龙凌空掠过群岛天际，行云布雨泽被田畴！");
+    } else if (countOf("kunpeng") < capOf("kunpeng") && roll < 0.68) {
+      for (let tr = 0; tr < 40; tr++) {
+        const ang = hash2(sec + tr, 4513) * Math.PI * 2;
+        const dist = 36 + hash2(sec + tr, 4517) * 85;
+        const tx = Math.round(world.store.x + Math.cos(ang) * dist);
+        const ty = Math.round(world.store.y + Math.sin(ang) * dist);
+        if (tileAt(tx, ty) === T.DEEP) {
+          spawnCreature(tx, ty, "kunpeng");
+          logMsg("远洋波涌如星海，北冥神兽鲲鹏浮现深海，翼展激起万里顺风！");
+          break;
+        }
+      }
+    } else if (countOf("qilin") < capOf("qilin")) {
+      const ref = world.settlements[0] || world.store;
+      const s = findSpot(ref.x, ref.y, 4, 18, T.GRASS);
+      if (s) {
+        spawnCreature(s.x, s.y, "qilin");
+        logMsg("紫气东来，瑞兽麒麟降临草甸，所行之处百草生辉、民心安宁！");
+      }
     }
   }
 }
@@ -4050,6 +4184,35 @@ class Agent {
           }
           if (world.aurora && !isDaytime()) {
             this.mood = Math.min(100, this.mood + (SIM.AURORA_MOOD || 0.25));
+          }
+        }
+        // 山海神兽祥瑞沐浴（v0.15.0：1s 节流，thinkCd<1000 隔离冻结样本）
+        this.mythicNear = null;
+        const mr = SIM.MYTHIC_BLESS_R || 10, mr2 = mr * mr;
+        for (let ci = 0; ci < creatures.length; ci++) {
+          const c = creatures[ci];
+          if (c.dead) continue;
+          const cm = CREATURE_META[c.type];
+          if (!cm || !cm.mythic) continue;
+          const rad2 = c.type === "azure_dragon" ? (SIM.DRAGON_RAIN_R || 14) * (SIM.DRAGON_RAIN_R || 14) : mr2;
+          const dx = c.x - this.x, dy = c.y - this.y;
+          if (dx * dx + dy * dy <= rad2) {
+            this.mythicNear = c.type;
+            if (this.state !== "sleep") {
+              if (c.type === "qilin") {
+                this.mood = Math.min(100, this.mood + 0.50);
+                this.energy = Math.min(100, this.energy + 0.60);
+                if (this.depressT > 0) this.depressT = Math.max(0, this.depressT - 1.5);
+              } else if (c.type === "azure_dragon") {
+                this.mood = Math.min(100, this.mood + 0.45);
+              } else if (c.type === "nine_tailed_fox") {
+                this.mood = Math.min(100, this.mood + 0.38);
+                this.skill = Math.min(1, (this.skill || 0) + 0.002);
+              } else {
+                this.mood = Math.min(100, this.mood + 0.32);
+              }
+            }
+            break;
           }
         }
       }
@@ -5101,7 +5264,7 @@ class Agent {
     if (tool && packCount(this.pack, tool) > 0) effort *= SIM.PACK_TOOL_BONUS;
     // 技艺专精与学堂研习（v0.10.0：thinkCd<1000 隔离单元测试样本；学堂旁熟练度成长翻倍，满级提速 +35%）
     if (this.thinkCd < 1000) {
-      const gainMul = this.academyNear ? (SIM.SKILL_ACADEMY_MUL || 2.0) : 1;
+      const gainMul = (this.academyNear ? (SIM.SKILL_ACADEMY_MUL || 2.0) : 1) * (this.mythicNear === "nine_tailed_fox" ? 1.35 : 1);
       this.skill = Math.min(1, (this.skill || 0) + (SIM.SKILL_GAIN || 0.0025) * gainMul * dt);
       effort *= 1 + this.skill * (SIM.SKILL_MAX_BONUS || 0.35);
     }
@@ -6466,13 +6629,14 @@ function farmTick(dt) {
       if (was && !f.irrigated) logThrottled("一片农田失去了灌溉水源，收成停滞了。", 60);
     }
     const raining = !!world.rain;
-    if (!f.irrigated && !raining) continue;   // 缺水且无甘霖：停止生长（甘霖降临时旱田亦受滋润）
-    // 气候因子（v0.6.15）× 四季节令因子（v0.9.0）× 风车磨坊惠农因子（v0.9.0）× 甘霖润泽（v0.10.0）
+    const dragonBless = typeof azureDragonNear === "function" && azureDragonNear(f.x + 0.5, f.y + 0.5);
+    if (!f.irrigated && !raining && !dragonBless) continue;   // 缺水且无甘霖/青龙灵雨：停止生长
+    // 气候因子（v0.6.15）× 四季节令因子（v0.9.0）× 风车磨坊惠农因子（v0.9.0）× 甘霖润泽（v0.10.0）× 青龙行云布雨（v0.15.0）
     const cl = climateAt(f.x, f.y);
     const sMul = (SIM.SEASON_FARM && SIM.SEASON_FARM[seasonOf()]) || 1;
     const wm = windmillNear(f.x, f.y);
     const wMul = wm ? (SIM.WINDMILL_FARM_FAST || 1.2) : 1;
-    const rMul = raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1;
+    const rMul = (raining ? (SIM.RAIN_FARM_FAST || 1.12) : 1) * (dragonBless ? (SIM.DRAGON_FARM_FAST || 1.25) : 1);
     f.grow += dt * (cl === "snow" ? SIM.CLIMATE.SNOW_FARM : cl === "drought" ? SIM.CLIMATE.DROUGHT_FARM : 1) * sMul * wMul * rMul;
     // 咖啡田走独立成熟周期与产出：产咖啡豆（不产粮，不进粮食产能口径）
     if (f.grow >= (f.crop === "coffee" ? SIM.COFFEE_MATURITY : SIM.FARM_MATURITY)) {
@@ -6676,6 +6840,7 @@ function simUpdate(dt) {
   berryTick();
   wildBreedTick();
   spawnWhaleOccasionally();
+  if (typeof mythicEcologyTick === "function") mythicEcologyTick();
   quarryTick();
 
   _seaMorphCd -= dt;
@@ -7491,7 +7656,7 @@ const _AGENT_DEFAULTS = {
   age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null,
   fatherId: null, motherId: null, gen: 1, mount: null,
   friend: null, friendId: null, bonfireNear: false, friendNear: false,
-  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false,
+  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false, mythicNear: null,
 };
 const _CREATURE_DEFAULTS = {
   dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0, phase: 0,

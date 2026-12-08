@@ -331,11 +331,34 @@ function recordSeaFlash(x, y, kind) {
   if (world.seaFlashes.length >= 24) world.seaFlashes.shift();
   world.seaFlashes.push({ x, y, kind: kind || "shoal", t0: world.time });
 }
-// 船只综合航速乘数（v0.9.0+v0.13.0）：环境乘数之上叠加海岸灯塔领航与深水港航道加成（保留 shipEnvMul 纯环境契约）
+function kunpengNear(x, y) {
+  if (typeof creatures === "undefined" || !creatures.length) return false;
+  const r = SIM.KUNPENG_SHIP_R || 24, r2 = r * r;
+  for (let i = 0; i < creatures.length; i++) {
+    const c = creatures[i];
+    if (c.dead || c.type !== "kunpeng") continue;
+    const dx = c.x - x, dy = c.y - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function azureDragonNear(x, y) {
+  if (typeof creatures === "undefined" || !creatures.length) return false;
+  const r = SIM.DRAGON_RAIN_R || 14, r2 = r * r;
+  for (let i = 0; i < creatures.length; i++) {
+    const c = creatures[i];
+    if (c.dead || c.type !== "azure_dragon") continue;
+    const dx = c.x - x, dy = c.y - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+// 船只综合航速乘数（v0.9.0+v0.13.0+v0.15.0）：环境乘数之上叠加海岸灯塔领航、深水港航道与北冥鲲鹏顺风护航加成
 function shipNavMul(s, hx, hy) {
   let m = shipEnvMul(s, hx, hy);
   if (lighthouseNear(s.x, s.y)) m *= (SIM.LIGHTHOUSE_SHIP_FAST || 1.18);
   if (dockDeepChannelNear(s.x, s.y)) m *= (SIM.DOCK_CHANNEL_FAST || 1.12);
+  if (kunpengNear(s.x, s.y)) m *= (SIM.KUNPENG_SHIP_FAST || 1.22);
   return m;
 }
 // 查询某格所属的跨海大桥工程（v0.10.0：用于格点详情面板与图鉴统计）
@@ -621,8 +644,8 @@ function shipTick(dt) {
   for (const s of ships) {
     if (s.state !== "sailing") continue;
     s.ang += (rand() - 0.5) * 0.25;   // 轻微偏航，航线自然弯曲
-    // 补给消耗与预留：余量不足以返航即调头（灯塔海域领航降低 15% 补给损耗）
-    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    // 补给消耗与预留：余量不足以返航即调头（灯塔领航与鲲鹏顺风海域降低补给损耗）
+    const provMul = (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1) * (kunpengNear(s.x, s.y) ? (SIM.KUNPENG_PROV_FACTOR || 0.75) : 1);
     s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     const dHome = Math.hypot(world.store.x - s.x, world.store.y - s.y);
     if (s.prov <= 0) {
@@ -671,7 +694,7 @@ function shipTick(dt) {
     if (s.state !== "return") continue;
     const dx = world.store.x - s.x, dy = world.store.y - s.y;
     const d = Math.hypot(dx, dy) || 1;
-    const provMul = lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1;
+    const provMul = (lighthouseNear(s.x, s.y) ? (SIM.LIGHTHOUSE_PROV_FACTOR || 0.85) : 1) * (kunpengNear(s.x, s.y) ? (SIM.KUNPENG_PROV_FACTOR || 0.75) : 1);
     s.prov -= SIM.SHIP_PROVISION_RATE * provMul * dt;
     if (s.prov <= 0) {
       s.state = "stranded";

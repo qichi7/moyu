@@ -57,18 +57,22 @@ function dMan2(g, x, y, s, o) {
   const style = (sex === "f" ? HAIR_STYLES_F : HAIR_STYLES_M)[look.hairStyle] || "short";
   const shirt = o.shirt || look.shirt;
   const body = o.body || "stand", legs = o.legs || "stand";
+  const aAge = o.age === undefined ? 25 : o.age;
+  const isElder = aAge >= 60;
+  const sc = aAge < 6 ? 0.68 : aAge < 15 ? 0.80 : isElder ? 0.94 : 1.0;
+  const ds = (s + 0.5) * sc;
   const bob = (body === "walk1" || body === "walk2") ? Math.abs(Math.sin((o.phase || 0) * 9)) * s * 0.08 : 0;
-  const y0 = y - bob;
+  const y0 = y + (s - s * sc) - bob;
   g.save();
-  if (o.face === -1) { g.translate(x + s, y0); g.scale(-1, 1); } else g.translate(x, y0);
-  if (body !== "sleep") g.drawImage(agentPantsSprite(look.pants, legs, sex, look.skin, "side"), 0, 0, s + 0.5, s + 0.5);
-  g.drawImage(agentBodySprite(shirt, body, sex, "side"), 0, 0, s + 0.5, s + 0.5);
-  g.drawImage(agentHeadSprite(look.skin, style, look.hairC, sex, false, "side"), 0, 0, s + 0.5, s + 0.5);
+  if (o.face === -1) { g.translate(x + s * 0.5 + ds * 0.5, y0); g.scale(-1, 1); } else g.translate(x + (s - ds) * 0.5, y0);
+  if (body !== "sleep") g.drawImage(agentPantsSprite(look.pants, legs, sex, look.skin, "side"), 0, 0, ds, ds);
+  g.drawImage(agentBodySprite(shirt, body, sex, "side"), 0, 0, ds, ds);
+  g.drawImage(agentHeadSprite(look.skin, style, look.hairC, sex, false, "side", isElder), 0, 0, ds, ds);
   g.restore();
 }
 function dAnimal(g, type, x, y, s, face) {
   const meta = CREATURE_META[type];
-  const spr = creatureSprite(type, 0, "side");
+  const spr = creatureSprite(type, meta && meta.flier ? (Math.floor((demoState ? demoState.t : 0) * 5) % 2) : 0, "side");
   const w = Math.max(8, s * 0.85 * meta.size);
   const hh = w * spr.height / spr.width;
   g.fillStyle = "rgba(0,0,0,0.25)";
@@ -1268,6 +1272,68 @@ const DEMO_TOPICS = [
         }
       }
     },
+  },
+  {
+    id: "mythic", name: "山海神兽与百态", desc: "青龙麒麟鲲鹏九尾玄武 / 全龄百工精绘", dur: 16,
+    stage: {
+      rows: [
+        "mmmmLLL7GGGGHGGGGGGGHGGGGG",
+        "mmmLLGGGGGGGYYYYYYYYYGGGGG",
+        "mmLGGTGGGGGGYFFFGYFFYGGTGG",
+        "GGGGGGGGGGGGYYYY5YYYYGGGGG",
+        "GGGGTGGGGGGGGGGGYGGGGfGGGG",
+        "GGGGGGGGbbGGGGGGVGGGGGTGGG",
+        "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+        "GGGGGGGGGGGGSSSSSSSSSSSSSS",
+        "SSSSSSSSSSSSWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWWWWWWDDDDDD",
+        "WWWWWWWWWWWWWWWWWWDDDDDDDD",
+        "WWWWWWWWWWWWWWWWDDDDDDDDDD",
+        "DDDDDDDDDDDDDDDDDDDDDDDDDD",
+      ],
+    },
+    steps: [
+      { t: 0, text: "小人造型全面升级：幼童娇小灵动、成年衣饰十余色纷呈，古稀长者霜白银发银髯，世代同堂一目了然。" },
+      { t: 4, text: "翠林草甸新增食铁兽（熊猫）、羊驼、丹顶鹤与水獭；青丘九尾灵狐启智百工，瑞兽麒麟疗愈民心并可认主。" },
+      { t: 8.5, text: "东海青龙凌空行云布雨，14 格内旱田免水源润泽且生长 ×1.25；丹穴凤凰展翅垂曳流火长翎。" },
+      { t: 12.5, text: "北海玄武镇守浅湾滋养鱼群，北冥巨鲲巡游深海（24 格海域顺风护航船速 ×1.22 且远航省粮）。" },
+    ],
+    actors: [
+      { kind: "man", look: 3, age: 4, moves: [
+        { t0: 0, t1: 8, from: [12.5, 4.2], to: [14.5, 4.2] },
+        { t0: 8, t1: 16, from: [14.5, 4.2], to: [13.2, 5.2] },
+      ] },
+      { kind: "man", look: 8, sex: "f", age: 28, moves: [
+        { t0: 0, t1: 16, from: [15.5, 4.1], to: [15.0, 5.0] },
+      ] },
+      { kind: "man", look: 1, age: 68, moves: [
+        { t0: 0, t1: 16, from: [17.2, 4.2], to: [16.4, 5.2] },
+      ] },
+      { kind: "animal", type: "panda", moves: [
+        { t0: 0, t1: 16, from: [5.5, 4.5], to: [7.2, 5.0] },
+      ] },
+      { kind: "animal", type: "qilin", moves: [
+        { t0: 2, t1: 16, from: [9.5, 6.2], to: [13.5, 6.2] },
+      ] },
+      { kind: "animal", type: "nine_tailed_fox", moves: [
+        { t0: 2, t1: 16, from: [21.5, 5.2], to: [18.5, 5.6] },
+      ] },
+      { kind: "animal", type: "azure_dragon", moves: [
+        { t0: 6, t1: 16, from: [4.0, 2.2], to: [21.0, 2.0] },
+      ] },
+      { kind: "animal", type: "xuanwu", moves: [
+        { t0: 9, t1: 16, from: [10.0, 10.2], to: [13.5, 10.0] },
+      ] },
+      { kind: "animal", type: "kunpeng", moves: [
+        { t0: 10, t1: 16, from: [23.0, 11.4], to: [18.5, 11.4] },
+      ] },
+    ],
+    fx: [
+      { type: "label", t0: 0.3, t1: 4.0, at: [15, 3.0], text: "👨‍👩‍👦 全龄造型：幼童娇小 · 十四色衣裳 · 银髯老者", color: "#ffe6a3" },
+      { type: "label", t0: 4.0, t1: 8.5, at: [13, 5.2], text: "🦌 仁兽麒麟疗愈 · 🦊 九尾灵狐启智 · 🐼 食铁兽", color: "#8ef2d4" },
+      { type: "label", t0: 8.5, t1: 12.5, at: [14, 1.0], text: "🐉 东海青龙行云布雨：旱田润泽 · 生长 ×1.25", color: "#7ef8e4" },
+      { type: "label", t0: 12.5, t1: 15.8, at: [16, 9.2], text: "🐢 玄武镇海丰渔 · 🐋 北冥鲲鹏顺风护航 ×1.22", color: "#82e8ff" },
+    ],
   },
 ];
 

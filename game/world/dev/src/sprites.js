@@ -155,81 +155,82 @@ function bakeWater(v, frame, baseCol, waveCol, glintCol, dashN) {
 // 地表点阵模板（'.' 透明；v0.11.0 升级吉卜力球感五阶受光树冠与立体山脊）
 // ============================================================
 const TREE_ROWS = [
-  "................",
   ".....dddddd.....",
-  "...ddhhhhbbdd...",
-  "..dhhhhbbbbbad..",
-  ".dhhhbbbbbaaaad.",
-  ".dhhbbbbbaaaaad.",
-  ".dbbbaaabaaaaad.",
-  ".dbbaaaaaaaaaad.",
-  "..dbaaaaaaaaad..",
-  "..ddaaaaaaaadd..",
-  "...ddddtddddd...",
-  "......ttt.......",
-  "......ttk.......",
-  "......ttk.......",
-  ".....ttttk......",
+  "...ddeehhhbdd...",
+  "..deehhhbbbbad..",
+  ".dehhhbbbbbaaad.",
+  ".dhhbbbbbbaaaad.",
+  "ddhbbbbaabbaaadd",
+  "dhbbbbaaaaaaaaad",
+  "dbbaaaaaaaaaaaad",
+  ".dbaaaaaaaaaaad.",
+  "..dddaaaaaaadd..",
+  "...ddddtkddddd..",
+  "......ttkk......",
+  "......ttkk......",
+  ".....ttttkk.....",
+  "....tt..tkkk....",
   "................",
 ];
-const TREE_PAL = { d: "#173d1c", h: "#6ec456", b: "#45983c", a: "#2a6d2c", t: "#734827", k: "#4b2d16" };
+const TREE_PAL = { d: "#163b1b", e: "#94e068", h: "#6cc752", b: "#449a3b", a: "#286b2b", t: "#7d4f2b", k: "#4a2c15" };
 
 const MTN_SNOW = [
-  "................",
-  ".......ss.......",
-  "......sssi......",
-  ".....sssiid.....",
-  ".....ssiilld....",
-  "....shhlllldd...",
-  "....hhhllllldd..",
-  "...hhhhlllllldd.",
-  "...hhhlllllllldd",
-  "..hhhhllllllllld",
-  "..hhhllllllldddd",
-  ".hhhhllllllddddk",
-  ".hhhlllllllddddk",
-  "hhhhlllllldddddk",
+  "......sss.......",
+  ".....ssssi......",
+  "....sssiidd.....",
+  "...sshiilldd..s.",
+  "..shhhlllldd.ssi",
+  "..hhhhlllllddshl",
+  ".hhhhllllllldhld",
+  ".hhhllllldddhhld",
+  "hhhhllllldddllld",
+  "hhhllllllddddlld",
+  "mhhllllllddddddk",
+  "mmhllllldddddddk",
+  "gmmlllllddddddkg",
+  "ggmmmllldddddkgg",
+  "gggmmmmdddddkggg",
   "................",
 ];
 const MTN_BARE = [
   "................",
-  "................",
-  ".......hl.......",
-  "......hhld......",
-  ".....hhllld.....",
-  ".....hhlllld....",
-  "....hhhllllld...",
-  "....hhhlllllld..",
-  "...hhhhllllllld.",
-  "...hhhlllllllldd",
-  "..hhhhllllllllld",
-  "..hhhllllllldddd",
-  ".hhhhllllllddddk",
-  ".hhhlllllllddddk",
+  "......hhl.......",
+  ".....hhhld......",
+  "....hhhllld...h.",
+  "...hhhhlllld.hld",
+  "..hhhhllllldhhld",
+  "..hhhlllllldhlld",
+  ".hhhhlllllddllld",
+  ".hhhlllllldddlld",
   "hhhhlllllldddddk",
+  "mhhllllllddddddk",
+  "mmhllllldddddddk",
+  "gmmlllllddddddkg",
+  "ggmmmllldddddkgg",
+  "gggmmmmdddddkggg",
   "................",
 ];
-const MTN_PAL = { s: "#f4f8ff", i: "#c6d7ec", h: "#a5afbf", l: "#7d8798", d: "#555f70", k: "#3d4452" };
+const MTN_PAL = { s: "#f5f9ff", i: "#cde0f5", h: "#b6c2d4", l: "#8693a6", d: "#535e72", k: "#363e4f", m: "#487a44", g: "#355e36" };
 
 const CAVE_ROWS = [
   "................",
-  "................",
-  "................",
-  "................",
-  ".....oooooo.....",
-  "....oo0000oo....",
-  "...oo000000oo...",
-  "...o00000000o...",
-  "...o00000000o...",
-  "...o00000000o...",
-  "...o00000000o...",
-  "...oo000000oo...",
-  "..rrrrrrrrrrrr..",
-  "................",
+  ".....mmmmmm.....",
+  "...mmrrrrrrmm...",
+  "..mrrrooorrrrm..",
+  "..rroo0000oorr..",
+  ".rro00000000orr.",
+  ".ro0000c00000or.",
+  ".ro0000000000or.",
+  ".ro0000000c00or.",
+  ".ro0000000000or.",
+  ".roo00000000oor.",
+  "..rroo000000orr.",
+  "..rrrrrrrrrrrrr.",
+  "...kkkkkkkkkkk..",
   "................",
   "................",
 ];
-const CAVE_PAL = { o: "#2c2f3b", "0": "#090b12", r: "#525868" };
+const CAVE_PAL = { m: "#467542", r: "#687282", o: "#343946", "0": "#0b0e17", c: "#76d6e8", k: "#464d5c" };
 
 const BUSH_ROWS = [
   "................",
@@ -283,7 +284,15 @@ function tileSprite(tile, eTier, v) {
 
 function bakeTileArt(tile, v, bright) {
   switch (tile) {
-    case T.GRASS: return bakeGround(v, bright, "#58994e", "#44803e", "#74b861");
+    case T.GRASS: {
+      const { cv, g } = groundCopy(v, bright, "#589c4e", "#45823e", "#76bc62");
+      const bx = (v * 5 + 2) % 12 + 1, by = (v * 7 + 3) % 11 + 2;
+      pxF(g, bx, by, shade("#88cf6e", bright));
+      pxF(g, bx + 1, by - 1, shade("#88cf6e", bright));
+      pxF(g, (bx + 6) % 14 + 1, (by + 5) % 13 + 1, shade("#3d7537", bright));
+      if (v === 1) pxF(g, 11, 5, shade("#e8e296", bright));
+      return cv;
+    }
     case T.SAND: {
       const { cv, g } = groundCopy(v, bright, "#dec992", "#c4ad74", "#f2e4b8");
       const ry = 4 + (v * 3) % 7;
@@ -333,28 +342,34 @@ function bakeTileArt(tile, v, bright) {
     }
     case T.CLIFF: {
       const { cv, g } = sprCtx(SPR, SPR);
-      rectF(g, 0, 0, 16, 16, shade("#606978", bright));
-      rectF(g, 0, 0, 16, 2, shade("#8c96a6", bright));
-      rectF(g, 0, 2, 16, 2, shade("#757f8f", bright));
-      rectF(g, 0, 12, 16, 4, shade("#48505e", bright));
+      rectF(g, 0, 0, 16, 16, shade("#5f697a", bright));
+      rectF(g, 0, 0, 16, 2, shade("#568a4b", bright));       // 崖顶草甸覆缘
+      rectF(g, 0, 2, 16, 2, shade("#9da8ba", bright));       // 受光岩肩亮棱
+      rectF(g, 0, 4, 16, 3, shade("#788396", bright));
+      rectF(g, 0, 11, 16, 3, shade("#485060", bright));
+      rectF(g, 0, 14, 16, 2, shade("#333946", bright));      // 崖底深凹暗影
       for (let i = 0; i < 4; i++) {
-        const cx2 = (v * 3 + i * 4 + ((i * v) % 3)) % 14 + 1;
-        const y0 = 3 + ((v * 5 + i * 7) % 5);
-        rectF(g, cx2, y0, 1, 5 + ((i + v) % 4), shade("#353b47", bright));
-        pxF(g, cx2 - 1, y0 + 1, shade("#798394", bright));
+        const cx2 = (v * 3 + i * 4 + 1) % 14 + 1;
+        const y0 = 3 + ((v * 5 + i * 3) % 4);
+        rectF(g, cx2, y0, 1, 6 + ((i + v) % 4), shade("#363d4b", bright));
+        rectF(g, Math.max(0, cx2 - 1), y0 + 1, 1, 4, shade("#8a96a8", bright));
       }
       return cv;
     }
     case T.FARM: {
       const { cv, g } = sprCtx(SPR, SPR);
-      rectF(g, 0, 0, 16, 16, shade("#94693f", bright));
+      rectF(g, 0, 0, 16, 16, shade("#855c36", bright));
+      rectF(g, 0, 0, 16, 1, shade("#a89d88", bright));       // 田埂碎石护边
       for (let r = 0; r < 3; r++) {
         const y = 1 + r * 5;
-        rectF(g, 0, y, 16, 3, shade("#aa7b4d", bright));
-        rectF(g, 1, y + 1, 14, 2, shade("#62a842", bright));
-        rectF(g, 2, y + 1, 12, 1, shade("#8ed160", bright));
-        for (let x = 2; x < 14; x += 3) pxF(g, x, y, shade("#bde67a", bright));
-        rectF(g, 0, y + 4, 16, 1, shade("#78522f", bright));
+        rectF(g, 1, y, 14, 3, shade("#a6774a", bright));
+        rectF(g, 1, y + 1, 14, 2, shade("#5ba63e", bright));
+        rectF(g, 2, y + 1, 12, 1, shade("#8cd45e", bright));
+        for (let x = 2 + (r & 1); x < 14; x += 3) {
+          pxF(g, x, y, shade("#d6e874", bright));
+          if ((x + v) & 1) pxF(g, x + 1, y, shade("#f0cf68", bright)); // 金黄麦穗
+        }
+        rectF(g, 0, y + 4, 16, 1, shade("#684526", bright));
       }
       return cv;
     }
@@ -405,28 +420,35 @@ function bakeTileArt(tile, v, bright) {
     }
     case T.QUARRY: {
       const { cv, g } = sprCtx(SPR, SPR);
-      rectF(g, 0, 0, 16, 16, shade("#9a9284", bright));
-      rectF(g, 2, 5, 5, 4, shade("#6e675c", bright));      // 采石坑
-      rectF(g, 9, 9, 5, 4, shade("#6e675c", bright));
-      rectF(g, 4, 2, 3, 2, shade("#c9c2b4", bright));      // 成材石料
-      rectF(g, 11, 4, 3, 2, shade("#c9c2b4", bright));
-      pxF(g, 7, 8, shade("#c9c2b4", bright));
+      rectF(g, 0, 0, 16, 16, shade("#948e82", bright));
+      rectF(g, 1, 4, 9, 9, shade("#736d63", bright));      // 阶梯采石矿阶
+      rectF(g, 3, 6, 6, 6, shade("#544f47", bright));
+      rectF(g, 10, 2, 4, 3, shade("#d4cec2", bright));     // 精琢条石堆
+      rectF(g, 10, 4, 4, 1, shade("#a8a195", bright));
+      rectF(g, 11, 9, 3, 3, shade("#cbc4b6", bright));
+      rectF(g, 2, 1, 1, 5, shade("#7d5634", bright));      // 起吊木架
+      rectF(g, 2, 1, 5, 1, shade("#9c6e44", bright));
       return cv;
     }
     case T.SANDPIT: {
       const { cv, g } = sprCtx(SPR, SPR);
-      rectF(g, 0, 0, 16, 16, shade("#d8c890", bright));
-      fillEllipseF(g, 7, 9, 4, 3, shade("#b8a266", bright));   // 取沙坑
-      fillEllipseF(g, 11, 4, 2.5, 1.8, shade("#efe2b0", bright)); // 沙堆
-      pxF(g, 3, 3, shade("#b8a266", bright));
+      rectF(g, 0, 0, 16, 16, shade("#dbc992", bright));
+      fillEllipseF(g, 6, 10, 4.4, 3, shade("#b8a064", bright));
+      fillEllipseF(g, 11, 5, 3.2, 2.2, shade("#f4e7b8", bright));
+      rectF(g, 2, 3, 2, 3, shade("#8c6238", bright));      // 筛沙木筐
       return cv;
     }
     case T.DOCK: {
       const { cv, g } = sprCtx(SPR, SPR);
-      rectF(g, 0, 0, 16, 16, shade("#8a6a42", bright));
-      for (const y of [1, 6, 11]) rectF(g, 0, y, 16, 3, shade("#6e5232", bright));  // 木板
-      rectF(g, 7, 4, 2, 5, shade("#4a3520", bright));      // 系船桩
-      pxF(g, 7, 4, shade("#6e5232", bright));
+      rectF(g, 0, 0, 16, 16, shade("#9c784c", bright));
+      for (const y of [1, 5, 9, 13]) {
+        rectF(g, 0, y, 16, 2, shade("#7a5b37", bright));
+        rectF(g, 0, y, 16, 1, shade("#b28b5c", bright));
+      }
+      rectF(g, 2, 2, 2, 4, shade("#4a331d", bright));      // 双系船桩与缆绳
+      rectF(g, 12, 10, 2, 4, shade("#4a331d", bright));
+      pxF(g, 2, 2, shade("#d9b85f", bright));              // 港口铜帽航灯
+      rectF(g, 5, 3, 3, 2, shade("#d6c39c", bright));      // 盘绳
       return cv;
     }
     case T.BAMBOO: {
@@ -534,52 +556,60 @@ function houseSprite(floors, stone, granary, lit) {
   return sprGet(`h${floors}_${stone ? 1 : 0}${granary ? 1 : 0}${lit ? 1 : 0}`, () => {
     const H = 28;
     const { cv, g } = sprCtx(SPR, H);
-    const wallCol = stone ? "#d2d9e2" : "#f2e7cf";
-    const wallDark = stone ? "#aeb7c4" : "#d8c8a9";
-    const frameCol = stone ? "#8590a0" : "#7d5533";
-    const roofCol = granary ? "#de9f38" : (stone ? "#4e6480" : "#c45434");
-    const roofLit = shade(roofCol, 1.15);
-    const roofDark = shade(roofCol, 0.78);
+    const wallCol = stone ? "#d6dde6" : "#f5ebd6";
+    const wallDark = stone ? "#aeb8c6" : "#dac9a8";
+    const frameCol = stone ? "#7b8798" : "#7a502e";
+    const roofCol = granary ? "#dfa234" : (stone ? "#48607c" : "#c95436");
+    const roofLit = shade(roofCol, 1.18);
+    const roofDark = shade(roofCol, 0.76);
     const wallTop = floors >= 3 ? 6 : floors >= 2 ? 10 : 14;
     const roofBot = wallTop + 2;
-    const roofTop = Math.max(0, wallTop - 6);
+    const roofTop = Math.max(0, wallTop - 6); // 契约保持 0/4/8 供屋脊雪帽对齐
     rectF(g, 2, wallTop, 12, 28 - wallTop, wallCol);
-    rectF(g, 12, wallTop, 2, 28 - wallTop, wallDark);
+    rectF(g, 11, wallTop, 3, 28 - wallTop, wallDark);
     rectF(g, 2, wallTop, 1, 28 - wallTop, frameCol);
-    rectF(g, 13, wallTop, 1, 28 - wallTop, shade(frameCol, 0.82));
-    rectF(g, 2, roofBot, 12, 1, shade(wallCol, 0.72));          // 檐下投影
-    rectF(g, 1, 26, 14, 2, stone ? "#788292" : "#8b7d6b");      // 石砌台基
+    rectF(g, 13, wallTop, 1, 28 - wallTop, shade(frameCol, 0.8));
+    if (!stone && !granary) rectF(g, 7, wallTop + 2, 1, 26 - wallTop, shade(frameCol, 1.1)); // 中轴木筋立柱
+    rectF(g, 2, roofBot, 12, 1, shade(wallCol, 0.70));          // 挑檐深影
+    rectF(g, 1, 26, 14, 2, stone ? "#747f90" : "#8c7d6b");      // 青石阶基
+    rectF(g, 5, 27, 6, 1, "#b8afa2");                           // 门前踏石
     if (stone) {
-      for (let y = wallTop + 3; y < 26; y += 3) rectF(g, 3, y, 10, 1, "#b4becb");
+      for (let y = wallTop + 3; y < 26; y += 3) rectF(g, 3, y, 10, 1, "#b6c0ce");
     } else if (floors >= 2) {
-      for (let fl = 1; fl < floors; fl++) rectF(g, 2, 26 - fl * 4 - 1, 12, 1, "#8d633e");
+      for (let fl = 1; fl < floors; fl++) rectF(g, 2, 26 - fl * 4 - 1, 12, 1, "#875b36");
     }
+    if (!granary) rectF(g, 11, Math.max(0, roofTop - 1), 2, 4, stone ? "#6b7482" : "#967562"); // 砖砌烟囱
     for (let y = roofTop; y < roofBot; y++) {
       const k = (y - roofTop) / (roofBot - roofTop);
       const half = 2 + Math.round(k * 6);
       rectF(g, 8 - half, y, half * 2, 1, (y & 1) ? roofCol : roofLit);
       rectF(g, 9, y, Math.max(0, half - 1), 1, roofDark);
+      if (y === roofBot - 1) { pxF(g, Math.max(0, 8 - half), y, roofLit); pxF(g, Math.min(15, 7 + half), y, roofDark); }
     }
-    rectF(g, 6, Math.max(0, roofTop - 1), 5, 1, roofLit);
-    if (!granary && !stone) rectF(g, 10, Math.max(0, roofTop - 1), 2, 3, "#8c7d70"); // 小烟囱
+    rectF(g, 5, Math.max(0, roofTop), 6, 1, roofLit);           // 陶瓦屋脊亮线
     if (granary) {
-      rectF(g, 5, 20, 6, 7, "#4d2f18"); rectF(g, 5, 20, 6, 1, "#6b4323");
-      pxF(g, 7, 23, "#e8be66"); pxF(g, 8, 23, "#e8be66");
+      pxF(g, 7, Math.max(0, roofTop - 1), "#ffe680"); pxF(g, 8, Math.max(0, roofTop - 1), "#ffe680"); // 鎏金宝顶
+      rectF(g, 4, 20, 8, 6, "#543319"); rectF(g, 4, 19, 8, 1, "#784b27");
+      rectF(g, 7, 20, 2, 6, "#3d2410");
+      pxF(g, 6, 23, "#f0c668"); pxF(g, 9, 23, "#f0c668");
+      rectF(g, 2, 24, 2, 2, "#d8b878"); rectF(g, 12, 24, 2, 2, "#cca866"); // 门外粮袋
+      rectF(g, 3, roofBot, 10, 1, "#f6cc66");
     } else {
-      rectF(g, 6, 21, 4, 6, "#4d2f18"); rectF(g, 6, 20, 4, 1, "#6b4323");
-      pxF(g, 9, 24, "#e6be6a");
-      const win1 = lit ? "#ffe27a" : "#4a6488";
-      rectF(g, 3, 21, 2, 2, win1); rectF(g, 3, 23, 2, 1, frameCol);
+      rectF(g, 8, 21, 3, 5, "#4d2f18"); rectF(g, 8, 20, 3, 1, "#6e4524"); // 拱眉木门
+      pxF(g, 10, 23, "#e8c16a");
+      const win1 = lit ? "#ffe680" : "#4a688e";
+      rectF(g, 3, 21, 3, 2, win1);
+      if (lit) pxF(g, 3, 21, "#fff9d2");
+      rectF(g, 3, 23, 3, 1, "#4e8f42"); pxF(g, 4, 23, "#ea6266"); // 窗台花箱
     }
     if (floors >= 2) {
-      const win = lit ? "#ffe27a" : "#4a6488";
+      const win = lit ? "#ffe680" : "#4a688e";
       for (let fl = 0; fl < floors - 1; fl++) {
         const wy = 21 - (fl + 1) * 4;
-        rectF(g, 4, wy, 2, 2, win); rectF(g, 10, wy, 2, 2, win);
-        if (lit) { pxF(g, 4, wy, "#fff7c8"); pxF(g, 10, wy, "#fff7c8"); }
+        rectF(g, 3, wy, 3, 2, win); rectF(g, 10, wy, 3, 2, win);
+        if (lit) { pxF(g, 3, wy, "#fff9d2"); pxF(g, 10, wy, "#fff9d2"); }
       }
     }
-    if (granary) rectF(g, 3, roofBot, 10, 1, "#f4c864");
     return cv;
   });
 }
@@ -587,12 +617,15 @@ function houseSprite(floors, stone, granary, lit) {
 // ============================================================
 // 小人：分层像素系统（head rows2-7 / body rows8-12 / pants rows13-15，脚底锚定 row15）
 // ============================================================
-const AGENT_SKINS  = ["#f5dec0", "#e8c59c", "#cc9e72"];
-const AGENT_SHIRTS = ["#f0e8d8","#d66846","#4674ab","#64964c","#d9a648","#8c5b94","#3e8f8e","#b55358","#586d85","#8a6e4b"];
-const AGENT_PANTS  = ["#3a4a6b","#5a4632","#6b3a3a","#3d5a46","#4a4a52","#6b5a3a"]; // 裤色 6 档
-const AGENT_HAIRS  = ["#2a2018","#4a3220","#6b4a2a","#c9a05a","#8a3a2a"];            // 发色 5 档
-const HAIR_STYLES_F = ["long", "bun", "short", "hat"];   // 女：长发/发髻+头花/短发/草帽
-const HAIR_STYLES_M = ["short", "bald", "hat", "kasa"];  // 男：短发/光头/草帽/斗笠
+const AGENT_SKINS  = ["#f6e0c2", "#eac79e", "#cfa074"];
+const AGENT_SHIRTS = [
+  "#f0e7d5", "#d96444", "#4276b0", "#5c9a4a", "#dca844", "#885996", "#378f90",
+  "#bc505c", "#546d86", "#8c6c48", "#cf7e42", "#4c8c6e", "#6c5b9e", "#b8894e"
+];
+const AGENT_PANTS  = ["#394b6e", "#5c4733", "#6e3b3b", "#3c5c47", "#484a54", "#6c5b3b"]; // 裤色 6 档
+const AGENT_HAIRS  = ["#261d16", "#4c3320", "#6e4c2b", "#cca258", "#8c3a2a"];            // 发色 5 档
+const HAIR_STYLES_F = ["long", "bun", "short", "hat"];   // 女：长发/发髻+金簪花钿/短发/缎带草帽
+const HAIR_STYLES_M = ["short", "bald", "hat", "kasa"];  // 男：层叠短发/束发冠带/草帽/竹编斗笠
 
 // 外观随机：id 确定性 hash 五路取档（同 id 永远同款，与存档/位置无关）
 function agentLook(id) {
@@ -605,32 +638,39 @@ function agentLook(id) {
   };
 }
 
-// ---- body 层：20+5 姿态 × 2 性别 × 三视图（top=最终衣色；f=连衣裙锥形下摆，m=直身摆）----
-// 手部用通用肤色常量（不随个体肤色，保缓存键精简）；工具柄 #7a5a30
-// view：front/back 归一为 "vert"（正/背面身体同形，脸部特征由 head 层区分）；sleep/row/stumble 仅 side
+// ---- body 层：20+5 姿态 × 2 性别 × 三视图（v0.15.0 精绘衣领、束腰革带、褶裙暗纹与衣袖层次）----
 function agentBodySprite(top, pose, sex, view) {
   const vw = view === "front" || view === "back" ? "vert" : "side";
   return sprGet(`b${top}_${pose}_${sex}_${vw}`, () => {
     const { cv, g } = sprCtx(SPR, SPR);
     const f = sex === "f";
-    const dark = shadeHex(top, 0.78);
-    const hand = "#f2d9b8";
+    const dark = shadeHex(top, 0.76);
+    const lite = shadeHex(top, 1.24);
+    const hand = "#f4dcb8";
     const H = "#7a5a30";
-    const armSide = (x, y0, y1) => {   // 竖臂：袖 y0..y1-1 衣色、手 y1 肤色
-      for (let y = y0; y < y1; y++) pxF(g, x, y, top);
+    const armSide = (x, y0, y1) => {
+      for (let y = y0; y < y1; y++) pxF(g, x, y, y === y0 ? lite : top);
       pxF(g, x, y1, hand);
     };
-    // f 基础连衣裙：肩 row8 → 摆 rows11-13（盖住腿上部 row13）
+    // f 束腰褶摆长裙：浅色花领 + 束腰丝带 + 立体裙褶下摆
     const dress = (hx, lw) => {
       rectF(g, 6, 8, 4, 1, top);
+      pxF(g, 7, 8, "#f7efe0"); pxF(g, 8, 8, "#f7efe0");            // 领口白衬
       rectF(g, 5, 9, 6, 2, top);
+      rectF(g, 5, 10, 6, 1, dark); pxF(g, 7, 10, "#e8c266");       // 束腰丝带与金扣
       rectF(g, hx, 11, lw, 3, top);
+      rectF(g, hx + lw - 2, 11, 2, 2, dark);                       // 裙侧背光褶
       rectF(g, hx, 13, lw, 1, dark);
+      pxF(g, hx + 1, 12, lite);
     };
-    // m 基础直身：躯干 rows8-12 宽6，底行暗部
+    // m 对襟束带短褐：立领亮边 + 皮革腰带铜扣 + 背光立体面
     const torso = (lean) => {
-      rectF(g, lean ? 6 : 5, 8, 6, 1, top);
+      const x0 = lean ? 6 : 5;
+      rectF(g, x0, 8, 6, 1, top);
+      pxF(g, x0 + 2, 8, lite); pxF(g, x0 + 3, 8, "#efe5d0");       // 对襟衣领
       rectF(g, 5, 9, 6, 3, top);
+      rectF(g, 9, 9, 2, 2, dark);                                  // 侧肋暗面
+      rectF(g, 5, 11, 6, 1, "#4e331c"); pxF(g, 8, 11, "#e6be62");  // 革带与铜扣
       rectF(g, 5, 12, 6, 1, dark);
     };
     const fArms = () => { pxF(g, 4, 9, top); pxF(g, 4, 10, hand); pxF(g, 11, 9, top); pxF(g, 11, 10, hand); };
@@ -843,86 +883,111 @@ function agentPantsSprite(pants, poseKey, sex, skin, view) {
   return sprGet(`p${pants}_${poseKey}_${sex}_${vw}${sex === "f" ? "_" + skin : ""}`, () => {
     const { cv, g } = sprCtx(SPR, SPR);
     const base = sex === "f" ? skin : pants;
+    const boot = sex === "f" ? "#6b442a" : "#4a321f";
+    const sole = "#291a10";
     const leg = (x, y0, y1) => {
-      if (y1 - y0 >= 2) rectF(g, x, y0, 2, y1 - y0 - 1, base);   // 裤腿 2px 宽
-      rectF(g, x, y1 - 1, 3, 2, shadeHex(base, 0.75));           // 鞋 3×2（脚底锚定 row15）
-      pxF(g, x + 2, y1, shadeHex(base, 0.6));                    // 鞋尖暗
+      if (y1 - y0 >= 2) rectF(g, x, y0, 2, y1 - y0 - 1, base);
+      rectF(g, x, y1 - 1, 3, 1, boot);
+      rectF(g, x, y1, 3, 1, sole);
     };
     if (vw === "side") {
       switch (poseKey) {
         case "stand": leg(5, 13, 15); leg(9, 13, 15); break;
         case "walk1": leg(4, 13, 15); leg(9, 13, 15); break;
         case "walk2": leg(5, 13, 15); leg(10, 13, 15); break;
-        case "run1":  leg(3, 13, 15); leg(10, 13, 15); break;   // 大步幅前后错位
+        case "run1":  leg(3, 13, 15); leg(10, 13, 15); break;
         case "run2":  leg(5, 13, 14); leg(9, 13, 15); break;
-        case "fish":  leg(4, 13, 15); leg(10, 13, 15); break;   // 站立微开
-        case "row":   leg(4, 12, 14); leg(10, 12, 14); break;   // 坐姿腿前收 rows12-14
+        case "fish":  leg(4, 13, 15); leg(10, 13, 15); break;
+        case "row":   leg(4, 12, 14); leg(10, 12, 14); break;
       }
     } else {
       switch (poseKey) {
         case "stand": case "fish": leg(4, 13, 15); leg(10, 13, 15); break;
-        case "walk1": leg(4, 12, 15); leg(10, 13, 15); break;   // 迈步：一腿微抬
+        case "walk1": leg(4, 12, 15); leg(10, 13, 15); break;
         case "walk2": leg(4, 13, 15); leg(10, 12, 15); break;
-        case "run1":  leg(3, 13, 15); leg(11, 13, 15); break;   // 跑：双腿外敞
+        case "run1":  leg(3, 13, 15); leg(11, 13, 15); break;
         case "run2":  leg(4, 12, 15); leg(10, 12, 15); break;
-        case "row":   leg(5, 13, 15); leg(9, 13, 15); break;    // 坐姿腿前收并拢
+        case "row":   leg(5, 13, 15); leg(9, 13, 15); break;
       }
     }
     return outlineSprite(cv, "#1a1a26");
   });
 }
 
-// ---- head 层：大头 6×6 圆角 rows2-7（x5-10）+ 发型/帽饰；native=头顶白羽 1×3 ----
-// view："front"（双眼+嘴，现有画法）/"side"（侧脸单眼+耳）/ "back"（后脑纯发无五官）
-function agentHeadSprite(skin, style, hairC, sex, native, view) {
+// ---- head 层（v0.15.0 精绘：圆润脸部暗廓、红润腮红、三阶高光秀发、绸带草帽/竹笠与银发长者胡须）----
+function agentHeadSprite(skin, style, hairC, sex, native, view, elder) {
   const vw = view === "front" || view === "back" || view === "side" ? view : "front";
-  return sprGet(`h${skin}_${style}_${hairC}_${sex}_${vw}_${native ? 1 : 0}`, () => {
+  const isElder = !!elder;
+  const hc = isElder ? "#dfe5ef" : hairC;
+  const hHi = isElder ? "#f5f8fc" : shadeHex(hc, 1.25);
+  const hDk = isElder ? "#aeb8c8" : shadeHex(hc, 0.74);
+  const skDk = shadeHex(skin, 0.88);
+  return sprGet(`h${skin}_${style}_${hc}_${sex}_${vw}_${native ? 1 : 0}_${isElder ? 1 : 0}`, () => {
     const { cv, g } = sprCtx(SPR, SPR);
-    rectF(g, 6, 2, 4, 1, skin);       // 圆角头顶
-    rectF(g, 5, 3, 6, 5, skin);       // 脸 rows3-7
-    rectF(g, 7, 8, 2, 1, skin);       // 脖子
+    rectF(g, 6, 2, 4, 1, skin);
+    rectF(g, 5, 3, 6, 5, skin);
+    rectF(g, 5, 7, 6, 1, skDk);       // 下颌柔影
+    rectF(g, 7, 8, 2, 1, skDk);       // 脖颈
     if (vw === "front") {
-      pxF(g, 4, 5, skin); pxF(g, 11, 5, skin);   // 耳
-      pxF(g, 7, 5, "#1a1a26"); pxF(g, 9, 5, "#1a1a26");   // 双眼
-      pxF(g, 8, 7, shadeHex(skin, 0.8));                  // 嘴
+      pxF(g, 4, 5, skDk); pxF(g, 11, 5, skDk);
+      pxF(g, 6, 5, "#181a28"); pxF(g, 9, 5, "#181a28");            // 灵动双眼
+      pxF(g, 5, 6, "#e89c94"); pxF(g, 10, 6, "#e89c94");           // 暖色腮红
+      pxF(g, 7, 7, shadeHex(skin, 0.76)); pxF(g, 8, 7, shadeHex(skin, 0.78));
+      if (isElder && sex !== "f") { rectF(g, 6, 7, 4, 2, "#eef2f8"); pxF(g, 7, 9, "#dce2ec"); } // 老者银髯
     } else if (vw === "side") {
-      pxF(g, 4, 5, skin);                            // 耳（近侧）
-      pxF(g, 11, 5, skin); pxF(g, 11, 4, skin);      // 鼻尖
-      pxF(g, 9, 5, "#1a1a26");                       // 单眼
-    } else {                                          // back：后脑无五官
-      pxF(g, 4, 5, skin); pxF(g, 11, 5, skin);       // 双耳
+      pxF(g, 4, 5, skDk);
+      pxF(g, 11, 5, skin); pxF(g, 11, 6, skDk);
+      pxF(g, 9, 5, "#181a28");
+      pxF(g, 8, 6, "#e89c94");
+      if (isElder && sex !== "f") { rectF(g, 9, 7, 3, 2, "#eef2f8"); }
+    } else {
+      pxF(g, 4, 5, skDk); pxF(g, 11, 5, skDk);
     }
     switch (style) {
-      case "long":   // 头顶发 + 两侧垂发到 rows8-9
-        rectF(g, 6, 1, 4, 1, hairC);
-        rectF(g, 5, 2, 6, 1, hairC);
-        pxF(g, 4, 3, hairC); pxF(g, 5, 3, hairC); pxF(g, 10, 3, hairC); pxF(g, 11, 3, hairC);
-        if (vw === "back") rectF(g, 5, 3, 6, 5, hairC);   // 背面：长发铺满后脑
-        else { rectF(g, 4, 4, 1, 6, hairC); rectF(g, 11, 4, 1, 6, hairC); }
+      case "long":
+        rectF(g, 6, 1, 4, 1, hc); pxF(g, 7, 1, hHi);
+        rectF(g, 5, 2, 6, 1, hc); pxF(g, 6, 2, hHi);
+        pxF(g, 4, 3, hc); pxF(g, 5, 3, hc); pxF(g, 10, 3, hc); pxF(g, 11, 3, hDk);
+        if (vw === "back") {
+          rectF(g, 4, 3, 8, 6, hc);
+          rectF(g, 6, 3, 3, 2, hHi);
+          rectF(g, 5, 8, 6, 2, hDk);
+        } else {
+          rectF(g, 4, 4, 1, 6, hc); rectF(g, 11, 4, 1, 6, hDk);
+          pxF(g, 5, 8, hc); pxF(g, 10, 8, hDk);
+        }
         break;
-      case "bun":    // 发髻 2×2 + 头花
-        rectF(g, 7, 0, 2, 2, hairC);
-        rectF(g, 5, 2, 6, 1, hairC);
-        if (vw === "back") rectF(g, 5, 3, 6, 3, hairC);
-        else if (vw === "front") pxF(g, 9, 1, "#d9708a");
+      case "bun":
+        rectF(g, 6, 0, 4, 2, hc); pxF(g, 7, 0, hHi);
+        rectF(g, 5, 2, 6, 1, hc); pxF(g, 5, 3, hc); pxF(g, 10, 3, hDk);
+        if (vw === "back") { rectF(g, 5, 3, 6, 4, hc); pxF(g, 8, 1, "#f0c85a"); }
+        else { pxF(g, 9, 1, "#e86a88"); pxF(g, 5, 1, "#f0c85a"); } // 桃花钿与金步摇
         break;
-      case "short":  // 头顶 2px 发
-        rectF(g, 5, 2, 6, 1, hairC);
-        rectF(g, 6, 3, 4, 1, hairC);
-        if (vw === "back") rectF(g, 5, 3, 6, 2, hairC);
+      case "short":
+        rectF(g, 6, 1, 4, 1, hc);
+        rectF(g, 5, 2, 6, 1, hc); pxF(g, 6, 2, hHi);
+        pxF(g, 5, 3, hc); pxF(g, 7, 3, hc); pxF(g, 10, 3, hDk);
+        if (vw === "back") rectF(g, 5, 3, 6, 3, hc);
         break;
-      case "hat":    // 草帽：宽檐 8px + 帽顶
-        rectF(g, 4, 2, 8, 1, "#d9b84a");
-        rectF(g, 6, 0, 4, 2, "#c9a83e");
+      case "hat":
+        rectF(g, 3, 2, 10, 1, "#e2c158");
+        rectF(g, 5, 0, 6, 2, "#d4b046");
+        rectF(g, 5, 1, 6, 1, "#c84b3e");                           // 朱红帽带
+        pxF(g, 6, 0, "#f2da7e");
         break;
-      case "kasa":   // 斗笠：三角
-        rectF(g, 7, 0, 2, 1, "#a88a5a");
-        rectF(g, 6, 1, 4, 1, "#a88a5a");
-        rectF(g, 5, 2, 6, 1, "#a88a5a");
+      case "kasa":
+        rectF(g, 7, 0, 2, 1, "#cfa86e");
+        rectF(g, 5, 1, 6, 1, "#b58f58");
+        rectF(g, 3, 2, 10, 1, "#967342");
+        pxF(g, 6, 1, "#e4c38a");
         break;
-      // bald：无发（背面同 front，仅光头）
+      default: // bald / 束发抹额
+        rectF(g, 5, 2, 6, 1, "#46648c");
+        pxF(g, 8, 2, "#e8c266");                                   // 武士/匠人额带铜饰
+        if (vw === "back") rectF(g, 5, 3, 6, 2, hDk);
+        break;
     }
-    if (native) rectF(g, 8, 0, 1, 3, "#f5f0e0");   // 原住民羽饰
+    if (native) { rectF(g, 8, 0, 1, 3, "#f7f3e6"); pxF(g, 8, 0, "#e25b45"); } // 彩冠白羽
     return outlineSprite(cv, "#1a1a26");
   });
 }
@@ -1164,16 +1229,21 @@ function bakeHorse() {
   return outlineSprite(cv, "#2a1a10");
 }
 function bakeUnicorn() {
-  const { cv, g } = sprCtx(24, 17);
-  fillEllipseF(g, 10, 8, 8, 3.8, "#f0ecf4");             // 雪白躯干
-  rectF(g, 16, 4, 2, 4, "#f0ecf4");                      // 颈
-  rectF(g, 17, 2, 5, 4, "#f0ecf4");                      // 头
-  rectF(g, 22, 3, 2, 1.4, "#d8cfe4");                    // 吻
-  pxF(g, 19, 3, "#4a7ac2");                              // 蓝眼
-  rectF(g, 22, 0, 1, 2, "#e8c85a");                      // 金角
-  fillEllipseF(g, 2, 6, 2, 3, "#d8c8e8");                // 淡紫尾
-  for (const lx of [4, 8, 13, 17]) rectF(g, lx, 11, 1.6, 5, "#d8d0e4");
-  return outlineSprite(cv, "#8a80a0");
+  const { cv, g } = sprCtx(24, 18);
+  fillEllipseF(g, 10, 9, 8, 3.8, "#faf8ff");             // 雪白圣躯
+  fillEllipseF(g, 10, 10, 6.5, 2, "#eae4f8");
+  rectF(g, 16, 4, 3, 5, "#faf8ff");                      // 修长马颈
+  rectF(g, 17, 2, 5, 4, "#faf8ff");
+  rectF(g, 21, 3, 2, 2, "#e8def8");
+  pxF(g, 19, 3, "#4286e0");                              // 琉璃蓝眸
+  rectF(g, 14, 3, 2, 4, "#d8b4f8"); pxF(g, 15, 2, "#9ad8ff"); // 虹彩流鬃
+  rectF(g, 21, 0, 1, 2, "#ffe066"); pxF(g, 22, 0, "#fff7b8"); // 螺旋鎏金圣角
+  fillEllipseF(g, 2, 7, 2.4, 3.2, "#d8b4f8"); pxF(g, 1, 8, "#9ad8ff");
+  for (const lx of [4, 8, 13, 17]) {
+    rectF(g, lx, 12, 2, 4, "#ebe5f6");
+    pxF(g, lx, 16, "#e8c85a");                           // 金蹄
+  }
+  return outlineSprite(cv, "#7a6e98");
 }
 
 // v0.6.10：骑手 sprite（马 + 背上骑手，侧视 16×24 底行锚定；left 由渲染层镜像、up/down 复用 side——与船内划手同口径）
@@ -1261,56 +1331,202 @@ function bakeShark() {
   fillEllipseF(g, 2, 10.5, 2, 2.4, "#4a5a68");           // 尾下叶
   return outlineSprite(cv, "#2a3644");
 }
-function bakeMermaid() {   // 人鱼：青绿鳞尾 + 橙发，侧游姿态（头右）
-  const { cv, g } = sprCtx(18, 14);
-  fillEllipseF(g, 11, 4, 2.6, 2.6, "#f0d0b0");           // 头
-  pxF(g, 12.5, 3.6, "#111111");                          // 眼
-  fillEllipseF(g, 8.5, 3.6, 2.6, 1.8, "#e88a4a");        // 橙红长发
-  rectF(g, 8, 6, 6, 3, "#3aa88a");                       // 身躯
-  fillEllipseF(g, 4, 8.5, 4, 2, "#3aa88a");              // 尾根
-  fillEllipseF(g, 1, 8.5, 1.8, 3, "#2a8870");            // 尾鳍
-  pxF(g, 10, 7, "#8ad8c0"); pxF(g, 11, 8, "#8ad8c0");    // 鳞光
-  return outlineSprite(cv, "#1a5a48");
+function bakeMermaid() {   // 鲛人人鱼（v0.15.0 精绘）：珊瑚珠冠 + 绯金长发 + 翡翠幻彩鱼尾
+  const { cv, g } = sprCtx(20, 15);
+  fillEllipseF(g, 13, 4.5, 2.8, 2.8, "#f6d8bc");
+  pxF(g, 14, 4, "#1a2436"); pxF(g, 13, 2, "#ffe47a");      // 明眸与珍珠宝冠
+  fillEllipseF(g, 10, 4, 3.2, 2.2, "#e87846");             // 绯金长发
+  rectF(g, 10, 6.5, 5, 3, "#f6d8bc");
+  rectF(g, 11, 7, 3, 1.5, "#78d8e8");                      // 贝壳胸衣
+  fillEllipseF(g, 7, 9.5, 4.8, 2.2, "#32b89a");            // 翡翠鳞尾
+  fillEllipseF(g, 2.2, 9.5, 2.2, 3.6, "#4ee0c4");          // 纱状分叉尾鳍
+  pxF(g, 8, 9, "#a6fff0"); pxF(g, 6, 10, "#a6fff0");
+  return outlineSprite(cv, "#174d42");
 }
-function bakeKoi() {       // 锦鲤：白底红斑金尾，头朝右
+function bakeKoi() {
   const { cv, g } = sprCtx(12, 6);
-  fillEllipseF(g, 7, 3, 4.2, 2.2, "#f0ece4");
-  fillEllipseF(g, 6, 2.4, 1.6, 1, "#d94a3a");            // 红斑
-  fillEllipseF(g, 9, 3.8, 1.2, 0.8, "#d94a3a");
-  rectF(g, 0.5, 2, 3, 2, "#e8a03a");                     // 金尾
+  fillEllipseF(g, 7, 3, 4.2, 2.2, "#f4f0e8");
+  fillEllipseF(g, 6, 2.4, 1.6, 1, "#e04838");
+  fillEllipseF(g, 9, 3.8, 1.2, 0.8, "#e04838");
+  rectF(g, 0.5, 2, 3, 2, "#f0a838");
   pxF(g, 10, 2, "#101820");
-  rectF(g, 8, 4.8, 1.4, 1, "#e8a03a");                   // 腹鳍
-  return outlineSprite(cv, "#8a5a2a");
+  rectF(g, 8, 4.8, 1.4, 1, "#f0a838");
+  return outlineSprite(cv, "#8a5224");
 }
-function bakeMoonfish() {  // 月光鱼：幽蓝发光，头朝右
+function bakeMoonfish() {
   const { cv, g } = sprCtx(12, 6);
-  fillEllipseF(g, 7, 3, 4.2, 2.2, "#8ab8e8");
-  fillEllipseF(g, 7, 3, 2.4, 1.2, "#d8ecfc");            // 月晕腹
-  rectF(g, 0.5, 2, 3, 2, "#5a88c4");                     // 尾
+  fillEllipseF(g, 7, 3, 4.2, 2.2, "#82b8f0");
+  fillEllipseF(g, 7, 3, 2.4, 1.2, "#e2f4ff");
+  rectF(g, 0.5, 2, 3, 2, "#5284c8");
   pxF(g, 10, 2, "#101830");
-  pxF(g, 4, 0.8, "#f0f8ff"); pxF(g, 9, 4.6, "#f0f8ff");  // 星光点
-  return outlineSprite(cv, "#3a5a8a");
+  pxF(g, 4, 0.8, "#ffffff"); pxF(g, 9, 4.6, "#ffffff");
+  return outlineSprite(cv, "#325282");
 }
 
-// ---- 飞行生物泛化（v0.5.0）：鸟/凤凰/小仙龙共用扑翼两帧点阵，配色区分 ----
-const FLYER_PAL = {
-  bird:    { w: "#3a3a44", b: "#4a4a56" },
-  phoenix: { w: "#e8a03a", b: "#d94a3a", g: "#f0d060" },   // 金红凤羽 + 亮焰
-  fairy:   { w: "#8ad8c0", b: "#c08ae8", g: "#e8fff4" },   // 仙龙青紫 + 荧光
-};
+// ---- v0.15.0 新增野生珍兽与山海神兽侧视烘焙 ----
+function bakePanda() {   // 食铁兽（大熊猫）：圆滚白躯 + 黑肩鞍黑耳黑眼圈
+  const { cv, g } = sprCtx(22, 15);
+  fillEllipseF(g, 10, 8, 7.2, 4.6, "#f4f2ee");
+  rectF(g, 11, 4, 4, 7, "#24262e");                        // 黑色肩带
+  fillEllipseF(g, 17, 6.5, 3.8, 3.4, "#f6f4f0");           // 圆头
+  fillEllipseF(g, 15.5, 3, 1.4, 1.4, "#20222a"); fillEllipseF(g, 19, 3, 1.4, 1.4, "#20222a"); // 圆黑耳
+  rectF(g, 18, 5, 2, 2, "#20222a"); pxF(g, 19, 5, "#ffffff"); // 黑眼圈与亮瞳
+  pxF(g, 20.5, 7, "#20222a");
+  fillEllipseF(g, 2.5, 8, 1.4, 1.4, "#f0ede8");
+  for (const lx of [5, 8, 12, 15]) rectF(g, lx, 11, 2.4, 3, "#20222a");
+  return outlineSprite(cv, "#181a22");
+}
+function bakeAlpaca() {  // 羊驼：蓬松云绒 + 修长脖颈 + 呆萌竖耳
+  const { cv, g } = sprCtx(20, 18);
+  fillEllipseF(g, 9, 10, 6.6, 3.8, "#f5ead6");
+  fillEllipseF(g, 8, 9, 5.2, 2.6, "#fff8eb");
+  rectF(g, 13, 4, 3.4, 7, "#f5ead6");
+  fillEllipseF(g, 15.5, 4, 2.8, 2.2, "#ebd8bc");
+  rectF(g, 14, 1, 1, 2, "#d6be9c"); rectF(g, 16, 1, 1, 2, "#d6be9c");
+  pxF(g, 16.5, 3.5, "#1c1816"); pxF(g, 15.5, 4.5, "#e89c94");
+  fillEllipseF(g, 2.5, 9, 1.6, 1.8, "#fff8eb");
+  for (const lx of [5, 8, 11, 14]) { rectF(g, lx, 13, 1.6, 4, "#dec8a8"); pxF(g, lx, 17, "#5c4832"); }
+  return outlineSprite(cv, "#5c4832");
+}
+function bakeOtter() {   // 水獭：流线栗色身躯 + 奶白胡须胸腹 + 扁尾
+  const { cv, g } = sprCtx(18, 10);
+  fillEllipseF(g, 9, 6, 5.8, 2.4, "#7d5236");
+  fillEllipseF(g, 10, 7, 4.2, 1.3, "#d8c0a2");
+  fillEllipseF(g, 14.5, 4.8, 2.5, 2.1, "#8a5c3e");
+  fillEllipseF(g, 15.8, 5.4, 1.4, 1.0, "#efe2ce");
+  pxF(g, 15, 4, "#141210");
+  fillEllipseF(g, 2.5, 6.5, 2.8, 1.1, "#664028");
+  rectF(g, 6, 8, 2, 1.5, "#5a3822"); rectF(g, 12, 8, 2, 1.5, "#5a3822");
+  return outlineSprite(cv, "#362012");
+}
+function bakeQilin() {   // 瑞兽麒麟：翡翠金鳞 + 珊瑚玉角 + 肩绕祥焰 + 金蹄
+  const { cv, g } = sprCtx(24, 19);
+  fillEllipseF(g, 10, 10, 7.6, 3.8, "#3eb89c");            // 翠玉麟躯
+  fillEllipseF(g, 10, 9.2, 5.6, 2.2, "#6ce0c4");
+  pxF(g, 8, 9, "#ffd866"); pxF(g, 11, 10, "#ffd866");      // 金鳞闪烁
+  rectF(g, 15, 5, 3, 6, "#3eb89c");
+  fillEllipseF(g, 18.5, 4.8, 3.4, 2.6, "#4cc9ac");
+  rectF(g, 16, 1, 1, 3, "#ffd866"); pxF(g, 15, 1, "#fff3a8"); // 鎏金龙角
+  rectF(g, 18, 1, 1, 2, "#ffd866");
+  rectF(g, 13, 4, 2, 4, "#ff8838"); pxF(g, 12, 6, "#ffd25a"); // 瑞焰披肩
+  pxF(g, 19.5, 4.2, "#fff6b0");                            // 金眸
+  fillEllipseF(g, 2.5, 8.5, 2.8, 2.4, "#ff8838"); pxF(g, 1.5, 8, "#ffd866"); // 火焰祥尾
+  for (const lx of [5, 8, 13, 16]) {
+    rectF(g, lx, 13, 1.8, 4, "#369e86");
+    rectF(g, lx, 17, 2, 1, "#ffd866");
+  }
+  return outlineSprite(cv, "#194d44");
+}
+function bakeNineTailedFox() {   // 青丘九尾灵狐：雪白灵躯 + 绯金双耳 + 扇展流苏九尾
+  const { cv, g } = sprCtx(24, 16);
+  // 扇形舒展多束灵尾（x=1..9）
+  for (const [tx, ty, rx, ry, col] of [
+    [4.5, 4.5, 3.8, 1.4, "#f4ecff"], [3.8, 7.0, 3.8, 1.5, "#fff6ff"],
+    [4.5, 9.6, 3.6, 1.4, "#f4ecff"], [5.8, 3.0, 3.0, 1.2, "#eadcff"],
+    [5.8, 11.2, 3.0, 1.2, "#eadcff"]
+  ]) {
+    fillEllipseF(g, tx, ty, rx, ry, col);
+    pxF(g, Math.max(1, Math.round(tx - rx + 0.6)), Math.round(ty), "#ff6b96"); // 绯红灵焰尾尖
+  }
+  fillEllipseF(g, 13, 9.5, 5.4, 2.8, "#fcfaff");
+  fillEllipseF(g, 18.5, 6.8, 3.0, 2.4, "#fcfaff");
+  fillEllipseF(g, 21.2, 7.4, 1.6, 1.1, "#fff0f6");
+  rectF(g, 17, 3, 1, 3, "#ff6b96"); rectF(g, 19.5, 3, 1, 3, "#ff6b96"); // 绯金尖耳
+  pxF(g, 19.5, 6.2, "#d9386a");                            // 赤玉灵瞳
+  pxF(g, 15, 8.5, "#ffd668");                              // 金铃仙绶
+  for (const lx of [10, 12.5, 16, 18]) rectF(g, lx, 12, 1.4, 3, "#ebe4f8");
+  return outlineSprite(cv, "#6e568c");
+}
+function bakeKunpeng() {   // 北冥巨鲲：星海靛蓝巨躯 + 垂天流光翼鳍 + 金青星纹
+  const { cv, g } = sprCtx(40, 20);
+  fillEllipseF(g, 22, 10, 14.5, 6.2, "#1c3d6e");
+  fillEllipseF(g, 23, 12.8, 11.5, 3.0, "#4ca6d8");         // 碧青荧光腹
+  fillEllipseF(g, 22, 7.8, 10.5, 2.6, "#2a5b9c");
+  // 垂天翼状长胸鳍
+  fillEllipseF(g, 21, 15.8, 6.5, 2.4, "#2d74b8");
+  fillEllipseF(g, 19, 4.2, 4.8, 1.8, "#2d74b8");
+  rectF(g, 5, 9, 5, 3, "#1c3d6e");
+  fillEllipseF(g, 3, 6.2, 3.6, 2.6, "#3688c8");
+  fillEllipseF(g, 3, 13.8, 3.6, 2.6, "#3688c8");
+  // 星宿灵纹
+  for (const [sx, sy, sc] of [[14, 9, "#8ef6ff"], [18, 8, "#ffe484"], [23, 9, "#8ef6ff"], [27, 8, "#ffe484"], [32, 8, "#ffffff"]]) {
+    pxF(g, sx, sy, sc);
+  }
+  rectF(g, 30, 12, 6, 1, "#142a4c");
+  return outlineSprite(cv, "#0d1e38");
+}
+function bakeXuanwu() {   // 灵岳玄武：墨玉山岳巨甲 + 古篆金纹 + 苍松灵蛇护背
+  const { cv, g } = sprCtx(24, 17);
+  fillEllipseF(g, 10.5, 9.5, 7.6, 5.2, "#29544c");         // 墨玉灵甲
+  fillEllipseF(g, 10, 7.2, 5.2, 3.4, "#3d786a");           // 背负灵岳峰峦
+  fillEllipseF(g, 9.5, 5.2, 3.0, 2.0, "#529e88");
+  pxF(g, 8, 8, "#f2c864"); pxF(g, 11, 7, "#f2c864"); pxF(g, 13, 9, "#7ef2d4"); // 古篆星纹
+  // 盘绕青灵蛇影
+  rectF(g, 6, 4, 1, 4, "#7ce8c8"); rectF(g, 7, 3, 3, 1, "#7ce8c8"); pxF(g, 10, 3, "#ffe878");
+  rectF(g, 2, 12, 16, 1.5, "#1f403a");
+  fillEllipseF(g, 19.5, 9.5, 2.8, 2.2, "#468272");         // 龙头龟首
+  pxF(g, 20.5, 8.8, "#ffe878"); pxF(g, 19, 7, "#f2c864");
+  rectF(g, 4, 13, 3, 2.5, "#35665b"); rectF(g, 14, 13, 3, 2.5, "#35665b");
+  return outlineSprite(cv, "#122924");
+}
+
+// ---- 飞行生灵与空中神兽两帧扑翼烘焙（v0.15.0：凤凰/青龙/丹顶鹤/小仙龙专属高精像素）----
 function bakeFlier(type, frame, vw) {
   if (type === "bird") return bakeBird(frame, vw);
-  const pal = FLYER_PAL[type] || FLYER_PAL.bird;
-  if (vw === "front" || vw === "back") {
-    const rows = frame
-      ? ["..........", "...b..b...", "....bb....", ".w......w.", "..w..g.w.."]
-      : ["..........", "..w....w..", ".w......w.", "....bb....", "...b.gb..."];
-    return bakeArt(10, 5, rows, pal, 1);
+  if (type === "crane") {   // 丹顶鹤：雪羽墨翼朱砂冠
+    const { cv, g } = sprCtx(18, 13);
+    const wy = frame ? 2 : 8;
+    fillEllipseF(g, 9, 6.5, 4.2, 1.8, "#f7f9fc");
+    rectF(g, 12, 5, 4, 1.4, "#f7f9fc"); pxF(g, 15, 4.5, "#e03c3c"); // 修颈朱顶
+    pxF(g, 16.5, 5.2, "#d9a84e");                                   // 长喙
+    rectF(g, 2, 6, 3, 1, "#242834");                                // 墨尾羽
+    fillEllipseF(g, 8.5, wy, 3.4, 2.2, "#ffffff");
+    rectF(g, 6, frame ? 0.5 : 9.5, 4, 1.2, "#242834");              // 墨色羽尖
+    return outlineSprite(cv, "#3a4252");
   }
-  const rows = frame
-    ? ["..........", "....bb....", "...gbbw...", "..w....w..", ".w......w."]
-    : ["..........", ".w......w.", "..w....w..", "...wbbg...", "....bb...."];
-  return bakeArt(10, 5, rows, pal, 1);
+  if (type === "phoenix") {   // 浴火凤凰：丹朱金羽 + 华丽凤冠 + 三缕流火长翎
+    const { cv, g } = sprCtx(24, 16);
+    const wy = frame ? 3 : 11;
+    // 三道曳地金红尾翎
+    rectF(g, 1, 6, 8, 1.2, "#ff5a36"); pxF(g, 1, 6, "#ffe46b");
+    rectF(g, 2, 8.5, 7, 1.2, "#f59c2a"); pxF(g, 2, 8.5, "#fff29c");
+    rectF(g, 3, 4, 6, 1, "#f59c2a");
+    fillEllipseF(g, 13, 7.5, 4.8, 2.4, "#e8442c");
+    fillEllipseF(g, 14, 7.5, 3.0, 1.5, "#ffb838");
+    fillEllipseF(g, 18.5, 5.5, 2.2, 2.0, "#f25438");
+    rectF(g, 17, 2.5, 2, 2, "#ffd858"); pxF(g, 21, 5.5, "#ffe478"); // 金凤冠与金喙
+    pxF(g, 19, 5, "#fff8c8");
+    fillEllipseF(g, 12.5, wy, 4.6, 2.8, "#ff7830");
+    fillEllipseF(g, 12.5, frame ? 2 : 12, 3.2, 1.4, "#ffe066");
+    return outlineSprite(cv, "#6e1d14");
+  }
+  if (type === "azure_dragon") {   // 东海青龙：蜿蜒苍翠龙躯 + 金角金鬃 + 雷电龙珠
+    const { cv, g } = sprCtx(28, 16);
+    const wave = frame ? -1.2 : 1.2;
+    for (let seg = 0; seg < 7; seg++) {
+      const sx = 4 + seg * 2.8;
+      const sy = 8.5 + Math.sin(seg * 0.95 + (frame ? 1.4 : 0)) * 2.4;
+      fillEllipseF(g, sx, sy, 2.3, 2.0, seg % 2 === 0 ? "#2eb894" : "#4cd9b4");
+      pxF(g, Math.round(sx), Math.round(sy - 2), "#f4c858");        // 金色背鳍龙鬃
+    }
+    pxF(g, 2, Math.round(8.5 + wave), "#7ef6e0");                   // 龙尾灵焰
+    fillEllipseF(g, 23, 6.8, 3.2, 2.4, "#36c49e");                  // 威严龙首
+    rectF(g, 20, 3, 1.5, 3, "#f6cf62"); pxF(g, 19, 3, "#fff4a8");   // 分叉金龙角
+    rectF(g, 24, 7.5, 3, 1.2, "#7ef6e0");                           // 飘逸龙须
+    pxF(g, 24, 6, "#fff7a8");                                       // 金睛
+    fillEllipseF(g, 26, 10.5, 1.4, 1.4, "#aef8ff");                 // 掌中雷电宝珠
+    return outlineSprite(cv, "#13473c");
+  }
+  // fairy 小仙龙：翠紫蝶翼微龙
+  const { cv, g } = sprCtx(16, 12);
+  const wy = frame ? 2.5 : 8.5;
+  fillEllipseF(g, 8, 6.5, 3.8, 1.8, "#68d8b8");
+  fillEllipseF(g, 12, 5.2, 2.0, 1.8, "#7ce8c8");
+  pxF(g, 12.8, 4.8, "#1c2030");
+  rectF(g, 2, 6, 3, 1.2, "#b884f0");
+  fillEllipseF(g, 7.5, wy, 3.0, 2.2, "#c996f8");
+  pxF(g, 7.5, wy, "#f2e6ff");
+  return outlineSprite(cv, "#2d4a58");
 }
 
 const BAKE_CREATURES = {
@@ -1319,31 +1535,36 @@ const BAKE_CREATURES = {
   rabbit: bakeRabbit, fox: bakeFox, bear: bakeBear, horse: bakeHorse,
   penguin: bakePenguin, crab: bakeCrab, dolphin: bakeDolphin, shark: bakeShark,
   unicorn: bakeUnicorn, mermaid: bakeMermaid, koi: bakeKoi, moonfish: bakeMoonfish,
+  panda: bakePanda, alpaca: bakeAlpaca, otter: bakeOtter,
+  qilin: bakeQilin, kunpeng: bakeKunpeng, nine_tailed_fox: bakeNineTailedFox, xuanwu: bakeXuanwu,
 };
 function creatureSprite(type, frame, view) {
   const vw = view === "front" || view === "back" ? view : "side";
   return sprGet(`c${type}_${frame || 0}_${vw}`, () => {
     const meta = CREATURE_META[type];
-    if (meta && meta.flier) return bakeFlier(type, frame || 0, vw);   // 飞行生物泛化（两帧扑翼）
+    if (meta && meta.flier) return bakeFlier(type, frame || 0, vw);
     if (vw !== "side") return bakeCreatureVert(type, vw);
     return BAKE_CREATURES[type] ? BAKE_CREATURES[type]() : bakeCow();
   });
 }
 
-// ---- 动物正/背视图：四足兽通用点阵 + 水生/飞行特例（view 已归一为 front|back）----
-const QUAD_VIEW = {   // 四足兽配色与体型（正/背视通用）
+// ---- 动物正/背视图：四足兽通用点阵 + 水生/神兽特例（view 已归一为 front|back）----
+const QUAD_VIEW = {
   cow:  { body: "#8a5a3a", patch: "#e8e0d0", dk: "#241812", w: 14, hh: 4, head: 7 },
   goat: { body: "#e8e4da", patch: null,      dk: "#4a4640", w: 12, hh: 4, head: 6 },
-  deer: { body: "#a5713d", patch: null,      dk: "#3d2812", w: 12, hh: 4, head: 6 },
+  deer: { body: "#b37a42", patch: "#f5e6cf", dk: "#3d2812", w: 12, hh: 4, head: 6 },
   boar: { body: "#5c4632", patch: null,      dk: "#241a10", w: 13, hh: 5, head: 7 },
   wolf: { body: "#787882", patch: null,      dk: "#2c2c34", w: 13, hh: 4, head: 6 },
   dog:  { body: "#8a8a92", patch: null,      dk: "#33333c", w: 11, hh: 3, head: 5 },
-  // v0.5.0 新四足兽：兔/狐/熊/马/独角兽（正/背视图由通用四足画法自动获得）
   rabbit:  { body: "#c9b8a8", patch: null,      dk: "#5a4a3a", w: 9,  hh: 3, head: 5 },
-  fox:     { body: "#d9762e", patch: null,      dk: "#5a2a10", w: 10, hh: 3, head: 5 },
+  fox:     { body: "#e07a30", patch: "#f6eee2", dk: "#5a2a10", w: 10, hh: 3, head: 5 },
   bear:    { body: "#6b4a33", patch: null,      dk: "#2a1a10", w: 14, hh: 5, head: 7 },
   horse:   { body: "#8a6238", patch: null,      dk: "#2a1a10", w: 13, hh: 4, head: 6 },
-  unicorn: { body: "#f0ecf4", patch: null,      dk: "#8a80a0", w: 13, hh: 4, head: 6 },
+  unicorn: { body: "#faf8ff", patch: "#e8c85a", dk: "#7a6e98", w: 13, hh: 4, head: 6 },
+  panda:   { body: "#f4f2ee", patch: "#22242c", dk: "#181a22", w: 14, hh: 5, head: 7 },
+  alpaca:  { body: "#f5ead6", patch: "#fff8eb", dk: "#5c4832", w: 12, hh: 4, head: 6 },
+  qilin:   { body: "#3eb89c", patch: "#ffd866", dk: "#194d44", w: 14, hh: 4, head: 7 },
+  nine_tailed_fox: { body: "#fcfaff", patch: "#ff6b96", dk: "#6e568c", w: 13, hh: 4, head: 6 },
 };
 function bakeCreatureVert(type, view) {
   const front = view === "front";
@@ -1493,6 +1714,45 @@ function bakeCreatureVert(type, view) {
     }
     return outlineSprite(cv, dk);
   }
+  if (type === "otter") {
+    const { cv, g } = sprCtx(12, 11);
+    fillEllipseF(g, 6, 6, 3.8, 3.4, "#7d5236");
+    if (front) {
+      fillEllipseF(g, 6, 3.5, 2.6, 2.2, "#8a5c3e");
+      pxF(g, 4.8, 3, "#141210"); pxF(g, 7.2, 3, "#141210");
+      rectF(g, 5, 4.5, 2, 1, "#efe2ce");
+    } else {
+      fillEllipseF(g, 6, 9, 1.8, 1.6, "#664028");
+    }
+    return outlineSprite(cv, "#362012");
+  }
+  if (type === "xuanwu") {
+    const { cv, g } = sprCtx(20, 16);
+    fillEllipseF(g, 10, 9, 7, 5, "#29544c");
+    fillEllipseF(g, 10, 6.8, 4.6, 3, "#3d786a");
+    pxF(g, 8, 7, "#f2c864"); pxF(g, 12, 7, "#7ef2d4");
+    if (front) {
+      fillEllipseF(g, 10, 2.6, 2.6, 2, "#468272");
+      pxF(g, 8.8, 2.2, "#ffe878"); pxF(g, 11.2, 2.2, "#ffe878");
+    } else {
+      rectF(g, 9, 13, 2, 2, "#468272");
+    }
+    return outlineSprite(cv, "#122924");
+  }
+  if (type === "kunpeng") {
+    const { cv, g } = sprCtx(38, 18);
+    if (front) {
+      fillEllipseF(g, 19, 9, 12, 6.8, "#1c3d6e");
+      fillEllipseF(g, 19, 13, 9, 2.8, "#4ca6d8");
+      fillEllipseF(g, 5, 11, 4.5, 1.8, "#3688c8"); fillEllipseF(g, 33, 11, 4.5, 1.8, "#3688c8");
+      pxF(g, 14, 7, "#8ef6ff"); pxF(g, 24, 7, "#8ef6ff"); pxF(g, 19, 6, "#ffe484");
+    } else {
+      fillEllipseF(g, 19, 9, 6, 4.5, "#1c3d6e");
+      fillEllipseF(g, 10, 6, 6.5, 3.8, "#3688c8"); fillEllipseF(g, 28, 6, 6.5, 3.8, "#3688c8");
+      fillEllipseF(g, 10, 12, 6.5, 3.5, "#2a5b9c"); fillEllipseF(g, 28, 12, 6.5, 3.5, "#2a5b9c");
+    }
+    return outlineSprite(cv, "#0d1e38");
+  }
   // fish（鱼群）：正/背视小圆身 + 对称尾
   const { cv, g } = sprCtx(6, 6);
   if (front) {
@@ -1521,57 +1781,73 @@ function buildingSprite(tile, v) {
     const H = (tile === T.LIGHTHOUSE) ? 28 : (tile === T.WINDMILL || tile === T.OBSERVATORY || tile === T.ACADEMY || tile === T.MONUMENT) ? 26 : 24;
     const { cv, g } = sprCtx(SPR, H);
     const y0 = H - 16;   // tile 顶对应画布 y=y0
-    if (tile === T.WELL) {   // 石砌圆井 + 辘轳架 + 吊桶
-      fillEllipseF(g, 8, y0 + 11, 6, 4, "#8f9aa3");
-      fillEllipseF(g, 8, y0 + 11, 4, 2.5, "#5a636e");
-      fillEllipseF(g, 8, y0 + 11, 3, 2, "#1a2530");
-      rectF(g, 3, y0 - 1, 1, 12, "#7a5a30"); rectF(g, 12, y0 - 1, 1, 12, "#7a5a30");
-      rectF(g, 3, y0 - 2, 10, 1, "#8a6236"); rectF(g, 3, y0 - 3, 10, 1, "#6e5232");
-      rectF(g, 8, y0 - 2, 1, 6, "#d9c9a8");                        // 井绳
-      rectF(g, 6, y0 + 4, 4, 3, "#8a6236"); rectF(g, 6, y0 + 4, 4, 1, "#5c4426");   // 吊桶
-    } else if (tile === T.BREWERY) {   // 酒坊：木屋 + 红幌子 + 酒坛
-      rectF(g, 2, y0 + 8, 12, 8, "#a0785a");
-      rectF(g, 2, y0 + 15, 12, 1, shadeHex("#a0785a", 0.72));
-      for (let y = y0 + 2; y < y0 + 8; y++) {
-        const k = (y - y0 - 2) / 6;
-        rectF(g, 8 - Math.round(2 + k * 6), y, Math.round(4 + k * 12), 1, "#8a4a3a");
+    if (tile === T.WELL) {   // 青瓦井亭 + 苔石圆井 + 辘轳木桶
+      fillEllipseF(g, 8, y0 + 11, 6.4, 4.2, "#7d8894");
+      fillEllipseF(g, 8, y0 + 10.5, 5.4, 3.4, "#a2aebc");
+      fillEllipseF(g, 8, y0 + 10.5, 3.6, 2.2, "#24627a");
+      pxF(g, 7, y0 + 10, "#7cd4e8"); pxF(g, 3, y0 + 12, "#58944c"); // 碧水波光与井苔
+      rectF(g, 3, y0, 1, 11, "#7a5430"); rectF(g, 12, y0, 1, 11, "#7a5430");
+      rectF(g, 1, y0 - 1, 14, 1, "#3a5266"); rectF(g, 2, y0 - 2, 12, 1, "#4c6a82");
+      rectF(g, 4, y0 - 3, 8, 1, "#62849e");                        // 青瓦遮雨小井亭
+      rectF(g, 4, y0 + 2, 8, 1, "#9c6e42");
+      rectF(g, 8, y0 + 2, 1, 5, "#dfd0b2");
+      rectF(g, 6, y0 + 6, 4, 3, "#9e6e3e"); rectF(g, 6, y0 + 7, 4, 1, "#5c3e20");
+    } else if (tile === T.BREWERY) {   // 酒坊：木筋粉墙 + 朱瓦挑檐 + 金边酒幌 + 双橡木酒桶
+      rectF(g, 2, y0 + 7, 12, 9, "#f0e4cc");
+      rectF(g, 11, y0 + 7, 3, 9, "#d4c4a4");
+      rectF(g, 2, y0 + 7, 1, 9, "#784e2c"); rectF(g, 13, y0 + 7, 1, 9, "#5e3c20");
+      rectF(g, 2, y0 + 15, 12, 1, "#7c7062");
+      for (let y = y0 + 1; y < y0 + 7; y++) {
+        const k = (y - y0 - 1) / 6;
+        const hw = 2 + Math.round(k * 6);
+        rectF(g, 8 - hw, y, hw * 2, 1, (y & 1) ? "#9e4234" : "#b85242");
       }
-      rectF(g, 6, y0 + 11, 4, 5, "#4a2e18");                       // 门
-      rectF(g, 12, y0 - 4, 1, 6, "#4a3520"); rectF(g, 13, y0 - 4, 2, 3, "#d9483b");   // 幌子
-      rectF(g, 1, y0 + 12, 3, 4, "#b98a4a"); pxF(g, 2, y0 + 12, "#8a6236");           // 酒坛
-    } else if (tile === T.PRESS) {   // 压榨坊：敞棚 + 木榨槽 + 果堆 + 压杆
-      rectF(g, 2, y0 + 4, 1, 12, "#7a5a30"); rectF(g, 13, y0 + 4, 1, 12, "#7a5a30");
-      rectF(g, 1, y0 + 2, 14, 2, "#8a6236"); rectF(g, 1, y0 + 3, 14, 1, "#6e5232");
-      rectF(g, 3, y0 + 11, 10, 4, "#8a6236"); rectF(g, 3, y0 + 11, 10, 1, "#a87c4a"); // 榨槽
-      rectF(g, 4, y0 + 8, 8, 2, "#c23b3b"); pxF(g, 5, y0 + 7, "#e8a13b"); pxF(g, 9, y0 + 7, "#e06060");   // 果堆
-      rectF(g, 7, y0 + 5, 1, 7, "#5c4426");                        // 压杆
-    } else if (tile === T.PAVILION) {   // 凉亭：四柱 + 攒尖顶 + 石凳
-      rectF(g, 3, y0 + 6, 1, 10, "#7a5a30"); rectF(g, 12, y0 + 6, 1, 10, "#7a5a30");
-      rectF(g, 5, y0 + 8, 1, 8, "#7a5a30"); rectF(g, 10, y0 + 8, 1, 8, "#7a5a30");
+      rectF(g, 6, y0 + 10, 4, 6, "#4d2e18"); pxF(g, 4, y0 + 10, "#ffe27a");
+      rectF(g, 13, y0 - 4, 1, 8, "#5c3d20");
+      rectF(g, 14, y0 - 4, 2, 4, "#d94638"); pxF(g, 14, y0 - 3, "#ffe28a"); // 鎏金红酒幌
+      rectF(g, 1, y0 + 11, 3, 4, "#b88244"); rectF(g, 1, y0 + 12, 3, 1, "#5c4024"); // 箍铁橡木桶
+      rectF(g, 11, y0 + 12, 3, 3, "#a67238");
+    } else if (tile === T.PRESS) {   // 压榨坊：飞檐木棚 + 螺旋木榨机 + 鲜果满槽 + 果汁陶瓮
+      rectF(g, 2, y0 + 4, 1, 12, "#7a5430"); rectF(g, 13, y0 + 4, 1, 12, "#7a5430");
+      rectF(g, 1, y0 + 3, 14, 1, "#7c5230"); rectF(g, 2, y0 + 1, 12, 2, "#a66e3e");
+      rectF(g, 4, y0, 8, 1, "#c2844c");
+      rectF(g, 3, y0 + 10, 9, 5, "#8f6338"); rectF(g, 3, y0 + 10, 9, 1, "#b5824e");
+      rectF(g, 4, y0 + 8, 7, 2, "#d64242");
+      pxF(g, 5, y0 + 7, "#f4b43a"); pxF(g, 7, y0 + 7, "#e85858"); pxF(g, 9, y0 + 8, "#88c84e");
+      rectF(g, 7, y0 + 4, 2, 6, "#5c4022"); rectF(g, 5, y0 + 5, 6, 1, "#8c6238"); // 螺旋横杠
+      rectF(g, 12, y0 + 12, 3, 3, "#c97a4b"); pxF(g, 13, y0 + 11, "#ffe28a");     // 果汁陶瓮
+    } else if (tile === T.PAVILION) {   // 飞檐朱柱六角凉亭 + 琉璃宝顶 + 石桌对弈
+      rectF(g, 1, y0 + 14, 14, 2, "#9aa2ae");
+      rectF(g, 3, y0 + 6, 1, 8, "#a83e32"); rectF(g, 12, y0 + 6, 1, 8, "#a83e32");
+      rectF(g, 5, y0 + 7, 1, 7, "#872f25"); rectF(g, 10, y0 + 7, 1, 7, "#872f25");
       for (let y = 0; y < 6; y++) {
-        const w = 16 - y * 2;
-        rectF(g, 8 - w / 2, y0 + y, w, 1, y < 2 ? "#b0554a" : "#9c463c");   // 攒尖顶
+        const w = 4 + y * 2;
+        rectF(g, 8 - w / 2, y0 + y, w, 1, y % 2 === 0 ? "#c45242" : "#a33f32");
       }
-      pxF(g, 7, y0 - 1, "#d9a05a"); pxF(g, 8, y0 - 1, "#d9a05a");   // 顶珠
-      rectF(g, 4, y0 + 12, 3, 2, "#9a9aa2"); rectF(g, 9, y0 + 12, 3, 2, "#9a9aa2");   // 石凳
-    } else if (tile === T.THEATER) {   // 戏台：高台 + 双柱 + 幕幔 + 锣
-      rectF(g, 1, y0 + 10, 14, 6, "#8a6236"); rectF(g, 1, y0 + 15, 14, 1, "#5c4426");
-      rectF(g, 2, y0 + 2, 1, 8, "#7a5a30"); rectF(g, 13, y0 + 2, 1, 8, "#7a5a30");
-      rectF(g, 1, y0 + 1, 14, 1, "#8a6236");                        // 横梁
-      for (const [rx, rc] of [[3, "#c23b3b"], [7, "#e8a13b"], [11, "#c23b3b"]]) {
-        rectF(g, rx, y0 + 3, 2, 6, rc);                             // 幕幔三片
+      pxF(g, 0, y0 + 4, "#d96854"); pxF(g, 15, y0 + 4, "#d96854"); // 飞檐翘角
+      rectF(g, 7, y0 - 2, 2, 2, "#f0c45a");                        // 鎏金攒尖宝顶
+      rectF(g, 7, y0 + 11, 2, 3, "#c2cad6");                       // 亭心石桌
+      rectF(g, 4, y0 + 12, 2, 2, "#86909e"); rectF(g, 10, y0 + 12, 2, 2, "#86909e");
+    } else if (tile === T.THEATER) {   // 雕梁画栋古戏台：须弥石座 + 飞檐藻井 + 锦绣帷幕与红灯笼
+      rectF(g, 1, y0 + 11, 14, 5, "#988a78"); rectF(g, 1, y0 + 15, 14, 1, "#665c4e");
+      rectF(g, 2, y0 + 10, 12, 1, "#c89c62");
+      rectF(g, 2, y0 + 3, 1, 7, "#a83c30"); rectF(g, 13, y0 + 3, 1, 7, "#a83c30");
+      rectF(g, 0, y0 + 2, 16, 1, "#2f4658"); rectF(g, 2, y0 + 1, 12, 1, "#3f5d75");
+      rectF(g, 4, y0, 8, 1, "#537894"); pxF(g, 7, y0 - 1, "#e8be58"); pxF(g, 8, y0 - 1, "#e8be58");
+      pxF(g, 1, y0 + 4, "#ff5a3c"); pxF(g, 14, y0 + 4, "#ff5a3c"); // 檐角宫灯
+      rectF(g, 3, y0 + 3, 10, 7, "#3d2518");
+      rectF(g, 3, y0 + 3, 2, 6, "#cf3e36"); rectF(g, 11, y0 + 3, 2, 6, "#cf3e36");
+      rectF(g, 5, y0 + 3, 6, 1, "#f0be52");                        // 金绣额幔
+      fillEllipseF(g, 8, y0 + 7, 1.6, 1.6, "#ecc05a");
+    } else if (tile === T.ARENA) {   // 古罗马拱券斗兽场：双层石拱外墙 + 金沙决斗场 + 双旌旗
+      fillEllipseF(g, 8, y0 + 10, 7.2, 5.2, "#c4b59b");
+      fillEllipseF(g, 8, y0 + 9.5, 6.2, 4.2, "#9c8d74");
+      fillEllipseF(g, 8, y0 + 10, 4.2, 2.6, "#e4cf9c");
+      for (const ax of [3, 6, 9, 12]) {
+        rectF(g, ax, y0 + 12, 1, 2, "#574d3f");                    // 外圈石拱门洞
       }
-      rectF(g, 6, y0 + 4, 4, 4, "#4a3520");                         // 台口深色
-      fillEllipseF(g, 4, y0 + 9, 1.6, 1.6, "#d9a05a");              // 锣
-    } else if (tile === T.ARENA) {   // 斗兽场：环形看台 + 场地 + 旗
-      fillEllipseF(g, 8, y0 + 10, 7, 5, "#b0a088");
-      fillEllipseF(g, 8, y0 + 10, 4.6, 3.2, "#8f8068");
-      fillEllipseF(g, 8, y0 + 10, 3, 2, "#c9b98a");                 // 场地沙
-      for (let a = 0; a < 8; a++) {                                  // 看台坐席点
-        const ax = 8 + Math.cos(a * Math.PI / 4) * 5.8, ay = y0 + 10 + Math.sin(a * Math.PI / 4) * 4;
-        pxF(g, Math.round(ax), Math.round(ay), "#6e6250");
-      }
-      rectF(g, 7, y0 + 1, 1, 5, "#7a5a30"); rectF(g, 8, y0 + 1, 2, 2, "#d9483b");   // 中央旗
+      rectF(g, 3, y0 + 2, 1, 4, "#7a5a30"); rectF(g, 4, y0 + 2, 2, 2, "#d94638");
+      rectF(g, 12, y0 + 2, 1, 4, "#7a5a30"); rectF(g, 13, y0 + 2, 2, 2, "#3b78c2");
     } else if (tile === T.PARK_GATE) {   // 游乐园门楼：双塔 + 拱门 + 彩旗
       rectF(g, 2, y0 + 2, 3, 14, "#c07840"); rectF(g, 11, y0 + 2, 3, 14, "#c07840");
       rectF(g, 2, y0 + 15, 3, 1, "#8a5426"); rectF(g, 11, y0 + 15, 3, 1, "#8a5426");
