@@ -308,6 +308,16 @@ assert(html.includes("v0.9.0"), "changelog 含 v0.9.0 四季商帆·奇观与百
   const v13Ok = verParts[0] > 0 || verParts[1] >= 13;
   assert(v13Ok && v13Info.nTopics >= 19 && v13Info.hasTides && html.includes("v0.13.0") && html.includes("潮汐群岛"),
     "v0.13.0 潮汐群岛（第 19 主题潮汐与造海机制演示、更新日志与版本号）校验通过");
+
+  const v14Info = vm.runInContext(`({
+    nTopics: DEMO_TOPICS.length,
+    hasHotspring: DEMO_TOPICS.some(t => t.id === "hotspring"),
+  })`, entryCtx);
+  const v14Ok = verParts[0] > 0 || verParts[1] >= 14;
+  assert(v14Ok && v14Info.nTopics >= 20 && v14Info.hasHotspring &&
+    html.includes('data-atab="clans"') && html.includes("宗族与世代") &&
+    html.includes("v0.14.0") && html.includes("虹霓山汤"),
+    "v0.14.0 虹霓山汤（第 20 主题温泉与宗族演示、图鉴宗族与世代分页、更新日志与版本号）校验通过");
 }
 
 process.exitCode = failed ? 1 : 0;

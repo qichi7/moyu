@@ -288,10 +288,10 @@
 
   // 纪事分类判定（纯观察层派生，不触碰 world.logs 数据结构）
   const _LOG_CAT_RE = {
-    city: /粮仓|新居|农田|咖啡田|木桥|大桥|合龙|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|学堂|纪功碑|纪念碑|丰碑|灯会|天灯|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席|抛石|筑浅|疏浚|航槽/,
+    city: /粮仓|新居|农田|咖啡田|木桥|大桥|合龙|道路|水井|酒坊|压榨坊|烘焙坊|凉亭|戏台|斗兽场|游乐园|摩天轮|旋转木马|过山车|采石场|沙场|码头|牧场|水塘|鱼塘|篝火广场|海岸灯塔|风车磨坊|星象台|学堂|纪功碑|纪念碑|丰碑|温泉|山麓温泉|灯会|天灯|商船|卸下|繁荣兴盛|功能区|纪元|规划署|通路受阻|国土工程|丰收宴席|抛石|筑浅|疏浚|航槽/,
     explore: /探险|探索|未知|命名|渡海|航海|扬帆|靠岸|救援船|渔船|商船|边疆|原住民|河流|新地|远洋深处/,
-    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临|潮汐|泥沙沉积|冲刷海床/,
-    life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|转职|挨饿|饥荒|挚友|启蒙|百工技艺/,
+    eco: /搁浅|被困|狼嚎|迁徙|候鸟|鲸群|独角兽|钓到了珍稀|驯服|鱼苗|渔场|牲畜|树苗|浆果|流星|台风|春雨|甘霖|阵雨|雨过天晴|雨霁云开|双彩虹|极光|灌溉|一只年迈的|春风拂过|盛夏来临|金秋时节|凛冬降临|潮汐|泥沙沉积|冲刷海床/,
+    life: /新生命|享年|病倒|痊愈|抑郁|振作|饥民迁居|畅饮|玩了个痛快|玩得很开心|泡了山麓温泉|转职|挨饿|饥荒|挚友|启蒙|百工技艺/,
   };
   function matchLogCat(text, cat) {
     if (cat === "all" || !_LOG_CAT_RE[cat]) return true;
@@ -393,6 +393,8 @@
       if (world.storm) { hud.weather.textContent = "🌀 台风"; hud.weather.style.color = "#8fb4ff"; }
       else if (world.festival) { hud.weather.textContent = "🏮 灯会"; hud.weather.style.color = "#ffc868"; }
       else if (world.rain) { hud.weather.textContent = "🌧 甘霖"; hud.weather.style.color = "#7fd2f5"; }
+      else if (world.aurora && !isDaytime()) { hud.weather.textContent = "🌌 极光"; hud.weather.style.color = "#6ef0c8"; }
+      else if (world.rainbow && isDaytime()) { hud.weather.textContent = "🌈 双虹"; hud.weather.style.color = "#f6c89f"; }
       else if (world.meteor) { hud.weather.textContent = "🌠 流星"; hud.weather.style.color = "#ffe898"; }
       else if (isDaytime()) { hud.weather.textContent = "☀ 晴朗"; hud.weather.style.color = "#e8d9a0"; }
       else { hud.weather.textContent = "☾ 晴夜"; hud.weather.style.color = "#a8b8d8"; }
@@ -487,7 +489,7 @@
     };
   };
 
-  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", SHOAL: "抛石筑浅", DREDGE: "疏浚航道", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑" };
+  const TASK_CN = { BUILD: "建造房屋", FARM: "开垦农田", DIG: "开山伐林", FILL: "填海造陆", SHOAL: "抛石筑浅", DREDGE: "疏浚航道", BRIDGE: "架桥", GATHER: "采集", FISH: "捕鱼", HUNT: "狩猎", CAPTURE: "捕获", PASTURE: "建造牧场", PLANT: "植树", PLANT_BERRY: "培育浆果", QUARRY: "建采石场", SANDPIT: "建沙场", DOCK: "建造码头", EXCAV: "挖塘", WELL: "打水井", BREWERY: "建造酒坊", PRESS: "建造压榨坊", ROASTERY: "建造烘焙坊", FETCH_WATER: "打水", BREW_BEER: "酿酒", PRESS_JUICE: "榨汁", BREW_COFFEE: "烘焙咖啡", GAZEBO: "建凉亭", THEATER: "搭戏台", ARENA: "建斗兽场", PARK: "兴建游乐园", FERRIS: "造摩天轮", CAROUSEL: "造旋转木马", COASTER: "修过山车", BONFIRE: "修筑篝火广场", LIGHTHOUSE: "建造海岸灯塔", WINDMILL: "建造风车磨坊", OBSERVATORY: "兴建星象台", ACADEMY: "兴建学堂", MONUMENT: "树立纪功碑", HOTSPRING: "开辟山麓温泉" };
   const STATE_CN = { walk: "赶路中", eat: "进食", sleep: "酣睡", work: "干活", idle: "闲逛", voyage: "航海中", drink: "喝水", play: "游玩中" };
   const SETTLE_CN = ["定居点", "村庄", "城镇", "城市"];
   const SHIP_STATE_CN = { sailing: "远航开拓中", return: "调头返航中", stranded: "补给耗尽 · 待援", rescue: "驰援送粮中", fishing: "近海捕捞中", fishingReturn: "满舱归港中", trading: "跨海商贸航行中", docked: "停泊休整" };
@@ -514,6 +516,7 @@
     if (world.lighthouses) for (const l of world.lighthouses) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 6) score += 4;
     if (world.academies) for (const ac of world.academies) if (Math.abs(ac.x - s.x) + Math.abs(ac.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
     if (world.monuments) for (const mn of world.monuments) if (Math.abs(mn.x - s.x) + Math.abs(mn.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 5;
+    if (world.hotsprings) for (const hs of world.hotsprings) if (Math.abs(hs.x - s.x) + Math.abs(hs.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += 4;
     if (world.observatories) for (const ob of world.observatories) if (Math.abs(ob.x - s.x) + Math.abs(ob.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
     return score;
   }
@@ -710,6 +713,9 @@
       const mn = (world.monuments || []).find(m => m.x === tx && m.y === ty);
       lines.push(mn && mn.title ? `铭文：${escHtml(mn.title)}` : "文明纪功碑 · 聚落繁荣 +5");
       lines.push(`先民荣光：${SIM.MONUMENT_R} 格内居民心情衰减 ×${SIM.MONUMENT_DECAY_FACTOR}`);
+    } else if (t === T.HOTSPRING) {
+      lines.push(`疗愈地标 · 聚落繁荣 +4`);
+      lines.push(`氤氲暖汤：${SIM.HOTSPRING_R} 格内精力 +${SIM.HOTSPRING_ENERGY}/s · 心情 +${SIM.HOTSPRING_MOOD}/s（凛冬 ×1.35）· 消融抑郁`);
     } else if (t === T.OBSERVATORY) {
       lines.push(`文明奇观 · 聚落繁荣 +8（全域唯一）`);
       lines.push(`观星穹顶：探险视野 +${SIM.OBSERVATORY_REVEAL_BONUS} 格 · 流星夜观星回甘 ×${SIM.OBSERVATORY_METEOR_MUL}`);
@@ -832,6 +838,7 @@
       a.bonfireNear && !isDaytime() ? "篝火夜话" : "",
       a.academyNear ? "学堂耳濡" : "",
       a.monumentNear ? "丰碑荣光" : "",
+      a.hotspringNear ? "温泉氤氲" : "",
       a.rescuing && a.rescuing.carriedBy === a ? (CREATURE_META[a.rescuing.type] ? "搬运" + CREATURE_META[a.rescuing.type].name : "搬运动物") : "",
       a.mount ? "骑乘中" : "",
     ].filter(Boolean);
@@ -856,8 +863,30 @@
       }
     }
     const favJoy = favK && SIM.JOY_NAMES ? ` · 最爱：${SIM.JOY_NAMES[favK]}` : "";
+    const snLabel = a.surname || (a.native ? "原住" : "先民");
+    let kinCount = 0;
+    const kids = [];
+    let liveFather = null, liveMother = null;
+    for (let ki = 0; ki < agents.length; ki++) {
+      const x = agents[ki];
+      if (x.dead) continue;
+      if ((x.surname || (x.native ? "原住" : "先民")) === snLabel) kinCount++;
+      if (a.father && ((a.fatherId && x.id === a.fatherId) || (!a.fatherId && x.name === a.father))) liveFather = x;
+      if (a.mother && ((a.motherId && x.id === a.motherId) || (!a.motherId && x.name === a.mother))) liveMother = x;
+      if (x !== a && ((a.id && (x.fatherId === a.id || x.motherId === a.id)) ||
+          (!x.fatherId && x.father === a.name) || (!x.motherId && x.mother === a.name))) {
+        kids.push(x);
+      }
+    }
+    const fmtParent = (pname, pRef) => !pname ? "" : pRef
+      ? `<span class="ip-link" data-fid="${pRef.id}" title="点击查看亲属">${escHtml(pname)}</span>`
+      : `<span class="ip-tag">${escHtml(pname)}（故）</span>`;
+    const clanLine = `<div class="ip-sec">宗族谱系</div>` +
+      `<div class="ip-line">${escHtml(snLabel)}氏 · <b>第 ${a.gen || 1} 代</b>${kinCount > 1 ? ` <span class="ip-tag">（同宗 ${kinCount} 人）</span>` : ""}</div>`;
     const parents = (a.father || a.mother)
-      ? `<div class="ip-line ip-tag">父母：${[a.father, a.mother].filter(Boolean).map(escHtml).join(" · ")}</div>` : "";
+      ? `<div class="ip-line">父母：${[fmtParent(a.father, liveFather), fmtParent(a.mother, liveMother)].filter(Boolean).join(" · ")}</div>` : "";
+    const kidsLine = kids.length
+      ? `<div class="ip-line">子女：${kids.slice(0, 5).map(k => `<span class="ip-link" data-fid="${k.id}" title="点击查看子女">${escHtml(k.name)}</span>`).join(" · ")}${kids.length > 5 ? ` <span class="ip-tag">等${kids.length}人</span>` : ""}</div>` : "";
     const friendLine = (a.friend && !a.friend.dead)
       ? `<div class="ip-line">挚友：<span class="ip-link" data-fid="${a.friend.id}" title="点击查看挚友">${escHtml(a.friend.name)}</span>${a.friendNear ? " <span class=\"ip-tag\">(同行中 ♥)</span>" : ""}</div>`
       : "";
@@ -868,7 +897,9 @@
       `<div class="ip-line">${traits}${favJoy}</div>` +
       `<div class="ip-line">住所：<b>${home}</b></div>` +
       friendLine +
+      clanLine +
       parents +
+      kidsLine +
       carry +
       packGridHtml(a);
   }
@@ -1561,8 +1592,10 @@
       const sk = typeof seasonOf === "function" ? seasonOf(world.time) : "spring";
       const sName = (typeof SEASON_NAMES !== "undefined" && SEASON_NAMES[sk]) || "春";
       const brDone = (world.bridges || []).filter(b => b.done).length;
+      let maxGenNow = world.maxGen || 1;
+      for (const a of alive) if ((a.gen || 1) > maxGenNow) maxGenNow = a.gen || 1;
       atlasKpis.innerHTML =
-        `<div class="atlas-kpi"><div class="ak-lab">总人口</div><div class="ak-val">${alive.length}</div><div class="ak-sub">挚友羁绊 ${bondPairs} 对</div></div>` +
+        `<div class="atlas-kpi"><div class="ak-lab">总人口</div><div class="ak-val">${alive.length}</div><div class="ak-sub">挚友 ${bondPairs} 对 · 传至第 ${maxGenNow} 代</div></div>` +
         `<div class="atlas-kpi"><div class="ak-lab">全境存粮</div><div class="ak-val" style="color:#7ad08a">${curFood}</div><div class="ak-sub">佳酿饮品 ${curDrinks} 份</div></div>` +
         `<div class="atlas-kpi"><div class="ak-lab">平均心情</div><div class="ak-val" style="color:#7ab8ff">${avgMood}</div><div class="ak-sub">${sName}季 · 庆典 ${world.festivalCount || 0} 次</div></div>` +
         `<div class="atlas-kpi"><div class="ak-lab">定居聚落</div><div class="ak-val" style="color:#f0a060">${world.settlements.length}</div><div class="ak-sub">跨海桥 ${brDone} 座 · 海贸 ${world.tradeCount || 0} 次</div></div>`;
@@ -1607,6 +1640,7 @@
       addW(world.observatories, "星象台奇观", "文明时代（L3 城市）且人口 ≥28 自动规划", "🔭");
       addW(world.monuments, "文明纪功碑", "城邦时代（L2 城镇）且人口 ≥24 自动树立", "🏛");
       addW(world.academies, "弦歌学堂", "城邦时代（L1 村庄以上）且人口 ≥14 自动兴建", "📜");
+      addW(world.hotsprings, "山麓温泉", "城邦时代（L1 村庄以上）依山聚落人口 ≥16 自动开辟", "♨️");
       addW(world.parks, "游乐园奇观", "文明时代（L3 城市）且人口 ≥16 自动规划", "🎡");
       addW(world.lighthouses, "海岸灯塔", "城邦时代（L2 城镇）沿海聚落人口 ≥18", "🗼");
       addW(world.windmills, "风车磨坊", "城邦时代（L2 城镇）农耕聚落人口 ≥16", "🌾");
@@ -1641,6 +1675,26 @@
       }
       if (!rares.length) {
         cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">尚未发现珍稀幻兽与深海巨鲸</div><div class="ac-desc">随着探索者点亮更多远方岛屿与深海，独角兽、凤凰、人鱼、锦鲤与巨鲸将陆续现身</div></div></div>`);
+      }
+    } else if (atlasTab === "clans") {
+      const cmap = new Map();
+      for (const a of alive) {
+        const sn = a.surname || (a.native ? "原住" : "先民");
+        let c = cmap.get(sn);
+        if (!c) { c = { sn, members: [], maxG: 1, masters: 0, elder: a }; cmap.set(sn, c); }
+        c.members.push(a);
+        if ((a.gen || 1) > c.maxG) c.maxG = a.gen || 1;
+        if ((a.skill || 0) >= 0.55) c.masters++;
+        if (a.age > c.elder.age) c.elder = a;
+      }
+      const clans = [...cmap.values()].sort((a, b) => (b.members.length - a.members.length) || (b.maxG - a.maxG));
+      for (const c of clans) {
+        const place = agentPlaceLabel(c.elder);
+        const masterTxt = c.masters ? ` · 名匠 ${c.masters} 人` : "";
+        cards.push(`<div class="atlas-card clickable" data-aid="${c.elder.id}"><div><div class="ac-title">🏮 ${escHtml(c.sn)}氏宗族 · 在世 ${c.members.length} 人（传至第 ${c.maxG} 代）</div><div class="ac-desc">族长 ${escHtml(c.elder.name)}（${Math.floor(c.elder.age)}岁 · 第 ${c.elder.gen || 1} 代）· ${escHtml(place)}${masterTxt}</div></div><span class="ac-go">寻访族长 ⌖</span></div>`);
+      }
+      if (!clans.length) {
+        cards.push(`<div class="atlas-card"><div><div class="ac-title" style="color:#6b7688">尚无在世宗族</div><div class="ac-desc">先民繁衍生息后，各姓氏宗族将在此开枝散叶</div></div></div>`);
       }
     } else {
       const masters = alive.filter(a => (a.skill || 0) >= 0.55).sort((a, b) => (b.skill || 0) - (a.skill || 0)).slice(0, 4);
@@ -1772,7 +1826,7 @@
       }
     }
     for (const sh of world.ships) if (sh.state !== "docked") spots.push({ kind: "ship", ref: sh });
-    for (const arr of [world.observatories, world.monuments, world.academies, world.parks, world.lighthouses]) {
+    for (const arr of [world.observatories, world.monuments, world.academies, world.hotsprings, world.parks, world.lighthouses]) {
       if (arr) for (const w of arr) spots.push({ kind: "tile", x: w.x, y: w.y });
     }
     for (const a of agents) {

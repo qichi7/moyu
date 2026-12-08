@@ -233,6 +233,9 @@ class Agent {
     this.surname = (opts && opts.surname) || surnameOf(this.name);   // 姓氏字段：固定姓优先，否则从名字推导（复姓取前两字；原住民「阿」无害）
     this.father = (opts && opts.father) || null;   // 父名（字符串）
     this.mother = (opts && opts.mother) || null;   // 母名（字符串）
+    this.fatherId = (opts && opts.fatherId) || null; // 父稳定 id（v0.14.0 家谱跳转）
+    this.motherId = (opts && opts.motherId) || null; // 母稳定 id（v0.14.0 家谱跳转）
+    this.gen = (opts && opts.gen) || 1;            // 家族世代（v0.14.0：先民与原住民初代=1，子代=max(父母)+1）
 
     // 个体属性（0~1，人各不同）
     this.adventure = this.native ? randRange(0.5, 1) : randRange(0.05, 1); // 探索欲：高的常远行，低的恋家
@@ -582,9 +585,10 @@ class Agent {
           }
         }
       }
-      // 学堂传道授业与纪功碑荣光光环（v0.10.0：1s 节流，thinkCd<1000 隔离单元测试冻结样本）
+      // 学堂传道授业、纪功碑荣光、山麓温泉疗愈与虹光极光喜悦（v0.10.0+v0.14.0：1s 节流，thinkCd<1000 隔离单元测试冻结样本）
       this.academyNear = false;
       this.monumentNear = false;
+      this.hotspringNear = false;
       if (this.thinkCd < 1000) {
         if (typeof academyNear === "function" && world.academies && world.academies.length) {
           this.academyNear = !!academyNear(this.x, this.y, SIM.ACADEMY_R || 12);
@@ -596,6 +600,23 @@ class Agent {
         }
         if (typeof monumentNear === "function" && world.monuments && world.monuments.length) {
           this.monumentNear = !!monumentNear(this.x, this.y, SIM.MONUMENT_R || 6);
+        }
+        if (typeof hotspringNear === "function" && world.hotsprings && world.hotsprings.length) {
+          this.hotspringNear = !!hotspringNear(this.x, this.y, SIM.HOTSPRING_R || 6);
+          if (this.hotspringNear && this.state !== "sleep") {
+            const winMul = (typeof seasonOf === "function" && seasonOf() === "winter") ? 1.35 : 1;
+            this.mood = Math.min(100, this.mood + (SIM.HOTSPRING_MOOD || 0.42) * winMul);
+            this.energy = Math.min(100, this.energy + (SIM.HOTSPRING_ENERGY || 1.35));
+            if (this.depressT > 0) this.depressT = Math.max(0, this.depressT - 1.5);
+          }
+        }
+        if (this.state !== "sleep") {
+          if (world.rainbow && isDaytime()) {
+            this.mood = Math.min(100, this.mood + (SIM.RAINBOW_MOOD || 0.28));
+          }
+          if (world.aurora && !isDaytime()) {
+            this.mood = Math.min(100, this.mood + (SIM.AURORA_MOOD || 0.25));
+          }
         }
       }
       // 台风邻近（1s 节流缓存）：圈内的行人顶风跋涉，stepAlong 移速 ×TYPHOON_MAN
@@ -717,6 +738,10 @@ class Agent {
           if (this.playKind === "park") {
             this.cheerT = SIM.CHEER_TIME;
             logThrottled(`${this.name} 在游乐园玩了个痛快，尽兴而归。`, 30);
+          } else if (this.playKind === "hotspring") {
+            this.energy = Math.min(100, this.energy + 18);
+            this.depressT = 0;
+            logThrottled(`${this.name} 在山麓温泉泡了个暖汤，浑身疲乏一扫而空。`, 30);
           } else {
             logThrottled(`${this.name} 玩得很开心，心情舒畅多了。`, 30);
           }
@@ -834,6 +859,7 @@ class Agent {
         if (t === T.PAVILION) kind = "gazebo";
         else if (t === T.THEATER) kind = "theater";
         else if (t === T.ARENA) kind = "arena";
+        else if (t === T.HOTSPRING) kind = "hotspring";
         if (!kind) continue;
         bestD2 = d2;
         best = { x: cx + dx, y: cy + dy, kind };

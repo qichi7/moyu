@@ -926,6 +926,65 @@ SIM.ACCIDENT = savedAcc;   // 还原概率（后续长跑保持真实节奏）
   }
 }
 
+// ===== 30. v0.14.0 山麓温泉疗愈、雨后双彩虹与冬夜极光、世代宗族谱系 =====
+{
+  const hx = world.store.x + 3, hy = world.store.y + 3;
+  const origT = tileAt(hx, hy);
+  setTile(hx, hy, T.HOTSPRING);
+  world.hotsprings.push({ x: hx, y: hy });
+
+  const hsA = spawnAgent(hx + 1, hy, false, { surname: "苏", gen: 2, fatherId: 10, motherId: 11 });
+  const ctlA = spawnAgent(hx + 40, hy + 40, false, { surname: "林", gen: 1 });
+  for (const u of [hsA, ctlA]) {
+    u.state = "idle"; u.task = null; u.thinkCd = 500;
+    u.hunger = 95; u.thirst = 95; u.energy = 60; u.mood = 55;
+    u.hobby = "none"; u.depressT = 10; u.depressed = false;
+  }
+  hsA._hsScanCd = 0; ctlA._hsScanCd = 0;
+  for (let i = 0; i < 8; i++) { hsA.update(0.25); ctlA.update(0.25); }
+  assert(hsA.hotspringNear && hsA.energy > ctlA.energy + 1.5 && hsA.mood > ctlA.mood + 0.5 && hsA.depressT < 8,
+    "v0.14.0 山麓温泉光环：邻近居民恢复精力、心情回甘并消融抑郁累计（energy=" + hsA.energy.toFixed(2) + " vs " + ctlA.energy.toFixed(2) + "）");
+
+  // 白昼雨霁自动触发双彩虹（world.rainbow），清醒居民获心情抬升
+  world.storm = null;
+  world.timeOfDay = 0.50;
+  world.rain = { t0: world.time - 45, dur: 40 };
+  world.rainbow = null;
+  weatherTick(0.25);
+  assert(!!world.rainbow && world.rainbow.dur === SIM.RAINBOW_DUR,
+    "v0.14.0 雨霁双虹：白昼甘霖结束自动在晴空浮现双彩虹");
+
+  const m0 = ctlA.mood;
+  ctlA.update(1.0);
+  world.rainbow = null;
+  const m1 = ctlA.mood;
+  ctlA.update(1.0);
+  const dRainbow = m1 - m0, dPlain = ctlA.mood - m1;
+  assert(dRainbow > dPlain + 0.2, "v0.14.0 双虹抚慰：双彩虹横空期间清醒居民心情衰减显著减缓/净回升");
+
+  // 冬夜极光抚慰与世代谱系构造传承
+  world.timeOfDay = 0.96;
+  world.aurora = { t0: world.time, dur: 30 };
+  const n0 = ctlA.mood;
+  ctlA.update(1.0);
+  world.aurora = null;
+  const n1 = ctlA.mood;
+  ctlA.update(1.0);
+  assert((n1 - n0) > (ctlA.mood - n1) + 0.18, "v0.14.0 冬夜极光：夜间极光流淌期间清醒居民获心情回甘");
+
+  const child = spawnAgent(hx + 2, hy, false, {
+    surname: hsA.surname, father: hsA.name, mother: ctlA.name,
+    fatherId: hsA.id, motherId: ctlA.id,
+    gen: Math.max(hsA.gen, ctlA.gen) + 1,
+  });
+  assert(child.gen === 3 && child.fatherId === hsA.id && child.motherId === ctlA.id && child.surname === "苏",
+    "v0.14.0 世代宗族谱系：新生代准确继承氏族、代数（第 3 代）与双亲实体 ID");
+
+  hsA.dead = true; ctlA.dead = true; child.dead = true;
+  world.hotsprings.pop();
+  setTile(hx, hy, origT);
+}
+
 console.log("---- mood.js 断言结束 ----");
 `;
 

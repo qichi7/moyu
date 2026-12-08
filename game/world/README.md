@@ -2,7 +2,7 @@
 
 一个在浏览器中运行的**群岛文明模拟沙盒**：小人在无限延伸的世界里自主生活，世界会根据他们的需求自动生成新区域——建造房屋、开垦农田、架桥填海、开辟新岛，聚落逐步演化成城市。全程零依赖、零资源文件，单 HTML 文件双击即玩。玩家是**纯观察者**：一切演化由小人自主完成，无法被干预。
 
-- 当前版本：v0.13.0（`BUILD_ID`，顶栏徽章可见；**v0.13.0 潮汐群岛 · 远洋成岛与深浅海双向演化（加密 34×34 远洋群岛网格 68% 成岛率 + 远洋天然琉璃浅滩 + 点亮虚空保底成岛机制，彻底根治远洋探索全是空海；新增浅海 ⇄ 深海「自然 + 人为」双向动态转化：潮汐沿岸泥沙淤浅 vs 外海强洋流/台风冲深，工匠主动抛石筑浅 `SHOAL` 与疏浚深港 `DREDGE` 淘取海沙并激活码头深水良港 ×1.12 船速；职业调度单遍扫描提速 29 倍 + 第 19 主题机制演示）**；v0.12.0 掌上观星 · 移动端触控与抽屉式界面升级；v0.11.0 琉璃画境 · 立体微缩群岛美术升级；v0.10.0 跨海通衢 · 弦歌庆典与巡礼；v0.9.1 疆域四连通修复；v0.9.0 四季商帆 · 奇观与百态；v0.8.0 全景观察与引擎提速；v0.7.0 存档与读档）
+- 当前版本：v0.14.0（`BUILD_ID`，顶栏徽章可见；**v0.14.0 虹霓山汤 · 山麓温泉地标、雨后双彩虹与冬夜极光、世代宗族谱系（依山聚落自动开辟 `T.HOTSPRING` 山麓温泉：苔岩叠石、竹笕引泉与氤氲水汽，恢复精力、回甘心情、凛冬 ×1.35 并消融抑郁；新增纯确定性天象「雨后双彩虹」🌈 与「冬夜极光」🌌；新增先民世代传承 `第 N 代` 与居民检视卡可点击父母/子女谱系跳转，世界图鉴新增「宗族与世代」榜单 + 第 20 主题机制演示）**；v0.13.0 潮汐群岛 · 远洋成岛与深浅海双向演化；v0.12.0 掌上观星 · 移动端触控与抽屉式界面升级；v0.11.0 琉璃画境 · 立体微缩群岛美术升级；v0.10.0 跨海通衢 · 弦歌庆典与巡礼；v0.9.1 疆域四连通修复；v0.9.0 四季商帆 · 奇观与百态；v0.8.0 全景观察与引擎提速；v0.7.0 存档与读档）
 - 技术栈：原生 JavaScript + Canvas 2D + Web Audio API，无任何框架与外部资源（全部像素画由代码程序化烘焙）
 
 > **核心主旨：零干预观察者模拟。** 玩家无法对世界演化产生任何影响，只能观察——所有建造/开荒/架桥/探索/命名均由小人自主完成；无指令 UI、无存档干预，玩家的全部操作只是看（视角/缩放/信息框/变速/演示），不改变世界的任何演化。
@@ -17,7 +17,7 @@
 |------|----------|
 | 玩 | 双击 `index.html`（file:// 打开，无缓存问题） |
 | 构建产物 | `node dev/build.js`（dev/src 拼接 → 根目录 index.html） |
-| 全量测试 | `node dev/test/smoke.js && node dev/test/entry.js && node dev/test/save.js && node dev/test/voyage.js && node dev/test/creature.js && node dev/test/explorer.js && node dev/test/pixel.js && node dev/test/family.js && node dev/test/drink.js && node dev/test/pack.js && node dev/test/mood.js && node dev/test/species.js && node dev/test/park.js`（13 套自动化回归测试：逻辑 11 + 入口 41 + 存读档 23 + 航海与跨海大桥 36 + 动物 107 + 探索与深浅海演化 18 + 渲染 100 + 亲子 40 + 饮品 28 + 背包 41 + 心情与百工 76 + 物种 26 + 娱乐 30，共 577 项断言） |
+| 全量测试 | `node dev/test/smoke.js && node dev/test/entry.js && node dev/test/save.js && node dev/test/voyage.js && node dev/test/creature.js && node dev/test/explorer.js && node dev/test/pixel.js && node dev/test/family.js && node dev/test/drink.js && node dev/test/pack.js && node dev/test/mood.js && node dev/test/species.js && node dev/test/park.js`（13 套自动化回归测试：逻辑 11 + 入口 42 + 存读档 24 + 航海与跨海大桥 36 + 动物 107 + 探索与深浅海演化 18 + 渲染 101 + 亲子 40 + 饮品 28 + 背包 41 + 心情与温泉虹光谱系 81 + 物种 26 + 娱乐 30，共 585 项断言） |
 | 开发热刷新 | 起 http 服务访问时页面自动检测文件变化并刷新；file:// 下手动 `Cmd+R` |
 
 改任何 `dev/src/*.js` 后必须重新 `node dev/build.js`，`index.html` 是构建产物不直接编辑。

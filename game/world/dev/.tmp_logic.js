@@ -16,7 +16,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.13.0";
+const BUILD_ID = "v0.14.0";
 
 // tile 类型
 const T = {
@@ -31,6 +31,7 @@ const T = {
   GATE: 36,                                // 牧场门（v0.5.3：围栏留门，牲畜可外出自由活动）
   BONFIRE: 37, LIGHTHOUSE: 38, WINDMILL: 39, OBSERVATORY: 40,       // v0.9.0 地标与奇观：篝火广场/海岸灯塔/风车磨坊/星象台
   ACADEMY: 41, MONUMENT: 42,                                        // v0.10.0 文化与传承：学堂/纪功碑
+  HOTSPRING: 43,                                                    // v0.14.0 疗愈地标：山麓温泉
 };
 
 const TILE_META = {
@@ -77,6 +78,7 @@ const TILE_META = {
   [T.OBSERVATORY]:{ name: "星象台", color: "#7090d0", walk: false, h: 0 },
   [T.ACADEMY]:  { name: "学堂",   color: "#54768c", walk: false, h: 0 },
   [T.MONUMENT]: { name: "纪功碑", color: "#c9be9e", walk: false, h: 0 },
+  [T.HOTSPRING]:{ name: "山麓温泉", color: "#5cb8ba", walk: false, h: 0 },
 };
 
 const WORLD_W = 240, WORLD_H = 180;   // 仅作语义参考：无限地图时代初始生成以主岛原点为中心（genWorld），无固定区域
@@ -188,8 +190,8 @@ const SIM = {
   THEATER_POP_MIN: 10,        // 戏台/斗兽场人口门槛（era≥2，每城各一座）
   PARK_POP_MIN: 16,           // 游乐园人口门槛（era≥3，全域唯一）
   PARK_SIZE: 3,               // 游乐园边长（3×3）
-  PLAY_MOOD: { gazebo: 12, theater: 18, arena: 20, park: 35 },   // 各设施游玩心情回复
-  PLAY_TIME: { gazebo: 3, theater: 5, arena: 6, park: 8 },        // 游玩驻留秒数
+  PLAY_MOOD: { gazebo: 12, theater: 18, arena: 20, hotspring: 24, park: 35 },   // 各设施游玩心情回复
+  PLAY_TIME: { gazebo: 3, theater: 5, arena: 6, hotspring: 5, park: 8 },        // 游玩驻留秒数
   PLAY_SEEK: 70,              // 心情低于此会想去玩（<45 必去；45~70 看心情掷骰）
   PLAY_CD: 120,               // 玩过一次的冷却（防一直赖在游乐设施里）
   CHEER_TIME: 300,            // 尽兴而归：游乐园余韵时长（期间心情衰减 ×CHEER）
@@ -286,6 +288,17 @@ const SIM = {
   SEA_SCOUR_CHANCE: 0.14,     // 外海孤立浅滩受强洋流下切冲深概率（WATER → DEEP）
   SEA_STORM_SCOUR_CHANCE: 0.36,// 台风圈内受风暴潮侵蚀浅海加深概率（WATER → DEEP）
   DOCK_CHANNEL_FAST: 1.12,    // 拥有深水航道（2 格内通深海）的港口出港船速倍率
+  // ---- 山麓温泉疗愈、雨后双彩虹与冬夜极光（v0.14.0：全 hash2 确定性，零 rand 消耗）----
+  HOTSPRING_POP_MIN: 16,      // 山麓温泉人口门槛（era≥2，依山/临崖聚落各一座）
+  HOTSPRING_R: 6,             // 温泉暖雾光环半径（格）：圈内恢复心情、舒缓疲劳并消解抑郁苗头
+  HOTSPRING_MOOD: 0.42,       // 温泉暖雾每秒心情回复（严冬 ×1.35）
+  HOTSPRING_ENERGY: 1.35,     // 温泉暖雾每秒精力舒缓回复
+  RAINBOW_DUR: 24,            // 雨霁初晴白昼跨海双彩虹持续时长（sim 秒）
+  RAINBOW_MOOD: 0.28,         // 仰望双彩虹时清醒居民每秒喜悦心情回复
+  AURORA_CHANCE: 0.008,       // 凛冬晴夜每秒确定性触发极光概率（hash2，零 rand）
+  AURORA_DUR_MIN: 28,         // 极光最短持续秒数
+  AURORA_DUR_MAX: 42,         // 极光最长持续秒数
+  AURORA_MOOD: 0.25,          // 冬夜仰望极光时清醒居民每秒心情回复
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）
@@ -551,8 +564,10 @@ const world = {
   observatories: [],    // [{x,y}] 星象台奇观（v0.9.0）
   academies: [],        // [{x,y}] 学堂（v0.10.0）
   monuments: [],        // [{x,y,city,title,builtAt}] 纪功碑（v0.10.0）
+  hotsprings: [],       // [{x,y}] 山麓温泉（v0.14.0）
   tradeCount: 0,        // 累计完成城际海贸航次（v0.9.0）
   festivalCount: 0,     // 累计举办岁时庆典次数（v0.10.0）
+  maxGen: 1,            // 文明最高延续世代（v0.14.0）
   history: [],          // [{m,pop,food,mood,settles}] 月度文明历史统计采样（v0.9.0）
   rivers: new Set(),    // 河流水格登记表
   meteor: null,         // 流星（v0.6.14）：{ t0, dur }（sim 秒），null = 无
@@ -560,6 +575,9 @@ const world = {
   storm: null,          // 台风（v0.6.15）：{ x, y, dx, dy, born, life, r }，null = 无
   rain: null,           // 甘霖细雨（v0.10.0）：{ t0, dur }（sim 秒），null = 无
   rainNext: 60,         // 下一场细雨最早时刻（sim 秒）
+  rainbow: null,        // 雨后双彩虹（v0.14.0）：{ t0, dur }（sim 秒），null = 无
+  aurora: null,         // 冬夜极光（v0.14.0）：{ t0, dur }（sim 秒），null = 无
+  auroraNext: 0,
   festival: null,       // 岁时庆典（v0.10.0）：{ t0, dur, kind, city, x, y }，null = 无
   festivalTag: "",
   logs: [],
@@ -792,6 +810,16 @@ function monumentNear(x, y, rad) {
   const list = world.monuments;
   if (!list || !list.length) return false;
   const r = rad || SIM.MONUMENT_R || 6, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function hotspringNear(x, y, rad) {
+  const list = world.hotsprings;
+  if (!list || !list.length) return false;
+  const r = rad || SIM.HOTSPRING_R || 6, r2 = r * r;
   for (let i = 0; i < list.length; i++) {
     const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
     if (dx * dx + dy * dy <= r2) return true;
@@ -1622,13 +1650,21 @@ function genWorld(seed) {
   world.observatories = [];
   world.academies = [];
   world.monuments = [];
+  world.hotsprings = [];
   world.tradeCount = 0;
   world.festivalCount = 0;
+  world.maxGen = 1;
+  world.seaSiltCount = 0;
+  world.seaScourCount = 0;
+  world.humanShoalCount = 0;
+  world.humanDredgeCount = 0;
+  world.seaFlashes = [];
   world.history = [];
   world.logs = [];
   world.logSeq = 0;
   world.meteor = null; world.meteorNext = 0; world.storm = null;   // 天象/天气随世界重置
   world.rain = null; world.rainNext = 60;
+  world.rainbow = null; world.aurora = null; world.auroraNext = 0;
   world.festival = null; world.festivalTag = "";
   _exploreQueue.length = 0; _queued.clear();
   if (typeof tasks !== "undefined" && tasks.list) tasks.list.length = 0;
@@ -2040,7 +2076,7 @@ const TASK_DEFAULT_NEED = { BUILD: 10, FARM: 9, GATHER: 4, HUNT: 6, PASTURE: 16,
   SHOAL: 7, DREDGE: 8,
   WELL: 12, BREWERY: 18, PRESS: 14, ROASTERY: 16, FETCH_WATER: 4, PRESS_JUICE: 6, BREW_BEER: 8, BREW_COFFEE: 7,
   GAZEBO: 8, THEATER: 14, ARENA: 16, PARK: 30, FERRIS: 24, CAROUSEL: 16, COASTER: 20,
-  BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28, ACADEMY: 20, MONUMENT: 24 };
+  BONFIRE: 10, LIGHTHOUSE: 22, WINDMILL: 18, OBSERVATORY: 28, ACADEMY: 20, MONUMENT: 24, HOTSPRING: 18 };
 // 工程资源消耗：架桥耗木材、造陆耗沙土、筑浅耗石材（联合库存结算，doWork 挂起 + tasksTake 跳过双处生效）；
 // 制作型任务耗水/粮/豆（非联合库存：完工时从所属城市库存扣除，tasksTake 领取时同步过滤——不足跳过省工）
 const TASK_RESOURCE_COST = { BRIDGE: { wood: 1 }, FILL: { sand: 1 }, SHOAL: { stone: 1 },
@@ -2055,7 +2091,7 @@ function tasksAdd(t) {
   if (t.type === "BUILD" || t.type === "FARM" || t.type === "PASTURE" ||
       t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
       t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY" ||
-      t.type === "ACADEMY" || t.type === "MONUMENT") {
+      t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING") {
     t._origTile = tileAt(t.x, t.y);
     setTile(t.x, t.y, T.SITE); // 立项即圈地（记录原地面供冻结放弃还原，如沙滩灯塔工地）
   }
@@ -2093,7 +2129,7 @@ function taskJobPref(t) {
     case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
     case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
-    case "ACADEMY": case "MONUMENT": return "BUILD";
+    case "ACADEMY": case "MONUMENT": case "HOTSPRING": return "BUILD";
     case "CAPTURE": return t.creature && t.creature.type === "fish" ? "FISH" : "HUNT";
     case "HUNT": return "HUNT";
     case "FISH": return "FISH";
@@ -2183,7 +2219,7 @@ function taskToolOf(t) {
     case "EXCAV": case "WELL": case "BREWERY": case "PRESS": case "ROASTERY":
     case "GAZEBO": case "THEATER": case "ARENA": case "PARK": case "FERRIS": case "CAROUSEL": case "COASTER":
     case "BONFIRE": case "LIGHTHOUSE": case "WINDMILL": case "OBSERVATORY":
-    case "ACADEMY": case "MONUMENT":
+    case "ACADEMY": case "MONUMENT": case "HOTSPRING":
     case "BRIDGE": case "FILL": case "SHOAL": case "DOCK": return "hammer";
     default: return null;   // HUNT/GATHER/CAPTURE/FETCH_WATER 等徒手活不发工具
   }
@@ -2631,6 +2667,15 @@ function tasksFinish(t, agent, was) {
         world.monuments.push({ x: t.x, y: t.y, city: cname, title, builtAt: world.time });
       }
       logMsg(`${title}巍然耸立，铭刻先民筚路蓝缕之功！`);
+      emit("build-done");
+      break;
+    }
+    case "HOTSPRING": {
+      setTile(t.x, t.y, T.HOTSPRING);
+      if (!world.hotsprings) world.hotsprings = [];
+      if (!world.hotsprings.some(b => b.x === t.x && b.y === t.y)) world.hotsprings.push({ x: t.x, y: t.y });
+      const sc = ownerSettle(t.x, t.y);
+      logMsg(`汤泉氤氲！「${sc ? sc.name : "山麓"}」开辟出山麓露天温泉，居民疲乏与冬寒自此有处消解。`);
       emit("build-done");
       break;
     }
@@ -3622,6 +3667,9 @@ class Agent {
     this.surname = (opts && opts.surname) || surnameOf(this.name);   // 姓氏字段：固定姓优先，否则从名字推导（复姓取前两字；原住民「阿」无害）
     this.father = (opts && opts.father) || null;   // 父名（字符串）
     this.mother = (opts && opts.mother) || null;   // 母名（字符串）
+    this.fatherId = (opts && opts.fatherId) || null; // 父稳定 id（v0.14.0 家谱跳转）
+    this.motherId = (opts && opts.motherId) || null; // 母稳定 id（v0.14.0 家谱跳转）
+    this.gen = (opts && opts.gen) || 1;            // 家族世代（v0.14.0：先民与原住民初代=1，子代=max(父母)+1）
 
     // 个体属性（0~1，人各不同）
     this.adventure = this.native ? randRange(0.5, 1) : randRange(0.05, 1); // 探索欲：高的常远行，低的恋家
@@ -3971,9 +4019,10 @@ class Agent {
           }
         }
       }
-      // 学堂传道授业与纪功碑荣光光环（v0.10.0：1s 节流，thinkCd<1000 隔离单元测试冻结样本）
+      // 学堂传道授业、纪功碑荣光、山麓温泉疗愈与虹光极光喜悦（v0.10.0+v0.14.0：1s 节流，thinkCd<1000 隔离单元测试冻结样本）
       this.academyNear = false;
       this.monumentNear = false;
+      this.hotspringNear = false;
       if (this.thinkCd < 1000) {
         if (typeof academyNear === "function" && world.academies && world.academies.length) {
           this.academyNear = !!academyNear(this.x, this.y, SIM.ACADEMY_R || 12);
@@ -3985,6 +4034,23 @@ class Agent {
         }
         if (typeof monumentNear === "function" && world.monuments && world.monuments.length) {
           this.monumentNear = !!monumentNear(this.x, this.y, SIM.MONUMENT_R || 6);
+        }
+        if (typeof hotspringNear === "function" && world.hotsprings && world.hotsprings.length) {
+          this.hotspringNear = !!hotspringNear(this.x, this.y, SIM.HOTSPRING_R || 6);
+          if (this.hotspringNear && this.state !== "sleep") {
+            const winMul = (typeof seasonOf === "function" && seasonOf() === "winter") ? 1.35 : 1;
+            this.mood = Math.min(100, this.mood + (SIM.HOTSPRING_MOOD || 0.42) * winMul);
+            this.energy = Math.min(100, this.energy + (SIM.HOTSPRING_ENERGY || 1.35));
+            if (this.depressT > 0) this.depressT = Math.max(0, this.depressT - 1.5);
+          }
+        }
+        if (this.state !== "sleep") {
+          if (world.rainbow && isDaytime()) {
+            this.mood = Math.min(100, this.mood + (SIM.RAINBOW_MOOD || 0.28));
+          }
+          if (world.aurora && !isDaytime()) {
+            this.mood = Math.min(100, this.mood + (SIM.AURORA_MOOD || 0.25));
+          }
         }
       }
       // 台风邻近（1s 节流缓存）：圈内的行人顶风跋涉，stepAlong 移速 ×TYPHOON_MAN
@@ -4106,6 +4172,10 @@ class Agent {
           if (this.playKind === "park") {
             this.cheerT = SIM.CHEER_TIME;
             logThrottled(`${this.name} 在游乐园玩了个痛快，尽兴而归。`, 30);
+          } else if (this.playKind === "hotspring") {
+            this.energy = Math.min(100, this.energy + 18);
+            this.depressT = 0;
+            logThrottled(`${this.name} 在山麓温泉泡了个暖汤，浑身疲乏一扫而空。`, 30);
           } else {
             logThrottled(`${this.name} 玩得很开心，心情舒畅多了。`, 30);
           }
@@ -4223,6 +4293,7 @@ class Agent {
         if (t === T.PAVILION) kind = "gazebo";
         else if (t === T.THEATER) kind = "theater";
         else if (t === T.ARENA) kind = "arena";
+        else if (t === T.HOTSPRING) kind = "hotspring";
         if (!kind) continue;
         bestD2 = d2;
         best = { x: cx + dx, y: cy + dy, kind };
@@ -5958,6 +6029,14 @@ function plannerTick() {
         const b = expandSpot(g, 1, 8, T.GRASS, busyL);
         if (b) { tasksAdd({ type: "MONUMENT", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
       }
+      // ⑤b 山麓温泉（v0.14.0：era≥2·村镇以上·pop≥16，每城依山临崖辟一座）：泡汤解乏、回甘并消解抑郁苗头
+      if (world.era >= 2 && (s.level || 0) >= 1 && pop >= (SIM.HOTSPRING_POP_MIN || 16) &&
+          !settlementFacility(s, T.HOTSPRING) &&
+          !(world.hotsprings || []).some(hs => ownerSettle(hs.x, hs.y) === s) &&
+          !hasPendingIn("HOTSPRING", s) && tasksPending("HOTSPRING", true).length < 1) {
+        const b = highlandLandmarkSpot(s.x, s.y, 16, busyL);
+        if (b) { tasksAdd({ type: "HOTSPRING", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
     }
     // ⑥ 星象台奇观（era≥3·pop≥28，全域唯一）：流星观星喜悦翻倍 + 探险点亮视野 +3 + 城市繁荣度 +8
     if (world.era >= 3 && pop >= (SIM.OBSERVATORY_POP_MIN || 28) && world.observatories.length === 0 &&
@@ -6151,9 +6230,18 @@ function plannerTick() {
     const birthCity = near && ownerSettle(near.x, near.y);
     if (near && birthCity && ensureStock(birthCity).food < 12) { /* 出生城市存粮不足：暂缓生育 */ }
     else if (near) {
-      const baby = spawnAgent(near.x, near.y, false, { surname: sn, father: father && father.name, mother: mother && mother.name });
+      const babyGen = Math.max((mother && mother.gen) || 1, (father && father.gen) || 1) + ((mother || father) ? 1 : 0);
+      if (babyGen > (world.maxGen || 1)) world.maxGen = babyGen;
+      const baby = spawnAgent(near.x, near.y, false, {
+        surname: sn,
+        father: father && father.name,
+        mother: mother && mother.name,
+        fatherId: father && father.id,
+        motherId: mother && mother.id,
+        gen: babyGen,
+      });
       baby.age = 0;   // 新生儿从 0 岁长大（1 游戏年 = 1 岁）
-      logThrottled(`新生命降临${mother ? `（${mother.name}${father ? " 与 " + father.name + " 之家" : "家"}）` : ""}，人口达到 ${pop + 1}。`, 8);
+      logThrottled(`新生命降临${mother ? `（${mother.name}${father ? " 与 " + father.name + " 之家" : "家"} · 第 ${babyGen} 代）` : ""}，人口达到 ${pop + 1}。`, 8);
       emit("birth");
     }
   }
@@ -6177,7 +6265,7 @@ function plannerTick() {
         t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
         t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA" ||
         t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY" ||
-        t.type === "ACADEMY" || t.type === "MONUMENT")) {
+        t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING")) {
       for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
       if (t.type === "FILL") {
         if (tileAt(t.x, t.y) === T.SITE) setTile(t.x, t.y, T.WATER);
@@ -6256,6 +6344,7 @@ function plannerTick() {
     for (const l of (world.lighthouses || [])) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 6) score += 4;
     for (const ac of (world.academies || [])) if (Math.abs(ac.x - s.x) + Math.abs(ac.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
     for (const mn of (world.monuments || [])) if (Math.abs(mn.x - s.x) + Math.abs(mn.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 5;
+    for (const hs of (world.hotsprings || [])) if (Math.abs(hs.x - s.x) + Math.abs(hs.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += 4;
     for (const o of (world.observatories || [])) if (Math.abs(o.x - s.x) + Math.abs(o.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
     const lv = score >= SIM.SETTLEMENT_SCORE[2] ? 3
              : score >= SIM.SETTLEMENT_SCORE[1] ? 2
@@ -6478,7 +6567,13 @@ function weatherTick(dt) {
     world.rain = null;
     world.rainNext = world.time + (SIM.RAIN_GAP_MIN || 150) +
       hash2(sec, 1789) * ((SIM.RAIN_GAP_MAX || 260) - (SIM.RAIN_GAP_MIN || 150));
-    logMsg("雨过天晴，群岛草木焕发新绿。");
+    if (!world.storm && world.timeOfDay >= SIM.NIGHT_END && world.timeOfDay <= SIM.NIGHT_START) {
+      world.rainbow = { t0: world.time, dur: SIM.RAINBOW_DUR || 24 };
+      logMsg("雨霁云开，一道绚丽的双彩虹横跨群岛长空！");
+      emit("rainbow-start");
+    } else {
+      logMsg("雨过天晴，群岛草木焕发新绿。");
+    }
   } else if (!world.rain && !world.storm && curSeason !== "winter" &&
              world.time >= (world.rainNext || 0) &&
              hash2(sec, (world.seed || 1) + 1777) < (SIM.RAIN_CHANCE || 0.0045)) {
@@ -6489,6 +6584,23 @@ function weatherTick(dt) {
       ? "春雨淅沥落下，甘霖滋润着群岛的每一寸田畴。"
       : "温润的阵雨掠过群岛，干渴的土地得以舒缓。");
     emit("rain-start");
+  }
+  // 雨后双彩虹与冬夜极光（v0.14.0：纯 hash2 确定性天象，零 rand 消耗；鼓舞清醒居民心情）
+  if (world.rainbow && (world.time > world.rainbow.t0 + world.rainbow.dur || world.storm || world.rain)) {
+    world.rainbow = null;
+  }
+  const isNightNow = world.timeOfDay > SIM.NIGHT_START || world.timeOfDay < SIM.NIGHT_END;
+  if (world.aurora && (world.time > world.aurora.t0 + world.aurora.dur || !isNightNow || world.storm)) {
+    world.aurora = null;
+  } else if (!world.aurora && curSeason === "winter" && isNightNow && !world.storm && !world.rain &&
+             world.time >= (world.auroraNext || 0) &&
+             hash2(sec, (world.seed || 1) + 2903) < (SIM.AURORA_CHANCE || 0.008)) {
+    const adur = Math.round((SIM.AURORA_DUR_MIN || 28) +
+      hash2(sec, 2909) * ((SIM.AURORA_DUR_MAX || 42) - (SIM.AURORA_DUR_MIN || 28)));
+    world.aurora = { t0: world.time, dur: adur };
+    world.auroraNext = world.time + 110 + hash2(sec, 2917) * 90;
+    logMsg("冬夜澄澈无云，翡翠与紫罗兰色的极光在群岛夜空静静流淌。");
+    emit("aurora-start");
   }
   // 岁时祈福灯会（v0.10.0：每年岁首正月/金秋九月在最繁荣聚落举办，放飞孔明灯、全城欢欣鼓舞）
   if (world.festival && world.time > world.festival.t0 + world.festival.dur) {
@@ -6580,7 +6692,7 @@ const _BUILDER_TASK_TYPES = new Set([
   "BUILD", "BRIDGE", "FILL", "SHOAL", "DREDGE", "EXCAV", "PASTURE", "DOCK", "QUARRY", "SANDPIT",
   "PLANT", "PLANT_BERRY", "WELL", "BREWERY", "PRESS", "ROASTERY",
   "GAZEBO", "THEATER", "ARENA", "PARK", "FERRIS", "CAROUSEL", "COASTER",
-  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT",
+  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT", "HOTSPRING",
 ]);
 
 // 劳动力市场：职业随需求平滑流转——零待办的职业逐渐转出，最缺工的职业逐渐补入
@@ -7280,12 +7392,13 @@ function saveExport() {
     seed: w.seed,
     rng: rngSnapshot(),
     time: w.time, timeOfDay: w.timeOfDay, era: w.era,
-    expansions: w.expansions || 0, birthSeq: w.birthSeq || 0,
+    expansions: w.expansions || 0, birthSeq: w.birthSeq || 0, maxGen: w.maxGen || 1,
     zonesVersion: w.zonesVersion || 0,
     active: { x0: w.active.x0, y0: w.active.y0, x1: w.active.x1, y1: w.active.y1 },
     store: { x: w.store.x, y: w.store.y },
     meteor: w.meteor, meteorNext: w.meteorNext || 0, storm: w.storm,
     rain: w.rain || null, rainNext: w.rainNext || 0,
+    rainbow: w.rainbow || null, aurora: w.aurora || null, auroraNext: w.auroraNext || 0,
     festival: w.festival ? dumpPlain(w.festival) : null, festivalTag: w.festivalTag || "",
     lastBridgeHead: w.lastBridgeHead, lastBridgeDir: w.lastBridgeDir,
     rivers: w.rivers ? [...w.rivers] : null,
@@ -7308,6 +7421,7 @@ function saveExport() {
     observatories: (w.observatories || []).map(dumpPlain),
     academies: (w.academies || []).map(dumpPlain),
     monuments: (w.monuments || []).map(dumpPlain),
+    hotsprings: (w.hotsprings || []).map(dumpPlain),
     bridges: (w.bridges || []).map(b => Object.assign(dumpPlain(b), { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) })),
     tradeCount: w.tradeCount || 0,
     festivalCount: w.festivalCount || 0,
@@ -7374,9 +7488,10 @@ const _AGENT_DEFAULTS = {
   depressed: false, cheerT: 0, drunkT: 0, coffeeT: 0, mountCd: 0,
   face: "down", faceHoldT: 1, task: null, path: null, pi: 0, state: "idle",
   thinkCd: 0, phase: 0,   starving: false, speed: 1.7, adventure: 0.5, diligence: 0.5,
-  age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null, mount: null,
+  age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null,
+  fatherId: null, motherId: null, gen: 1, mount: null,
   friend: null, friendId: null, bonfireNear: false, friendNear: false,
-  skill: 0, academyNear: false, monumentNear: false,
+  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false,
 };
 const _CREATURE_DEFAULTS = {
   dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0, phase: 0,
@@ -7419,6 +7534,7 @@ function saveImport(data) {
   w.era = data.era || 0;
   w.expansions = data.expansions || 0;
   w.birthSeq = data.birthSeq || 0;
+  w.maxGen = data.maxGen || 1;
   w.zonesVersion = data.zonesVersion || 0;
   w.active = data.active ? { x0: data.active.x0 | 0, y0: data.active.y0 | 0, x1: data.active.x1 | 0, y1: data.active.y1 | 0 } : { x0: -26, y0: -26, x1: 26, y1: 26 };
   w.store = data.store ? { x: data.store.x, y: data.store.y } : w.store;
@@ -7427,6 +7543,9 @@ function saveImport(data) {
   w.storm = data.storm || null;
   w.rain = data.rain || null;
   w.rainNext = data.rainNext || 0;
+  w.rainbow = data.rainbow || null;
+  w.aurora = data.aurora || null;
+  w.auroraNext = data.auroraNext || 0;
   w.festival = data.festival ? Object.assign({}, data.festival) : null;
   w.festivalTag = data.festivalTag || "";
   w.lastBridgeHead = data.lastBridgeHead || null;
@@ -7476,9 +7595,10 @@ function saveImport(data) {
   w.observatories = (data.observatories || []).map(o => Object.assign({}, o));
   w.academies = (data.academies || []).map(o => Object.assign({}, o));
   w.monuments = (data.monuments || []).map(o => Object.assign({}, o));
+  w.hotsprings = (data.hotsprings || []).map(o => Object.assign({}, o));
   w.bridges = (data.bridges || []).map(b => Object.assign({}, b, { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) }));
   // 旧档兼容兜底：若存档无奇观/文化建筑列表但地图已有对应地标 tile，则从已生成 chunk 扫描补齐
-  if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories && !data.academies && !data.monuments) {
+  if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories && !data.academies && !data.monuments && !data.hotsprings) {
     for (const [k, c] of w.chunks) {
       if (!c.gen) continue;
       const p = k.split(",");
@@ -7492,6 +7612,7 @@ function saveImport(data) {
         else if (tt === T.OBSERVATORY) w.observatories.push({ x: tx, y: ty });
         else if (tt === T.ACADEMY) w.academies.push({ x: tx, y: ty });
         else if (tt === T.MONUMENT) w.monuments.push({ x: tx, y: ty, city: "古城", title: "古城纪功碑", builtAt: 0 });
+        else if (tt === T.HOTSPRING) w.hotsprings.push({ x: tx, y: ty });
       }
     }
   }

@@ -1,6 +1,6 @@
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.13.0";
+const BUILD_ID = "v0.14.0";
 
 // tile 类型
 const T = {
@@ -15,6 +15,7 @@ const T = {
   GATE: 36,                                // 牧场门（v0.5.3：围栏留门，牲畜可外出自由活动）
   BONFIRE: 37, LIGHTHOUSE: 38, WINDMILL: 39, OBSERVATORY: 40,       // v0.9.0 地标与奇观：篝火广场/海岸灯塔/风车磨坊/星象台
   ACADEMY: 41, MONUMENT: 42,                                        // v0.10.0 文化与传承：学堂/纪功碑
+  HOTSPRING: 43,                                                    // v0.14.0 疗愈地标：山麓温泉
 };
 
 const TILE_META = {
@@ -61,6 +62,7 @@ const TILE_META = {
   [T.OBSERVATORY]:{ name: "星象台", color: "#7090d0", walk: false, h: 0 },
   [T.ACADEMY]:  { name: "学堂",   color: "#54768c", walk: false, h: 0 },
   [T.MONUMENT]: { name: "纪功碑", color: "#c9be9e", walk: false, h: 0 },
+  [T.HOTSPRING]:{ name: "山麓温泉", color: "#5cb8ba", walk: false, h: 0 },
 };
 
 const WORLD_W = 240, WORLD_H = 180;   // 仅作语义参考：无限地图时代初始生成以主岛原点为中心（genWorld），无固定区域
@@ -172,8 +174,8 @@ const SIM = {
   THEATER_POP_MIN: 10,        // 戏台/斗兽场人口门槛（era≥2，每城各一座）
   PARK_POP_MIN: 16,           // 游乐园人口门槛（era≥3，全域唯一）
   PARK_SIZE: 3,               // 游乐园边长（3×3）
-  PLAY_MOOD: { gazebo: 12, theater: 18, arena: 20, park: 35 },   // 各设施游玩心情回复
-  PLAY_TIME: { gazebo: 3, theater: 5, arena: 6, park: 8 },        // 游玩驻留秒数
+  PLAY_MOOD: { gazebo: 12, theater: 18, arena: 20, hotspring: 24, park: 35 },   // 各设施游玩心情回复
+  PLAY_TIME: { gazebo: 3, theater: 5, arena: 6, hotspring: 5, park: 8 },        // 游玩驻留秒数
   PLAY_SEEK: 70,              // 心情低于此会想去玩（<45 必去；45~70 看心情掷骰）
   PLAY_CD: 120,               // 玩过一次的冷却（防一直赖在游乐设施里）
   CHEER_TIME: 300,            // 尽兴而归：游乐园余韵时长（期间心情衰减 ×CHEER）
@@ -270,6 +272,17 @@ const SIM = {
   SEA_SCOUR_CHANCE: 0.14,     // 外海孤立浅滩受强洋流下切冲深概率（WATER → DEEP）
   SEA_STORM_SCOUR_CHANCE: 0.36,// 台风圈内受风暴潮侵蚀浅海加深概率（WATER → DEEP）
   DOCK_CHANNEL_FAST: 1.12,    // 拥有深水航道（2 格内通深海）的港口出港船速倍率
+  // ---- 山麓温泉疗愈、雨后双彩虹与冬夜极光（v0.14.0：全 hash2 确定性，零 rand 消耗）----
+  HOTSPRING_POP_MIN: 16,      // 山麓温泉人口门槛（era≥2，依山/临崖聚落各一座）
+  HOTSPRING_R: 6,             // 温泉暖雾光环半径（格）：圈内恢复心情、舒缓疲劳并消解抑郁苗头
+  HOTSPRING_MOOD: 0.42,       // 温泉暖雾每秒心情回复（严冬 ×1.35）
+  HOTSPRING_ENERGY: 1.35,     // 温泉暖雾每秒精力舒缓回复
+  RAINBOW_DUR: 24,            // 雨霁初晴白昼跨海双彩虹持续时长（sim 秒）
+  RAINBOW_MOOD: 0.28,         // 仰望双彩虹时清醒居民每秒喜悦心情回复
+  AURORA_CHANCE: 0.008,       // 凛冬晴夜每秒确定性触发极光概率（hash2，零 rand）
+  AURORA_DUR_MIN: 28,         // 极光最短持续秒数
+  AURORA_DUR_MAX: 42,         // 极光最长持续秒数
+  AURORA_MOOD: 0.25,          // 冬夜仰望极光时清醒居民每秒心情回复
 };
 
 // 高倍速模拟调度：decide 每帧预算（main.js 按倍速写入，agent 消费；headless 测试默认不限）

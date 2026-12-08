@@ -339,6 +339,66 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
       }
     }
+    // 雨后双彩虹（v0.14.0）：白昼雨霁横跨天穹的主虹与副霓，折线分段绘制零 ctx.arc
+    const rb = world.rainbow;
+    if (rb) {
+      const rbk = rb.dur > 0 ? (t - (rb.t0 || 0)) / rb.dur : 0.5;
+      const rbFade = rbk < 0.16 ? Math.max(0, rbk / 0.16) : rbk > 0.78 ? Math.max(0, (1 - rbk) / 0.22) : 1;
+      if (rbFade > 0.02) {
+        const rcx = cw * 0.5, rcy = ch * 0.76;
+        const baseR = Math.max(cw * 0.44, ch * 0.58);
+        const bw = Math.max(2.2, Math.min(5.5, cw * 0.0052));
+        const bands = [
+          [255, 112, 118], [255, 176, 96], [255, 232, 120],
+          [124, 232, 162], [110, 202, 255], [182, 142, 255]
+        ];
+        const segs = 24, a0 = Math.PI * 1.13, aSpan = Math.PI * 0.74;
+        for (let pass = 0; pass < 2; pass++) {
+          const al = (pass === 0 ? 0.20 : 0.095) * rbFade;
+          if (al < 0.01) continue;
+          ctx.lineWidth = bw * (pass === 0 ? 1.28 : 1.1);
+          for (let bi = 0; bi < bands.length; bi++) {
+            const c = bands[pass === 0 ? bi : (bands.length - 1 - bi)];
+            const rad = pass === 0 ? (baseR - bi * bw) : (baseR + bw * (6.5 + bi * 1.05));
+            ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${al.toFixed(3)})`;
+            ctx.beginPath();
+            for (let si = 0; si <= segs; si++) {
+              const ang = a0 + aSpan * (si / segs);
+              const sx = rcx + Math.cos(ang) * rad;
+              const sy = rcy + Math.sin(ang) * rad * 0.78;
+              if (si === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+            }
+            ctx.stroke();
+          }
+        }
+      }
+    }
+    // 冬夜极光天幕（v0.14.0）：翡翠/冰青/紫罗兰三层流光帷幕，纯 fillRect 零 ctx.arc 零径向渐变
+    const au = world.aurora;
+    if (au && night > 0.12) {
+      const auk = au.dur > 0 ? (t - (au.t0 || 0)) / au.dur : 0.5;
+      const auFade = (auk < 0.15 ? Math.max(0, auk / 0.15) : auk > 0.82 ? Math.max(0, (1 - auk) / 0.18) : 1) * Math.min(1, night * 1.35);
+      if (auFade > 0.02) {
+        ctx.fillStyle = `rgba(48,208,172,${(0.055 * auFade).toFixed(3)})`;
+        ctx.fillRect(0, 0, cw, ch * 0.36);
+        const cols = 34;
+        const colW = cw / cols + 1.5;
+        for (let ci = 0; ci < cols; ci++) {
+          const phA = Math.sin(ci * 0.28 + waveT * 0.65) * 0.5 + Math.cos(ci * 0.47 - waveT * 0.42) * 0.5;
+          const curtainAl = (0.065 + 0.085 * (0.5 + 0.5 * Math.sin(ci * 0.41 + waveT * 0.9))) * auFade;
+          if (curtainAl < 0.012) continue;
+          const ax0 = ci * (cw / cols);
+          const ay0 = ch * (0.02 + 0.065 * (0.5 + 0.5 * phA));
+          const ah = ch * (0.14 + 0.11 * (0.5 + 0.5 * Math.cos(ci * 0.33 - waveT * 0.55)));
+          ctx.fillStyle = `rgba(172,122,248,${(curtainAl * 0.72).toFixed(3)})`;
+          ctx.fillRect(ax0, ay0, colW, ah * 0.36);
+          ctx.fillStyle = `rgba(74,238,184,${curtainAl.toFixed(3)})`;
+          ctx.fillRect(ax0, ay0 + ah * 0.28, colW, ah * 0.48);
+          ctx.fillStyle = `rgba(94,218,248,${(curtainAl * 0.78).toFixed(3)})`;
+          ctx.fillRect(ax0, ay0 + ah * 0.68, colW, ah * 0.32);
+        }
+      }
+    }
     // 岁时祈福孔明灯（v0.10.0）：主城上空冉冉升起暖金天灯群，昼夜皆明
     const fv = world.festival;
     if (fv) {
@@ -483,7 +543,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
                  tile === T.PAVILION || tile === T.THEATER || tile === T.ARENA ||
                  tile === T.PARK_GATE || tile === T.FERRIS || tile === T.CAROUSEL || tile === T.COASTER ||
                  tile === T.BONFIRE || tile === T.LIGHTHOUSE || tile === T.WINDMILL || tile === T.OBSERVATORY ||
-                 tile === T.ACADEMY || tile === T.MONUMENT) {
+                 tile === T.ACADEMY || tile === T.MONUMENT || tile === T.HOTSPRING) {
         let onWater = false;
         const parks = world.parks;
         if (parks && parks.length) {
@@ -586,6 +646,21 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
             ctx.fillStyle = `rgba(255,244,176,${(gl * 0.85).toFixed(2)})`;
             ctx.fillRect(px + s * 0.5 - mSz * 0.5, py - s * 0.38 - mSz * 0.5, mSz, mSz);
           }
+        } else if (tile === T.HOTSPRING && s >= 8) {
+          // 山麓温泉氤氲水汽与碧波微光（v0.14.0：冬季蒸汽更浓）
+          const steamMul = curSeason === "winter" ? 1.45 : 1;
+          for (let sp = 0; sp < 3; sp++) {
+            const cyc = (waveT * 0.72 + h * 3 + sp * 0.33) % 1;
+            const al = Math.min(0.58, 0.30 * steamMul * Math.sin(cyc * Math.PI));
+            if (al > 0.025) {
+              const sz = Math.max(1.5, s * (0.10 + cyc * 0.11));
+              ctx.fillStyle = `rgba(236,252,252,${al.toFixed(2)})`;
+              ctx.fillRect(
+                px + s * (0.34 + sp * 0.14) + Math.sin(waveT * 1.7 + sp * 2 + h * 7) * s * 0.08,
+                py + s * 0.36 - cyc * s * 0.62, sz, sz * 0.85
+              );
+            }
+          }
         }
         // 酒坊/烘焙坊炊烟微粒（随 waveT 轻飘上浮，暂停冻结，零 rand；冬季烟雾更浓）
         if ((tile === T.ROASTERY || tile === T.BREWERY) && s >= 12) {
@@ -606,6 +681,7 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           else if (tile === T.LIGHTHOUSE) _nightGlows.push(px + s * 0.5, py - s * 0.45, s * 2.1, 0);
           else if (tile === T.ACADEMY) _nightGlows.push(px + s * 0.5, py + s * 0.38, s * 1.65, 0);
           else if (tile === T.MONUMENT) _nightGlows.push(px + s * 0.5, py + s * 0.24, s * 1.45, 0);
+          else if (tile === T.HOTSPRING) _nightGlows.push(px + s * 0.5, py + s * 0.42, s * 1.6, 0);
           else _nightGlows.push(px + s * 0.5, py + s * 0.4, s * 1.3, 0);
         }
       } else {
@@ -1274,6 +1350,10 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       } else if (a.academyNear && (a.age < 20 || a.state === "idle")) {
         ctx.fillStyle = "rgba(156,220,255,0.86)";
         ctx.fillRect(mx, my, u * 1.4, u * 1.1);
+      } else if (a.hotspringNear) {
+        ctx.fillStyle = "rgba(134,236,232,0.88)";
+        ctx.fillRect(mx, my, u * 1.2, u * 1.2);
+        ctx.fillRect(mx + u * 0.8, my - u * 0.9, u * 0.9, u * 0.9);
       }
     }
   }

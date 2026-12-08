@@ -16,12 +16,12 @@ const STAGE_TILES = {
   b: T.BERRY, "!": T.SITE,
   m: T.MOUNTAIN, f: T.FRUIT, n: T.MOONBLOOM,   // v0.6.13：小写字符扩充（山/果树/月光花）
   "1": T.BONFIRE, "2": T.LIGHTHOUSE, "3": T.WINDMILL, "4": T.OBSERVATORY, // v0.9.0 地标奇观
-  "5": T.ACADEMY, "6": T.MONUMENT, // v0.10.0 学堂与纪功碑
+  "5": T.ACADEMY, "6": T.MONUMENT, "7": T.HOTSPRING, // v0.10.0~v0.14.0 学堂/纪功碑/山麓温泉
 };
 // 底锚建筑（16×24~28 向上探出）走 buildingSprite/houseSprite；其余走 tileSprite；水走 waterSprite 动画
 const STAGE_BUILDINGS = new Set([T.HOUSE, T.WELL, T.BREWERY, T.PRESS, T.ROASTERY,
   T.PAVILION, T.THEATER, T.ARENA, T.PARK_GATE, T.FERRIS, T.CAROUSEL, T.COASTER,
-  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY, T.ACADEMY, T.MONUMENT]);
+  T.BONFIRE, T.LIGHTHOUSE, T.WINDMILL, T.OBSERVATORY, T.ACADEMY, T.MONUMENT, T.HOTSPRING]);
 
 // ---- 绘制小工具 ----
 function dBar2(g, x, y, w, h, ratio, color, label) {
@@ -1195,6 +1195,79 @@ const DEMO_TOPICS = [
       { type: "label", t0: 12.0, t1: 15.8, at: [11.5, 3.6], text: "⛏ 疏浚深港：浅海 → 深水航槽（产海沙 +3）", color: "#ffe28a" },
       { type: "bar", t0: 4, t1: 16, at: [14, 11.3], w: 128, ratio: t => Math.min(1, (t - 4) / 10), color: "#7fd6ff", label: "深浅海双向演化进度" },
     ],
+  },
+  {
+    id: "hotspring", name: "温泉与宗族", desc: "山麓暖汤疗愈 / 雨霁双虹极光 / 世代谱系", dur: 16,
+    stage: {
+      rows: [
+        "mmmmmmLLLLGGGGGGGGGGGGGGGG",
+        "mmmmLLL7GGGGHGGGGGGGHGGGGG",
+        "mmmLLGGGGGGGYYYYYYYYYGGGGG",
+        "mmLGGTGGGGGGYGGGGGGGYGGfGG",
+        "GGGGGGGGGGGGYYYY5YYYYGGGGG",
+        "GGGGTGGGGGGGGGGGYGGGGGGGGG",
+        "GGGGGGGGbbGGGGGG6GGGGGTGGG",
+        "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+        "GGGGGGGGGGGGGGSSSSSSSSSSSS",
+        "GGGGGGGGGGGGGSSWWWWWWWWWWW",
+        "GGGGGGGGGGGGSSWWWWWWWWWWWW",
+        "SSSSSSSSSSSSSWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWWWWWWWWWWWW",
+      ],
+    },
+    steps: [
+      { t: 0, text: "依山聚落进入城邦时代且人口 ≥16 后开辟「山麓温泉」：竹笕引泉、暖汤氤氲，恢复周边居民精力与心情并消融抑郁。" },
+      { t: 4.5, text: "白昼阵雨初歇，天穹横跨主虹与副霓相映的「双彩虹」（🌈），令户外清醒居民心旷神怡。" },
+      { t: 9.5, text: "凛冬澄澈夜空偶现翡翠与紫罗兰色流淌的「极光」（🌌），山麓温泉在冬日更提供 ×1.35 暖心回甘。" },
+      { t: 13, text: "世代薪火相传：居民面板记录氏族与代数（第 N 代），支持一键跳转在世父母与子女，图鉴总览各大望族。" },
+    ],
+    actors: [
+      { kind: "man", look: 2, moves: [
+        { t0: 0, t1: 3, from: [12, 2.3], to: [8.2, 2.2] },
+        { t0: 3, t1: 9.5, from: [8.2, 2.2], to: [8.2, 2.2], anim: "cheer" },
+        { t0: 9.5, t1: 16, from: [8.2, 2.2], to: [15.5, 4.5] },
+      ] },
+      { kind: "man", look: 7, sex: "f", moves: [
+        { t0: 0, t1: 4, from: [19, 2.3], to: [8.9, 2.5] },
+        { t0: 4, t1: 10, from: [8.9, 2.5], to: [8.9, 2.5], anim: "cheer" },
+        { t0: 10, t1: 16, from: [8.9, 2.5], to: [16.5, 4.5] },
+      ] },
+      { kind: "man", look: 11, moves: [
+        { t0: 11, t1: 16, from: [16, 2.4], to: [16, 4.2] },
+      ] },
+    ],
+    fx: [
+      { type: "label", t0: 0.4, t1: 4.4, at: [8, 0.9], text: "♨️ 山麓温泉：精力恢复 · 心情回甘 · 消融抑郁", color: "#86ece8" },
+      { type: "label", t0: 4.5, t1: 9.4, at: [14, 1.4], text: "🌈 雨霁双虹横空：清醒居民心情持续微涨", color: "#ffd699" },
+      { type: "label", t0: 9.5, t1: 12.9, at: [14, 1.4], text: "🌌 冬夜极光流淌 · 温泉凛冬暖心 ×1.35", color: "#7af0c4" },
+      { type: "label", t0: 13.0, t1: 15.8, at: [16, 6.2], text: "🏮 宗族谱系：第 3 代添丁 · 父母子女一键寻访", color: "#e8c15a" },
+      { type: "bar", t0: 0, t1: 16, at: [15, 11.2], w: 128, ratio: t => Math.min(1, 0.25 + t * 0.055), color: "#64dcd9", label: "暖汤疗愈与家族繁衍" },
+    ],
+    hud(g, W, H, t) {
+      if (t >= 4.5 && t < 9.5) {
+        const cols = ["rgba(255,112,118,0.24)", "rgba(255,196,108,0.22)", "rgba(124,232,162,0.22)", "rgba(110,202,255,0.22)", "rgba(182,142,255,0.20)"];
+        g.lineWidth = 3.5;
+        for (let bi = 0; bi < cols.length; bi++) {
+          g.strokeStyle = cols[bi];
+          g.beginPath();
+          const rad = W * 0.44 - bi * 3.5;
+          for (let si = 0; si <= 18; si++) {
+            const ang = Math.PI * (1.14 + 0.72 * (si / 18));
+            const sx = W * 0.5 + Math.cos(ang) * rad, sy = H * 0.76 + Math.sin(ang) * rad * 0.75;
+            if (si === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy);
+          }
+          g.stroke();
+        }
+      } else if (t >= 9.5 && t < 13) {
+        for (let ci = 0; ci < 20; ci++) {
+          const ax = ci * (W / 20), ay = 8 + Math.sin(ci * 0.45 + t * 1.4) * 10;
+          g.fillStyle = "rgba(74,238,184,0.16)";
+          g.fillRect(ax, ay, W / 20 + 1, 38);
+          g.fillStyle = "rgba(172,122,248,0.13)";
+          g.fillRect(ax, ay - 6, W / 20 + 1, 16);
+        }
+      }
+    },
   },
 ];
 

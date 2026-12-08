@@ -732,6 +732,14 @@ function plannerTick() {
         const b = expandSpot(g, 1, 8, T.GRASS, busyL);
         if (b) { tasksAdd({ type: "MONUMENT", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
       }
+      // ⑤b 山麓温泉（v0.14.0：era≥2·村镇以上·pop≥16，每城依山临崖辟一座）：泡汤解乏、回甘并消解抑郁苗头
+      if (world.era >= 2 && (s.level || 0) >= 1 && pop >= (SIM.HOTSPRING_POP_MIN || 16) &&
+          !settlementFacility(s, T.HOTSPRING) &&
+          !(world.hotsprings || []).some(hs => ownerSettle(hs.x, hs.y) === s) &&
+          !hasPendingIn("HOTSPRING", s) && tasksPending("HOTSPRING", true).length < 1) {
+        const b = highlandLandmarkSpot(s.x, s.y, 16, busyL);
+        if (b) { tasksAdd({ type: "HOTSPRING", x: b.x, y: b.y }); busyL.add(b.x + "," + b.y); }
+      }
     }
     // ⑥ 星象台奇观（era≥3·pop≥28，全域唯一）：流星观星喜悦翻倍 + 探险点亮视野 +3 + 城市繁荣度 +8
     if (world.era >= 3 && pop >= (SIM.OBSERVATORY_POP_MIN || 28) && world.observatories.length === 0 &&
@@ -925,9 +933,18 @@ function plannerTick() {
     const birthCity = near && ownerSettle(near.x, near.y);
     if (near && birthCity && ensureStock(birthCity).food < 12) { /* 出生城市存粮不足：暂缓生育 */ }
     else if (near) {
-      const baby = spawnAgent(near.x, near.y, false, { surname: sn, father: father && father.name, mother: mother && mother.name });
+      const babyGen = Math.max((mother && mother.gen) || 1, (father && father.gen) || 1) + ((mother || father) ? 1 : 0);
+      if (babyGen > (world.maxGen || 1)) world.maxGen = babyGen;
+      const baby = spawnAgent(near.x, near.y, false, {
+        surname: sn,
+        father: father && father.name,
+        mother: mother && mother.name,
+        fatherId: father && father.id,
+        motherId: mother && mother.id,
+        gen: babyGen,
+      });
       baby.age = 0;   // 新生儿从 0 岁长大（1 游戏年 = 1 岁）
-      logThrottled(`新生命降临${mother ? `（${mother.name}${father ? " 与 " + father.name + " 之家" : "家"}）` : ""}，人口达到 ${pop + 1}。`, 8);
+      logThrottled(`新生命降临${mother ? `（${mother.name}${father ? " 与 " + father.name + " 之家" : "家"} · 第 ${babyGen} 代）` : ""}，人口达到 ${pop + 1}。`, 8);
       emit("birth");
     }
   }
@@ -951,7 +968,7 @@ function plannerTick() {
         t.type === "WELL" || t.type === "BREWERY" || t.type === "PRESS" || t.type === "ROASTERY" ||
         t.type === "GAZEBO" || t.type === "THEATER" || t.type === "ARENA" ||
         t.type === "BONFIRE" || t.type === "LIGHTHOUSE" || t.type === "WINDMILL" || t.type === "OBSERVATORY" ||
-        t.type === "ACADEMY" || t.type === "MONUMENT")) {
+        t.type === "ACADEMY" || t.type === "MONUMENT" || t.type === "HOTSPRING")) {
       for (const w of t.workers) { if (w.task === t) { w.task = null; if (w.state === "walk" || w.state === "work") w.state = "idle"; } }
       if (t.type === "FILL") {
         if (tileAt(t.x, t.y) === T.SITE) setTile(t.x, t.y, T.WATER);
@@ -1030,6 +1047,7 @@ function plannerTick() {
     for (const l of (world.lighthouses || [])) if (Math.abs(l.x - s.x) + Math.abs(l.y - s.y) <= SIM.SETTLEMENT_RADIUS + 6) score += 4;
     for (const ac of (world.academies || [])) if (Math.abs(ac.x - s.x) + Math.abs(ac.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 4;
     for (const mn of (world.monuments || [])) if (Math.abs(mn.x - s.x) + Math.abs(mn.y - s.y) <= SIM.SETTLEMENT_RADIUS) score += 5;
+    for (const hs of (world.hotsprings || [])) if (Math.abs(hs.x - s.x) + Math.abs(hs.y - s.y) <= SIM.SETTLEMENT_RADIUS + 3) score += 4;
     for (const o of (world.observatories || [])) if (Math.abs(o.x - s.x) + Math.abs(o.y - s.y) <= SIM.SETTLEMENT_RADIUS + 4) score += 8;
     const lv = score >= SIM.SETTLEMENT_SCORE[2] ? 3
              : score >= SIM.SETTLEMENT_SCORE[1] ? 2
@@ -1252,7 +1270,13 @@ function weatherTick(dt) {
     world.rain = null;
     world.rainNext = world.time + (SIM.RAIN_GAP_MIN || 150) +
       hash2(sec, 1789) * ((SIM.RAIN_GAP_MAX || 260) - (SIM.RAIN_GAP_MIN || 150));
-    logMsg("雨过天晴，群岛草木焕发新绿。");
+    if (!world.storm && world.timeOfDay >= SIM.NIGHT_END && world.timeOfDay <= SIM.NIGHT_START) {
+      world.rainbow = { t0: world.time, dur: SIM.RAINBOW_DUR || 24 };
+      logMsg("雨霁云开，一道绚丽的双彩虹横跨群岛长空！");
+      emit("rainbow-start");
+    } else {
+      logMsg("雨过天晴，群岛草木焕发新绿。");
+    }
   } else if (!world.rain && !world.storm && curSeason !== "winter" &&
              world.time >= (world.rainNext || 0) &&
              hash2(sec, (world.seed || 1) + 1777) < (SIM.RAIN_CHANCE || 0.0045)) {
@@ -1263,6 +1287,23 @@ function weatherTick(dt) {
       ? "春雨淅沥落下，甘霖滋润着群岛的每一寸田畴。"
       : "温润的阵雨掠过群岛，干渴的土地得以舒缓。");
     emit("rain-start");
+  }
+  // 雨后双彩虹与冬夜极光（v0.14.0：纯 hash2 确定性天象，零 rand 消耗；鼓舞清醒居民心情）
+  if (world.rainbow && (world.time > world.rainbow.t0 + world.rainbow.dur || world.storm || world.rain)) {
+    world.rainbow = null;
+  }
+  const isNightNow = world.timeOfDay > SIM.NIGHT_START || world.timeOfDay < SIM.NIGHT_END;
+  if (world.aurora && (world.time > world.aurora.t0 + world.aurora.dur || !isNightNow || world.storm)) {
+    world.aurora = null;
+  } else if (!world.aurora && curSeason === "winter" && isNightNow && !world.storm && !world.rain &&
+             world.time >= (world.auroraNext || 0) &&
+             hash2(sec, (world.seed || 1) + 2903) < (SIM.AURORA_CHANCE || 0.008)) {
+    const adur = Math.round((SIM.AURORA_DUR_MIN || 28) +
+      hash2(sec, 2909) * ((SIM.AURORA_DUR_MAX || 42) - (SIM.AURORA_DUR_MIN || 28)));
+    world.aurora = { t0: world.time, dur: adur };
+    world.auroraNext = world.time + 110 + hash2(sec, 2917) * 90;
+    logMsg("冬夜澄澈无云，翡翠与紫罗兰色的极光在群岛夜空静静流淌。");
+    emit("aurora-start");
   }
   // 岁时祈福灯会（v0.10.0：每年岁首正月/金秋九月在最繁荣聚落举办，放飞孔明灯、全城欢欣鼓舞）
   if (world.festival && world.time > world.festival.t0 + world.festival.dur) {
@@ -1354,7 +1395,7 @@ const _BUILDER_TASK_TYPES = new Set([
   "BUILD", "BRIDGE", "FILL", "SHOAL", "DREDGE", "EXCAV", "PASTURE", "DOCK", "QUARRY", "SANDPIT",
   "PLANT", "PLANT_BERRY", "WELL", "BREWERY", "PRESS", "ROASTERY",
   "GAZEBO", "THEATER", "ARENA", "PARK", "FERRIS", "CAROUSEL", "COASTER",
-  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT",
+  "BONFIRE", "LIGHTHOUSE", "WINDMILL", "OBSERVATORY", "ACADEMY", "MONUMENT", "HOTSPRING",
 ]);
 
 // 劳动力市场：职业随需求平滑流转——零待办的职业逐渐转出，最缺工的职业逐渐补入

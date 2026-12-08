@@ -209,12 +209,13 @@ function saveExport() {
     seed: w.seed,
     rng: rngSnapshot(),
     time: w.time, timeOfDay: w.timeOfDay, era: w.era,
-    expansions: w.expansions || 0, birthSeq: w.birthSeq || 0,
+    expansions: w.expansions || 0, birthSeq: w.birthSeq || 0, maxGen: w.maxGen || 1,
     zonesVersion: w.zonesVersion || 0,
     active: { x0: w.active.x0, y0: w.active.y0, x1: w.active.x1, y1: w.active.y1 },
     store: { x: w.store.x, y: w.store.y },
     meteor: w.meteor, meteorNext: w.meteorNext || 0, storm: w.storm,
     rain: w.rain || null, rainNext: w.rainNext || 0,
+    rainbow: w.rainbow || null, aurora: w.aurora || null, auroraNext: w.auroraNext || 0,
     festival: w.festival ? dumpPlain(w.festival) : null, festivalTag: w.festivalTag || "",
     lastBridgeHead: w.lastBridgeHead, lastBridgeDir: w.lastBridgeDir,
     rivers: w.rivers ? [...w.rivers] : null,
@@ -237,6 +238,7 @@ function saveExport() {
     observatories: (w.observatories || []).map(dumpPlain),
     academies: (w.academies || []).map(dumpPlain),
     monuments: (w.monuments || []).map(dumpPlain),
+    hotsprings: (w.hotsprings || []).map(dumpPlain),
     bridges: (w.bridges || []).map(b => Object.assign(dumpPlain(b), { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) })),
     tradeCount: w.tradeCount || 0,
     festivalCount: w.festivalCount || 0,
@@ -303,9 +305,10 @@ const _AGENT_DEFAULTS = {
   depressed: false, cheerT: 0, drunkT: 0, coffeeT: 0, mountCd: 0,
   face: "down", faceHoldT: 1, task: null, path: null, pi: 0, state: "idle",
   thinkCd: 0, phase: 0,   starving: false, speed: 1.7, adventure: 0.5, diligence: 0.5,
-  age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null, mount: null,
+  age: 30, job: "farmer", hobby: "none", surname: "", father: null, mother: null,
+  fatherId: null, motherId: null, gen: 1, mount: null,
   friend: null, friendId: null, bonfireNear: false, friendNear: false,
-  skill: 0, academyNear: false, monumentNear: false,
+  skill: 0, academyNear: false, monumentNear: false, hotspringNear: false,
 };
 const _CREATURE_DEFAULTS = {
   dead: false, pasture: null, face: "down", faceHoldT: 1, moveCd: 0, phase: 0,
@@ -348,6 +351,7 @@ function saveImport(data) {
   w.era = data.era || 0;
   w.expansions = data.expansions || 0;
   w.birthSeq = data.birthSeq || 0;
+  w.maxGen = data.maxGen || 1;
   w.zonesVersion = data.zonesVersion || 0;
   w.active = data.active ? { x0: data.active.x0 | 0, y0: data.active.y0 | 0, x1: data.active.x1 | 0, y1: data.active.y1 | 0 } : { x0: -26, y0: -26, x1: 26, y1: 26 };
   w.store = data.store ? { x: data.store.x, y: data.store.y } : w.store;
@@ -356,6 +360,9 @@ function saveImport(data) {
   w.storm = data.storm || null;
   w.rain = data.rain || null;
   w.rainNext = data.rainNext || 0;
+  w.rainbow = data.rainbow || null;
+  w.aurora = data.aurora || null;
+  w.auroraNext = data.auroraNext || 0;
   w.festival = data.festival ? Object.assign({}, data.festival) : null;
   w.festivalTag = data.festivalTag || "";
   w.lastBridgeHead = data.lastBridgeHead || null;
@@ -405,9 +412,10 @@ function saveImport(data) {
   w.observatories = (data.observatories || []).map(o => Object.assign({}, o));
   w.academies = (data.academies || []).map(o => Object.assign({}, o));
   w.monuments = (data.monuments || []).map(o => Object.assign({}, o));
+  w.hotsprings = (data.hotsprings || []).map(o => Object.assign({}, o));
   w.bridges = (data.bridges || []).map(b => Object.assign({}, b, { pts: (b.pts || []).map(p => ({ x: p.x, y: p.y })) }));
   // 旧档兼容兜底：若存档无奇观/文化建筑列表但地图已有对应地标 tile，则从已生成 chunk 扫描补齐
-  if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories && !data.academies && !data.monuments) {
+  if (!data.bonfires && !data.lighthouses && !data.windmills && !data.observatories && !data.academies && !data.monuments && !data.hotsprings) {
     for (const [k, c] of w.chunks) {
       if (!c.gen) continue;
       const p = k.split(",");
@@ -421,6 +429,7 @@ function saveImport(data) {
         else if (tt === T.OBSERVATORY) w.observatories.push({ x: tx, y: ty });
         else if (tt === T.ACADEMY) w.academies.push({ x: tx, y: ty });
         else if (tt === T.MONUMENT) w.monuments.push({ x: tx, y: ty, city: "古城", title: "古城纪功碑", builtAt: 0 });
+        else if (tt === T.HOTSPRING) w.hotsprings.push({ x: tx, y: ty });
       }
     }
   }

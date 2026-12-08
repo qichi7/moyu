@@ -268,6 +268,21 @@ assert(world.logSeq === snap.logSeq && JSON.stringify(world.logs) === JSON.strin
     world.humanShoalCount === 4 && world.humanDredgeCount === 6,
     "v0.13.0：深浅海自然冲淤与人为筑浅/疏浚计数往返无损还原");
 
+  // v0.14.0：山麓温泉地标、双彩虹/冬夜极光天象与居民世代宗族谱系（gen/fatherId/motherId/maxGen）往返还原
+  world.hotsprings = [{ x: 6, y: -3 }];
+  world.maxGen = 4;
+  world.rainbow = { t0: 50, dur: 24 };
+  world.aurora = { t0: 88, dur: 36 };
+  if (agents[0]) { agents[0].gen = 4; agents[0].fatherId = 2; agents[0].motherId = 3; }
+  const snap14 = saveExport();
+  world.hotsprings = []; world.maxGen = 1; world.rainbow = null; world.aurora = null;
+  if (agents[0]) { agents[0].gen = 1; agents[0].fatherId = null; agents[0].motherId = null; }
+  assert(saveImport(snap14) &&
+    world.hotsprings.length === 1 && world.hotsprings[0].x === 6 && world.hotsprings[0].y === -3 &&
+    world.maxGen === 4 && !!world.rainbow && world.rainbow.dur === 24 && !!world.aurora && world.aurora.dur === 36 &&
+    agents[0] && agents[0].gen === 4 && agents[0].fatherId === 2 && agents[0].motherId === 3,
+    "v0.14.0：山麓温泉地标、双虹极光天象与居民世代宗族谱系往返无损还原");
+
   console.log("---- save.js 断言结束 ----");
   __done();
 

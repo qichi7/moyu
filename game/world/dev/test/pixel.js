@@ -937,5 +937,46 @@ assert(v0110Render.ok && v0110Render.artRich && v0110Render.linearGradCount >= 1
   "琉璃暖绘微缩沙盘美术升级（v0.11.0）：碎石路牙/碧池睡莲/精绘帆船/立体浅湾礁架/朝暮天际渐变/临水灯火倒影渲染无异常" +
   (v0110Render.err ? "（" + v0110Render.err + "）" : ""));
 
+// v0.14.0：山麓温泉精灵、氤氲蒸汽与雨后双彩虹 / 冬夜极光天象渲染验证
+const v0140Render = vm.runInContext(`
+  (() => {
+    const hsStats = sprStats(buildingSprite(T.HOTSPRING, 0));
+    const hx = world.store.x + 2, hy = world.store.y + 1;
+    const origT = tileAt(hx, hy);
+    setTile(hx, hy, T.HOTSPRING);
+    world.hotsprings.push({ x: hx, y: hy });
+    let ok = true, err = "", strokeDelta = 0, rectDelta = 0;
+    try {
+      const c1 = __freshCtx();
+      world.rainbow = null;
+      drawScene(c1, 1280, 800, agents[0], null, 0.5, 2.0);
+      let st0 = 0;
+      const c2 = __freshCtx();
+      const origStroke = c2.stroke;
+      c2.stroke = function(...a) { st0++; return origStroke.apply(this, a); };
+      world.rainbow = { t0: world.time - 6, dur: 24 };
+      drawScene(c2, 1280, 800, agents[0], null, 0.5, 2.0);
+      strokeDelta = st0;
+      world.rainbow = null;
+
+      let rc0 = 0;
+      const c3 = __freshCtx();
+      const origRect = c3.fillRect;
+      c3.fillRect = function(...a) { rc0++; return origRect.apply(this, a); };
+      world.aurora = { t0: world.time - 8, dur: 32 };
+      drawScene(c3, 1280, 800, agents[0], null, 0.96, 3.4);
+      rectDelta = rc0;
+      world.aurora = null;
+    } catch (e) { ok = false; err = e.message; }
+    world.hotsprings.pop();
+    setTile(hx, hy, origT);
+    return { ok, err, hsPx: hsStats.opaque, hsCol: hsStats.colors, strokeDelta, rectDelta };
+  })()
+`, ctx);
+assert(v0140Render.ok && v0140Render.hsPx >= 100 && v0140Render.hsCol >= 5 &&
+  v0140Render.strokeDelta >= 12 && v0140Render.rectDelta >= 60,
+  "虹霓山汤与极光天象（v0.14.0）：山麓温泉精灵非空（" + v0140Render.hsPx + "px/" + v0140Render.hsCol + "色）、双彩虹折线与冬夜极光帷幕渲染无异常" +
+  (v0140Render.err ? "（" + v0140Render.err + "）" : ""));
+
 console.log(failed ? "\n== 渲染冒烟存在失败 ==" : "\n== 渲染冒烟全部通过 ==");
 process.exitCode = failed ? 1 : 0;

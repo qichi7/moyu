@@ -1728,6 +1728,37 @@ function buildingSprite(tile, v) {
       rectF(g, 7, y0 - 6, 2, 2, "#e8be58");                           // 鎏金宝顶
       pxF(g, 7, y0 - 7, "#fff2a6"); pxF(g, 8, y0 - 7, "#fff2a6");
       pxF(g, 2, y0 + 12, "#d9483b"); pxF(g, 13, y0 + 12, "#d9483b");  // 台角祈福红绸
+    } else if (tile === T.HOTSPRING) {   // 山麓温泉（v0.14.0）：16×24 苔岩山石 + 竹笕引泉 + 翡翠暖汤池 + 桧木汤桶与红枫石灯
+      // 后景山麓叠石与青苔（探出 tile 顶部 y0-3 .. y0+6）
+      fillEllipseF(g, 6, y0 + 3, 5, 4.5, "#636c75");
+      fillEllipseF(g, 11, y0 + 4, 4, 3.5, "#78828c");
+      fillEllipseF(g, 5, y0 + 2, 3.5, 2.5, "#87929c");
+      rectF(g, 3, y0, 4, 2, "#5e9650"); pxF(g, 4, y0 - 1, "#7ab864"); // 岩顶翠苔
+      // 右上山枫红叶点缀
+      rectF(g, 11, y0 - 2, 3, 2, "#d9583b");
+      pxF(g, 13, y0 - 3, "#f0804a"); pxF(g, 10, y0 - 1, "#e66b46");
+      // 左畔石灯笼（暖黄烛火）
+      rectF(g, 1, y0 + 2, 3, 1, "#9aa2ab");
+      rectF(g, 2, y0 + 3, 1, 3, "#7d858f");
+      pxF(g, 2, y0 + 3, "#ffcf6e");                                   // 灯笼暖光芯
+      // 围池鹅卵石岸与前缘桧木汤台（y0+6 .. y0+15）
+      fillEllipseF(g, 8, y0 + 10, 7.2, 5.2, "#6a727b");
+      fillEllipseF(g, 8, y0 + 9.5, 6.6, 4.6, "#8d96a0");
+      // 翡翠矿物质温泉水面（三层柔光渐变）
+      fillEllipseF(g, 8, y0 + 10, 5.4, 3.6, "#2f9ca3");
+      fillEllipseF(g, 8, y0 + 10, 4.3, 2.8, "#4fc4c7");
+      fillEllipseF(g, 7.5, y0 + 9.8, 2.6, 1.6, "#86ece8");
+      // 竹笕引泉（kakehi）与落水白沫
+      rectF(g, 6, y0 + 4, 4, 1, "#7fa653");
+      pxF(g, 6, y0 + 3, "#a3c96e"); pxF(g, 7, y0 + 4, "#a3c96e");
+      rectF(g, 9, y0 + 5, 1, 4, "#c8faf6");                           // 汤泉注水柱
+      pxF(g, 9, y0 + 9, "#ffffff"); pxF(g, 8, y0 + 9, "#dffcfb");     // 落水涟漪
+      pxF(g, 5, y0 + 11, "#dffcfb"); pxF(g, 10, y0 + 11, "#c8faf6");
+      // 前缘桧木踏台与小木汤桶
+      rectF(g, 9, y0 + 13, 5, 2, "#b88856");
+      rectF(g, 9, y0 + 14, 5, 1, "#8c6239");
+      rectF(g, 12, y0 + 11, 2, 2, "#deb47c");                         // 桧木汤桶
+      rectF(g, 12, y0 + 12, 2, 1, "#9e7144");
     } else {   // ROASTERY 烘焙坊：矮房 + 烟囱 + 炉火 + 咖啡麻袋
       rectF(g, 2, y0 + 7, 12, 9, "#7a6248");
       rectF(g, 2, y0 + 15, 12, 1, shadeHex("#7a6248", 0.72));

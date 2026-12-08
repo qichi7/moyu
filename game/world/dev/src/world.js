@@ -43,8 +43,10 @@ const world = {
   observatories: [],    // [{x,y}] 星象台奇观（v0.9.0）
   academies: [],        // [{x,y}] 学堂（v0.10.0）
   monuments: [],        // [{x,y,city,title,builtAt}] 纪功碑（v0.10.0）
+  hotsprings: [],       // [{x,y}] 山麓温泉（v0.14.0）
   tradeCount: 0,        // 累计完成城际海贸航次（v0.9.0）
   festivalCount: 0,     // 累计举办岁时庆典次数（v0.10.0）
+  maxGen: 1,            // 文明最高延续世代（v0.14.0）
   history: [],          // [{m,pop,food,mood,settles}] 月度文明历史统计采样（v0.9.0）
   rivers: new Set(),    // 河流水格登记表
   meteor: null,         // 流星（v0.6.14）：{ t0, dur }（sim 秒），null = 无
@@ -52,6 +54,9 @@ const world = {
   storm: null,          // 台风（v0.6.15）：{ x, y, dx, dy, born, life, r }，null = 无
   rain: null,           // 甘霖细雨（v0.10.0）：{ t0, dur }（sim 秒），null = 无
   rainNext: 60,         // 下一场细雨最早时刻（sim 秒）
+  rainbow: null,        // 雨后双彩虹（v0.14.0）：{ t0, dur }（sim 秒），null = 无
+  aurora: null,         // 冬夜极光（v0.14.0）：{ t0, dur }（sim 秒），null = 无
+  auroraNext: 0,
   festival: null,       // 岁时庆典（v0.10.0）：{ t0, dur, kind, city, x, y }，null = 无
   festivalTag: "",
   logs: [],
@@ -284,6 +289,16 @@ function monumentNear(x, y, rad) {
   const list = world.monuments;
   if (!list || !list.length) return false;
   const r = rad || SIM.MONUMENT_R || 6, r2 = r * r;
+  for (let i = 0; i < list.length; i++) {
+    const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+function hotspringNear(x, y, rad) {
+  const list = world.hotsprings;
+  if (!list || !list.length) return false;
+  const r = rad || SIM.HOTSPRING_R || 6, r2 = r * r;
   for (let i = 0; i < list.length; i++) {
     const dx = list[i].x + 0.5 - x, dy = list[i].y + 0.5 - y;
     if (dx * dx + dy * dy <= r2) return true;
@@ -1114,13 +1129,21 @@ function genWorld(seed) {
   world.observatories = [];
   world.academies = [];
   world.monuments = [];
+  world.hotsprings = [];
   world.tradeCount = 0;
   world.festivalCount = 0;
+  world.maxGen = 1;
+  world.seaSiltCount = 0;
+  world.seaScourCount = 0;
+  world.humanShoalCount = 0;
+  world.humanDredgeCount = 0;
+  world.seaFlashes = [];
   world.history = [];
   world.logs = [];
   world.logSeq = 0;
   world.meteor = null; world.meteorNext = 0; world.storm = null;   // 天象/天气随世界重置
   world.rain = null; world.rainNext = 60;
+  world.rainbow = null; world.aurora = null; world.auroraNext = 0;
   world.festival = null; world.festivalTag = "";
   _exploreQueue.length = 0; _queued.clear();
   if (typeof tasks !== "undefined" && tasks.list) tasks.list.length = 0;
