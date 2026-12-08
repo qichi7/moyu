@@ -73,7 +73,10 @@ function dMan2(g, x, y, s, o) {
 function dAnimal(g, type, x, y, s, face) {
   const meta = CREATURE_META[type];
   const spr = creatureSprite(type, meta && meta.flier ? (Math.floor((demoState ? demoState.t : 0) * 5) % 2) : 0, "side");
-  const w = Math.max(8, s * 0.85 * meta.size);
+  const wNorm = spr.width >= 22
+    ? ((spr.width > 24 ? (24 + (spr.width - 24) * 0.42) : spr.width) / 16) * (meta && meta.mythic ? 1.02 : 0.90)
+    : (0.85 * meta.size);
+  const w = Math.max(8, s * wNorm);
   const hh = w * spr.height / spr.width;
   g.fillStyle = "rgba(0,0,0,0.25)";
   g.beginPath(); g.ellipse(x + s / 2, y + s * 0.9, w * 0.35, s * 0.07, 0, 0, 7); g.fill();

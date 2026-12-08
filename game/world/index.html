@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>小世界 · v0.19.0</title>
+<title>小世界 · v0.19.1</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #07090e; overscroll-behavior: none; }
@@ -694,6 +694,7 @@
       <div class="cl-line"><b>v0.17.0 四时风华 · 四季节俗盛景、夏夜流光河灯、海市蜃楼天象、四海奇珍市集与千秋史诗长卷</b>——岁时庆典升级为春夏秋冬四时节俗：正月「春耕花朝祭」（落樱漫舞、农田生长 ×1.15）、五月「夏至流光河灯节」（粉金莲花河灯在聚落河湾、池塘与浅海港湾顺波漂浮映照水影）、九月「金秋丰年庙会」（祈福孔明灯冉冉升空）、腊月「冬至围炉岁宴」（万家升腾暖金炉火星辉、寒冬精力消耗 ×0.82）；新增白昼海洋奇景「海市蜃楼」（晴朗海天浮现热浪折光的蓬莱仙阙与水天倒影，抚慰全境居民与水手心境）；城邦新增商贸地标「四海奇珍市集」（红白金锦棚商肆，繁荣 +5、跨海商船单次载货量 +25%、多城互通每分钟产出商贸红利，并供居民赶集采买点心欢聚）；世界图鉴新增「千秋史诗」里程碑长卷（自动铭刻开邦、时代演进、首座奇观落成、上古文物出土、宗族世代传承与天象初现，支持一键飞往追忆）及第 23 主题机制演示</div>
       <div class="cl-line"><b>v0.18.0 万象精绘 · 全套早期建筑动物生态重绘、动态游乐园彩灯、开放施工脚手架与高倍速引擎提速</b>——全面重绘全部早期遗留像素精灵：五大工坊与游乐园建筑升级高画幅立体构图（红砖铜釜烘焙坊、童话双塔游乐园大门、28px 钢架八彩吊舱摩天轮与动态旋转彩灯、金顶红白华盖旋转木马与跑马灯串、木桁架双轨红金列车过山车）；全 21 种经典陆海空动物、骏马鞍辔披风骑士及三朝向正背面特征（牛羊弯角、梅花鹿斑与分叉茸角、野猪獠牙、银胸苍狼、赤金铃铛柴犬、白额栗马、雪兔、赤狐、棕熊、墨绿纹海龟、沟纹蓝鲸、海豚、灰白鲨、帝企鹅、金钳海蟹、三色锦鲤、冰蓝月光鱼与海燕）彻底重绘，根治早期三足缺腿与色块生硬问题；重绘地基工地、分轨栅栏门、青苜蓿水槽牧场、筛沙场、四竿竹丛、苔木双菌、冰蓝月光莲、红果白花咖啡园与全 9 种行囊背袋，并将工地不透明遮挡框升级为随进度攀升的开放式杉木脚手架；修复聚落升级繁荣度漏计藏品阁与市集问题，补齐小地图与自动巡礼的遗迹/藏品阁/市集/山海神兽导览，并消除住房分配与迁居 O(N²) 热路径开销</div>
       <div class="cl-line"><b>v0.19.0 曲水流觞 · 去方块化有机圆弧海岸河湾、八向蜿蜒石板路、错落自然林海与 360° 任意角度平滑行走</b>——全面消除棋盘方块锯齿感（方案 A）：引入 Marching-Squares 有机地形转角圆弧贴片，将岛屿海岸线、深浅海礁架、沙草交界、内陆池塘与蜿蜒河湾全部柔化为自然圆润的新月海湾与圆角岬角；将整格方砖道路升级为露出绿茵草肩、90° 拐角圆弧平滑、支持 45° 斜向贯通与十字圆广场拓宽的八向蜿蜒卵石小径；森林、果林、竹丛、浆果、苔木双菌与月光莲脱离整格网格，升级为亚格自由微偏移与自然尺度起伏的错落林海；寻路引擎新增严格无切角超覆盖视线拉直（Theta* / Supercover String-Pulling），居民彻底告别 90° 直角折线行走，沿任意 360° 斜线顺畅穿梭于草甸与街巷之间（地面足迹引导同步呈现平滑斜线轨迹）</div>
+      <div class="cl-line"><b>v0.19.1 方寸澄明 · 小地形经典像素方格回归与十大山海神兽精绘同步</b>——响应美术风格调优：农田、咖啡园、河流、内陆池塘、石板道路、牧场与沙草抖动过渡回归利落规整的经典像素方块构图（单格小礁与细碎沙洲同步保持方正边界），仅对 ≥2×2 宏大外海海岸线与浅湾礁架保留温润圆弧过渡，植被偏移收敛以绝不侵入田垄河岸与街巷；同步回迁 v1 重绘升级的东海青龙（40×24 修长双 S 盘龙、金腹鳞甲、四爪捧雷珠与分叉金鹿角）、三翎火凤、北冥鲲鹏、仁兽麒麟、青丘九尾灵狐、北海玄武、独角兽、鲛人人鱼、云间丹顶鹤与四翼小仙龙全套三朝向精绘形象</div>
     </div>
   </div>
 </div>
@@ -838,7 +839,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.19.0";
+const BUILD_ID = "v0.19.1";
 
 // tile 类型
 const T = {
@@ -10806,22 +10807,48 @@ function bakeHorse() {  // 追风枣红骏马：油亮枣红肌理 + 乌黑飘�
   }
   return outlineSprite(cv, "#29170d");
 }
-function bakeUnicorn() {
-  const { cv, g } = sprCtx(24, 18);
-  fillEllipseF(g, 10, 9, 8, 3.8, "#faf8ff");             // 雪白圣躯
-  fillEllipseF(g, 10, 10, 6.5, 2, "#eae4f8");
-  rectF(g, 16, 4, 3, 5, "#faf8ff");                      // 修长马颈
-  rectF(g, 17, 2, 5, 4, "#faf8ff");
-  rectF(g, 21, 3, 2, 2, "#e8def8");
-  pxF(g, 19, 3, "#4286e0");                              // 琉璃蓝眸
-  rectF(g, 14, 3, 2, 4, "#d8b4f8"); pxF(g, 15, 2, "#9ad8ff"); // 虹彩流鬃
-  rectF(g, 21, 0, 1, 2, "#ffe066"); pxF(g, 22, 0, "#fff7b8"); // 螺旋鎏金圣角
-  fillEllipseF(g, 2, 7, 2.4, 3.2, "#d8b4f8"); pxF(g, 1, 8, "#9ad8ff");
-  for (const lx of [4, 8, 13, 17]) {
-    rectF(g, lx, 12, 2, 4, "#ebe5f6");
-    pxF(g, lx, 16, "#e8c85a");                           // 金蹄
+function bakeUnicorn() {   // 圣洁独角兽（v1.0.1 / v0.19.1 高精重绘）：流线骏马解剖 + 螺旋鎏金圣角 + 幻彩流云鬃尾
+  const { cv, g } = sprCtx(28, 22);
+  // 幻彩流云长尾（三色渐变飘带）
+  for (let i = 0; i <= 14; i++) {
+    const t = i / 14;
+    const tx = 6.2 - t * 4.6;
+    const ty = 10.2 + Math.sin(t * 3.4) * 1.6 + t * 2.2;
+    const r = 1.65 * (1 - t * 0.55);
+    fillEllipseF(g, tx, ty, r, r * 0.9, t < 0.42 ? "#e5beff" : t < 0.76 ? "#9edbff" : "#ffd6ef");
   }
-  return outlineSprite(cv, "#7a6e98");
+  // 后侧远端双腿（深一阶珠光紫灰立体层次）
+  rectF(g, 8.2, 14, 1.6, 5.5, "#d9d0ec"); rectF(g, 8, 19.5, 1.8, 1.2, "#d8b448");
+  rectF(g, 16.4, 14, 1.6, 5.5, "#d9d0ec"); rectF(g, 16.2, 19.5, 1.8, 1.2, "#d8b448");
+  // 流线骏马躯干（胸腔饱满、腰腹微收、臀线圆润）
+  fillEllipseF(g, 11.2, 11.6, 4.6, 3.3, "#f7f4ff");
+  fillEllipseF(g, 15.8, 11.2, 4.2, 3.5, "#fcfbff");
+  fillEllipseF(g, 13.5, 12.8, 5.8, 1.7, "#e8e0f8");        // 腹部柔影
+  fillEllipseF(g, 13.8, 9.6, 5.2, 1.3, "#ffffff");         // 背脊圣洁高光
+  // 修长天鹅弧度马颈与彩虹流鬃
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const nx = 17.8 + t * 2.6;
+    const ny = 10.2 - t * 5.0;
+    fillEllipseF(g, nx, ny, 2.2 - t * 0.45, 1.8, "#faf8ff");
+    // 颈后飘逸虹彩鬃毛
+    fillEllipseF(g, nx - 2.1 - Math.sin(t * 4) * 0.6, ny + 0.3, 1.4, 1.1, (i % 3 === 0) ? "#9ad8ff" : (i % 2 === 0) ? "#e2b8ff" : "#ffc8ea");
+  }
+  // 精致马首与修长吻部
+  fillEllipseF(g, 21.2, 4.8, 2.5, 2.0, "#ffffff");
+  fillEllipseF(g, 23.8, 5.5, 2.0, 1.35, "#f3edfc");
+  pxF(g, 25.0, 5.4, "#c9bce6");                            // 鼻翼
+  rectF(g, 19.5, 2.2, 1.1, 2.0, "#faf8ff"); pxF(g, 20.8, 2.4, "#ebd8ff"); // 竖立双耳
+  pxF(g, 21.8, 4.4, "#2f6fd6"); pxF(g, 21.5, 4.1, "#b8e6ff");             // 琉璃蓝眸与高光
+  // 螺旋鎏金圣角（斜向前上方熠熠生辉）
+  for (let k = 0; k < 5; k++) {
+    pxF(g, 22.4 + k * 0.85, 3.1 - k * 0.72, k % 2 === 0 ? "#ffe066" : "#fff9c8");
+  }
+  pxF(g, 26.2, 0.2, "#ffffff");
+  // 前侧近端修长四肢与鎏金圣蹄
+  rectF(g, 6.4, 14, 1.8, 5.6, "#f5f0ff"); rectF(g, 6.2, 19.5, 2.0, 1.3, "#f4d45e");
+  rectF(g, 18.2, 13.8, 1.8, 5.8, "#f5f0ff"); rectF(g, 18.0, 19.5, 2.0, 1.3, "#f4d45e");
+  return outlineSprite(cv, "#6a5d8a");
 }
 
 // v0.6.10 / v0.18.0 精绘：骑手 sprite（枣红鞍马 + 锦衣披风骑手，侧视 16×24 底行锚定）
@@ -10921,17 +10948,43 @@ function bakeShark() {   // 远洋大白鲨（v0.18.0 精绘）：钢青背甲 +
   fillEllipseF(g, 2, 10.6, 2.0, 2.3, "#3f4f61");
   return outlineSprite(cv, "#202b38");
 }
-function bakeMermaid() {   // 鲛人人鱼（v0.15.0 精绘）：珊瑚珠冠 + 绯金长发 + 翡翠幻彩鱼尾
-  const { cv, g } = sprCtx(20, 15);
-  fillEllipseF(g, 13, 4.5, 2.8, 2.8, "#f6d8bc");
-  pxF(g, 14, 4, "#1a2436"); pxF(g, 13, 2, "#ffe47a");      // 明眸与珍珠宝冠
-  fillEllipseF(g, 10, 4, 3.2, 2.2, "#e87846");             // 绯金长发
-  rectF(g, 10, 6.5, 5, 3, "#f6d8bc");
-  rectF(g, 11, 7, 3, 1.5, "#78d8e8");                      // 贝壳胸衣
-  fillEllipseF(g, 7, 9.5, 4.8, 2.2, "#32b89a");            // 翡翠鳞尾
-  fillEllipseF(g, 2.2, 9.5, 2.2, 3.6, "#4ee0c4");          // 纱状分叉尾鳍
-  pxF(g, 8, 9, "#a6fff0"); pxF(g, 6, 10, "#a6fff0");
-  return outlineSprite(cv, "#174d42");
+function bakeMermaid() {   // 沧海鲛人（v1.0.1 / v0.19.1 高精重绘）：海星珠冠 + 绯金流波秀发 + S形翡翠幻彩鳞尾与轻纱尾鳍
+  const { cv, g } = sprCtx(26, 20);
+  // 绯金波浪长发垂落腰际
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    fillEllipseF(g, 15.2 - t * 4.5, 4.4 + t * 4.2 + Math.sin(t * 4) * 0.6, 2.4 - t * 0.6, 1.6, t < 0.5 ? "#ee7844" : "#ff9e5e");
+  }
+  // S 形蜿蜒翡翠鱼尾（连续渐变鳞片，绝无球节断层）
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    const tx = 15.2 - t * 9.8;
+    const ty = 11.4 + Math.sin(t * 3.5) * 2.2 + t * 1.4;
+    const r = 2.5 * (1 - t * 0.58) + 0.45;
+    fillEllipseF(g, tx, ty + 0.4, r, r * 0.78, "#1c8c76");
+    fillEllipseF(g, tx, ty - 0.25, r * 0.85, r * 0.58, "#38cca8");
+    if (i % 4 === 2 && t < 0.82) pxF(g, Math.round(tx), Math.round(ty - 0.3), "#a8fff0"); // 幻彩珠鳞闪光
+  }
+  // 轻纱分叉燕尾蝶鳍（上下双叶飘逸半透质感）
+  for (let k = 0; k <= 8; k++) {
+    const u = k / 8;
+    fillEllipseF(g, 5.2 - u * 3.4, 12.6 - u * 3.2, 1.5 - u * 0.5, 1.1, u > 0.55 ? "#aefcf0" : "#54e2c6");
+    fillEllipseF(g, 5.2 - u * 3.6, 13.4 + u * 3.4, 1.5 - u * 0.5, 1.1, u > 0.55 ? "#aefcf0" : "#40c9ae");
+  }
+  // 鲛人纤细腰身与贝壳宝衣
+  fillEllipseF(g, 16.4, 9.2, 2.3, 2.8, "#f7dac0");
+  rectF(g, 15.2, 7.6, 3.2, 1.6, "#6edcf2"); pxF(g, 16.8, 8.0, "#ffffff"); // 碧蓝贝衣与珍珠扣
+  pxF(g, 15.0, 10.8, "#ffd86b"); pxF(g, 16.4, 11.0, "#7ef8e4");           // 腰间鲛珠佩带
+  // 鲛人面庞、海星宝冠与捧珠双臂
+  fillEllipseF(g, 17.0, 4.4, 2.5, 2.4, "#fae0c8");
+  fillEllipseF(g, 16.2, 2.4, 2.6, 1.2, "#f07e48");
+  pxF(g, 17.2, 1.8, "#ffe678"); pxF(g, 16.2, 2.1, "#fff8c8");             // 鎏金海星珍珠冠
+  pxF(g, 18.2, 4.2, "#1c324e"); pxF(g, 17.8, 5.2, "#f2948c");             // 明眸与浅绯腮红
+  // 前伸纤手捧沧海夜明珠
+  rectF(g, 18.4, 7.6, 3.0, 1.2, "#f7dac0");
+  fillEllipseF(g, 22.4, 7.4, 1.5, 1.5, "#8ef6ff");
+  pxF(g, 22.2, 7.1, "#ffffff");
+  return outlineSprite(cv, "#14473e");
 }
 function bakeKoi() {      // 大正三色锦鲤（v0.18.0 精绘）：羊脂白玉身 + 绯红丹顶云斑 + 墨点金鳍
   const { cv, g } = sprCtx(13, 7);
@@ -10992,134 +11045,544 @@ function bakeOtter() {   // 水獭：流线栗色身躯 + 奶白胡须胸腹 + �
   rectF(g, 6, 8, 2, 1.5, "#5a3822"); rectF(g, 12, 8, 2, 1.5, "#5a3822");
   return outlineSprite(cv, "#362012");
 }
-function bakeQilin() {   // 瑞兽麒麟：翡翠金鳞 + 珊瑚玉角 + 肩绕祥焰 + 金蹄
-  const { cv, g } = sprCtx(24, 19);
-  fillEllipseF(g, 10, 10, 7.6, 3.8, "#3eb89c");            // 翠玉麟躯
-  fillEllipseF(g, 10, 9.2, 5.6, 2.2, "#6ce0c4");
-  pxF(g, 8, 9, "#ffd866"); pxF(g, 11, 10, "#ffd866");      // 金鳞闪烁
-  rectF(g, 15, 5, 3, 6, "#3eb89c");
-  fillEllipseF(g, 18.5, 4.8, 3.4, 2.6, "#4cc9ac");
-  rectF(g, 16, 1, 1, 3, "#ffd866"); pxF(g, 15, 1, "#fff3a8"); // 鎏金龙角
-  rectF(g, 18, 1, 1, 2, "#ffd866");
-  rectF(g, 13, 4, 2, 4, "#ff8838"); pxF(g, 12, 6, "#ffd25a"); // 瑞焰披肩
-  pxF(g, 19.5, 4.2, "#fff6b0");                            // 金眸
-  fillEllipseF(g, 2.5, 8.5, 2.8, 2.4, "#ff8838"); pxF(g, 1.5, 8, "#ffd866"); // 火焰祥尾
-  for (const lx of [5, 8, 13, 16]) {
-    rectF(g, lx, 13, 1.8, 4, "#369e86");
-    rectF(g, lx, 17, 2, 1, "#ffd866");
+function bakeQilin() {   // 瑞兽麒麟（v1.0.1 / v0.19.1 高精重绘）：龙头鹿角 + 翠玉金鳞 + 肩臀祥云瑞焰 + 四踏金蹄
+  const { cv, g } = sprCtx(30, 24);
+  // 蓬松卷云火焰祥尾
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    fillEllipseF(g, 6.2 - t * 3.8, 12.2 - t * 3.8 + Math.sin(t * 4) * 0.9, 2.1 - t * 0.7, 1.7 - t * 0.5, t < 0.45 ? "#ff6828" : t < 0.8 ? "#ffa834" : "#fff08a");
   }
-  return outlineSprite(cv, "#194d44");
-}
-function bakeNineTailedFox() {   // 青丘九尾灵狐：雪白灵躯 + 绯金双耳 + 扇展流苏九尾
-  const { cv, g } = sprCtx(24, 16);
-  // 扇形舒展多束灵尾（x=1..9）
-  for (const [tx, ty, rx, ry, col] of [
-    [4.5, 4.5, 3.8, 1.4, "#f4ecff"], [3.8, 7.0, 3.8, 1.5, "#fff6ff"],
-    [4.5, 9.6, 3.6, 1.4, "#f4ecff"], [5.8, 3.0, 3.0, 1.2, "#eadcff"],
-    [5.8, 11.2, 3.0, 1.2, "#eadcff"]
-  ]) {
-    fillEllipseF(g, tx, ty, rx, ry, col);
-    pxF(g, Math.max(1, Math.round(tx - rx + 0.6)), Math.round(ty), "#ff6b96"); // 绯红灵焰尾尖
+  // 远端双腿与分趾金蹄
+  rectF(g, 9.6, 15.2, 1.8, 5.4, "#237a68"); rectF(g, 9.4, 20.4, 2.2, 1.3, "#e5b946");
+  rectF(g, 17.6, 15.0, 1.8, 5.6, "#237a68"); rectF(g, 17.4, 20.4, 2.2, 1.3, "#e5b946");
+  // 矫健翠玉麟躯（三层翡翠玉泽 + 点阵金鳞）
+  fillEllipseF(g, 12.2, 12.8, 5.2, 3.6, "#248f78");
+  fillEllipseF(g, 16.4, 12.2, 4.6, 3.8, "#2fb094");
+  fillEllipseF(g, 14.4, 10.8, 5.8, 1.8, "#66e3c4");
+  fillEllipseF(g, 14.5, 14.4, 5.4, 1.3, "#f2cf74");        // 鎏金麟腹甲
+  for (const [sx, sy] of [[10, 11.5], [12.5, 10.8], [15, 11.6], [12, 12.8], [14.6, 13.0], [17, 11.2]]) {
+    pxF(g, sx, sy, "#ffe47a");                             // 闪烁金鳞
   }
-  fillEllipseF(g, 13, 9.5, 5.4, 2.8, "#fcfaff");
-  fillEllipseF(g, 18.5, 6.8, 3.0, 2.4, "#fcfaff");
-  fillEllipseF(g, 21.2, 7.4, 1.6, 1.1, "#fff0f6");
-  rectF(g, 17, 3, 1, 3, "#ff6b96"); rectF(g, 19.5, 3, 1, 3, "#ff6b96"); // 绯金尖耳
-  pxF(g, 19.5, 6.2, "#d9386a");                            // 赤玉灵瞳
-  pxF(g, 15, 8.5, "#ffd668");                              // 金铃仙绶
-  for (const lx of [10, 12.5, 16, 18]) rectF(g, lx, 12, 1.4, 3, "#ebe4f8");
-  return outlineSprite(cv, "#6e568c");
-}
-function bakeKunpeng() {   // 北冥巨鲲：星海靛蓝巨躯 + 垂天流光翼鳍 + 金青星纹
-  const { cv, g } = sprCtx(40, 20);
-  fillEllipseF(g, 22, 10, 14.5, 6.2, "#1c3d6e");
-  fillEllipseF(g, 23, 12.8, 11.5, 3.0, "#4ca6d8");         // 碧青荧光腹
-  fillEllipseF(g, 22, 7.8, 10.5, 2.6, "#2a5b9c");
-  // 垂天翼状长胸鳍
-  fillEllipseF(g, 21, 15.8, 6.5, 2.4, "#2d74b8");
-  fillEllipseF(g, 19, 4.2, 4.8, 1.8, "#2d74b8");
-  rectF(g, 5, 9, 5, 3, "#1c3d6e");
-  fillEllipseF(g, 3, 6.2, 3.6, 2.6, "#3688c8");
-  fillEllipseF(g, 3, 13.8, 3.6, 2.6, "#3688c8");
-  // 星宿灵纹
-  for (const [sx, sy, sc] of [[14, 9, "#8ef6ff"], [18, 8, "#ffe484"], [23, 9, "#8ef6ff"], [27, 8, "#ffe484"], [32, 8, "#ffffff"]]) {
-    pxF(g, sx, sy, sc);
+  // 昂首龙颈与烈焰披肩鬃毛
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    const nx = 18.4 + t * 2.4, ny = 11.2 - t * 4.8;
+    fillEllipseF(g, nx, ny, 2.4 - t * 0.4, 2.0, "#32b89a");
+    fillEllipseF(g, nx - 2.3, ny + 0.3, 1.6, 1.2, i % 2 === 0 ? "#ff6e2c" : "#ffd858");
   }
-  rectF(g, 30, 12, 6, 1, "#142a4c");
-  return outlineSprite(cv, "#0d1e38");
-}
-function bakeXuanwu() {   // 灵岳玄武：墨玉山岳巨甲 + 古篆金纹 + 苍松灵蛇护背
-  const { cv, g } = sprCtx(24, 17);
-  fillEllipseF(g, 10.5, 9.5, 7.6, 5.2, "#29544c");         // 墨玉灵甲
-  fillEllipseF(g, 10, 7.2, 5.2, 3.4, "#3d786a");           // 背负灵岳峰峦
-  fillEllipseF(g, 9.5, 5.2, 3.0, 2.0, "#529e88");
-  pxF(g, 8, 8, "#f2c864"); pxF(g, 11, 7, "#f2c864"); pxF(g, 13, 9, "#7ef2d4"); // 古篆星纹
-  // 盘绕青灵蛇影
-  rectF(g, 6, 4, 1, 4, "#7ce8c8"); rectF(g, 7, 3, 3, 1, "#7ce8c8"); pxF(g, 10, 3, "#ffe878");
-  rectF(g, 2, 12, 16, 1.5, "#1f403a");
-  fillEllipseF(g, 19.5, 9.5, 2.8, 2.2, "#468272");         // 龙头龟首
-  pxF(g, 20.5, 8.8, "#ffe878"); pxF(g, 19, 7, "#f2c864");
-  rectF(g, 4, 13, 3, 2.5, "#35665b"); rectF(g, 14, 13, 3, 2.5, "#35665b");
-  return outlineSprite(cv, "#122924");
+  // 威严东方龙首 + 分叉珊瑚金鹿角 + 飘逸龙须
+  fillEllipseF(g, 21.8, 5.8, 2.8, 2.3, "#3ac4a5");
+  fillEllipseF(g, 24.8, 6.2, 2.4, 1.6, "#58dab8");
+  rectF(g, 22.8, 7.6, 3.6, 1.0, "#248f78");                // 龙颔
+  // 分叉鎏金灵角
+  for (let k = 0; k < 5; k++) pxF(g, 20.2 - k * 0.7, 3.8 - k * 0.65, k < 3 ? "#f5be48" : "#fff4a8");
+  pxF(g, 18.8, 1.5, "#fff4a8"); pxF(g, 20.2, 2.0, "#ffd866");
+  // 龙睛与飘须
+  pxF(g, 22.8, 5.2, "#fff89e"); pxF(g, 23.4, 5.2, "#ff7828");
+  rectF(g, 25.8, 6.8, 2.8, 0.9, "#ffd866"); pxF(g, 28.0, 6.2, "#fff4a8");
+  // 近端四肢 + 肩肘臀侧瑞焰祥云卷纹
+  rectF(g, 7.8, 15.2, 2.0, 5.4, "#32b598"); rectF(g, 7.6, 20.4, 2.4, 1.4, "#ffd85e");
+  rectF(g, 19.4, 14.8, 2.0, 5.8, "#32b598"); rectF(g, 19.2, 20.4, 2.4, 1.4, "#ffd85e");
+  fillEllipseF(g, 18.2, 13.8, 2.2, 1.2, "#ff762e"); pxF(g, 17.0, 13.4, "#ffe46c");
+  fillEllipseF(g, 8.8, 13.8, 2.0, 1.1, "#ff762e"); pxF(g, 7.6, 13.4, "#ffe46c");
+  return outlineSprite(cv, "#12423a");
 }
 
-// ---- 飞行生灵与空中神兽两帧扑翼烘焙（v0.15.0：凤凰/青龙/丹顶鹤/小仙龙专属高精像素）----
+function bakeNineTailedFox() {   // 青丘九尾灵狐（v1.0.1 / v0.19.1 高精重绘）：九束独立扇展灵尾 + 狐火绯尖 + 金铃仙绶
+  const { cv, g } = sprCtx(30, 22);
+  // 9 束独立辐射状弧形灵尾（奇偶白玉/月紫交错分明，每尾独立绯红狐火尖端）
+  const tailAngles = [-1.18, -0.90, -0.62, -0.35, -0.08, 0.18, 0.44, 0.70, 0.96];
+  for (let idx = 0; idx < 9; idx++) {
+    const ang = tailAngles[idx];
+    const baseCol = (idx & 1) === 0 ? "#ffffff" : "#e8dcff";
+    const len = (idx % 2 === 0) ? 11.4 : 10.2;
+    for (let s = 0; s <= 10; s++) {
+      const t = s / 10;
+      const dist = 2.0 + t * len;
+      const bend = Math.sin(t * Math.PI) * 0.9 * (ang < 0 ? -1 : 1);
+      const tx = 14.2 - Math.cos(ang * 0.78) * dist;
+      const ty = 12.6 + Math.sin(ang) * dist * 0.78 + bend * 0.35;
+      const r = (t < 0.72 ? (0.75 + t * 0.85) : (1.55 * (1 - (t - 0.72) / 0.34)));
+      const col = t > 0.86 ? "#ffb8d4" : t > 0.70 ? "#ff4e84" : baseCol;
+      fillEllipseF(g, tx, ty, Math.max(0.65, r), Math.max(0.6, r * 0.82), col);
+    }
+  }
+  // 远端纤足
+  rectF(g, 15.8, 15.5, 1.4, 4.2, "#dcd2f0");
+  rectF(g, 21.2, 15.5, 1.4, 4.2, "#dcd2f0");
+  // 灵狐修长雪白身躯与蓬松胸毛
+  fillEllipseF(g, 18.2, 13.2, 4.6, 2.7, "#faf7ff");
+  fillEllipseF(g, 21.4, 11.6, 2.8, 2.6, "#ffffff");        // 蓬松雪白胸领
+  // 金铃朱绶项圈
+  rectF(g, 20.2, 10.2, 3.2, 1.1, "#e03858");
+  fillEllipseF(g, 22.8, 11.0, 1.1, 1.1, "#ffd858");
+  // 精致尖吻狐首、修长绯尖双耳与妖娆赤瞳
+  fillEllipseF(g, 22.8, 7.6, 2.8, 2.3, "#ffffff");
+  fillEllipseF(g, 25.6, 8.2, 2.0, 1.2, "#fff2f8");
+  pxF(g, 27.2, 8.0, "#cf3c68");                            // 嫣红鼻尖
+  // 双耳斜立
+  for (let k = 0; k < 4; k++) {
+    pxF(g, 21.0 - k * 0.3, 5.4 - k * 0.85, k >= 2 ? "#ff4e84" : "#f5ecff");
+    pxF(g, 23.2 + k * 0.2, 5.2 - k * 0.85, k >= 2 ? "#ff4e84" : "#ffffff");
+  }
+  pxF(g, 23.8, 7.2, "#d92b62"); pxF(g, 23.2, 6.4, "#ff5c8a"); // 赤玉灵瞳与额间妖纹
+  // 近端玉足
+  rectF(g, 14.4, 15.5, 1.5, 4.4, "#f7f2ff"); pxF(g, 14.4, 19.5, "#ff6b98");
+  rectF(g, 22.6, 15.5, 1.5, 4.4, "#f7f2ff"); pxF(g, 22.6, 19.5, "#ff6b98");
+  return outlineSprite(cv, "#5c4578");
+}
+
+function bakeKunpeng() {   // 北冥巨鲲（v1.0.1 / v0.19.1 高精重绘）：化鹏垂天羽翼长鳍 + 鎏金北斗星纹 + 分叉流光燕尾
+  const { cv, g } = sprCtx(44, 24);
+  // 远端上扬垂天翼鳍（深海靛蓝 -> 天青羽翎 -> 金辉翼尖）
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    fillEllipseF(g, 24.5 - t * 6.5, 7.2 - t * 5.2, 3.6 - t * 2.2, 1.5, t < 0.5 ? "#1c4680" : t < 0.82 ? "#469cd6" : "#ffe27a");
+  }
+  // 燕尾分叉巨型流光尾鳍 + 飘带灵须
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    fillEllipseF(g, 9.5 - t * 6.8, 11.5 - t * 4.8, 2.4 - t * 1.2, 1.5, t < 0.6 ? "#23589c" : "#6ee2f5");
+    fillEllipseF(g, 9.5 - t * 7.2, 12.2 + t * 5.0, 2.4 - t * 1.2, 1.5, t < 0.6 ? "#1b4680" : "#58cce8");
+  }
+  pxF(g, 1.5, 6.2, "#ffe484"); pxF(g, 1.2, 17.5, "#ffe484");
+  // 流线巨鲲主体（前阔后收流体力学鲸鲲身，绝非呆板椭圆）
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24; // 0=尾柄(x=9) -> 1=巨首(x=38)
+    const bx = 9.0 + t * 29.0;
+    const profile = Math.sin(Math.pow(t, 0.72) * Math.PI);
+    const ry = 1.4 + profile * 4.9;
+    const cy = 11.8 - Math.sin(t * Math.PI) * 0.6;
+    fillEllipseF(g, bx, cy + ry * 0.36, 1.8, ry * 0.62, "#54c6e8"); // 荧光碧海腹褶
+    fillEllipseF(g, bx, cy - ry * 0.12, 1.9, ry * 0.78, "#183766"); // 北冥玄青背穹
+    fillEllipseF(g, bx, cy - ry * 0.42, 1.6, ry * 0.36, "#2c64ab"); // 天青受光脊背
+  }
+  // 鲲腹流光琴弦腹纹与鲲首威严骨冠灵眸
+  for (let gx = 20; gx <= 35; gx += 2.5) pxF(g, gx, 15.2, "#a8f8ff");
+  fillEllipseF(g, 36.8, 9.8, 3.6, 1.8, "#387cc4");
+  pxF(g, 37.5, 9.2, "#ffd85e"); pxF(g, 39.2, 9.4, "#fff6b0");       // 额骨金纹
+  fillEllipseF(g, 35.8, 11.4, 1.3, 1.0, "#ffe878"); pxF(g, 36.0, 11.2, "#ffffff"); // 沧海金眸
+  // 背脊北斗七星鎏金灵纹
+  for (const [sx, sy, sc] of [
+    [15, 10.5, "#8ef6ff"], [18.5, 9.6, "#ffe484"], [22, 9.2, "#ffffff"],
+    [25.5, 9.6, "#ffe484"], [28.5, 8.8, "#8ef6ff"], [31.5, 9.0, "#ffe484"], [34, 9.8, "#ffffff"]
+  ]) {
+    pxF(g, sx, sy, sc);
+  }
+  // 近端垂天大鹏羽翼胸鳍（多层飞羽展开）
+  for (let f = 0; f < 4; f++) {
+    const ang = 0.58 + f * 0.20;
+    const len = 10.2 - f * 1.4;
+    for (let s = 0; s <= 8; s++) {
+      const u = s / 8;
+      const fx = 26.5 - Math.cos(ang) * u * len;
+      const fy = 13.5 + Math.sin(ang) * u * len;
+      fillEllipseF(g, fx, fy, 1.6 - u * 0.7, 1.1, u < 0.55 ? "#245ea3" : u < 0.85 ? "#5ed4f2" : "#ffe680");
+    }
+  }
+  return outlineSprite(cv, "#0b1930");
+}
+
+function bakeXuanwu() {   // 灵岳玄武（v1.0.1 / v0.19.1 高精重绘）：八卦金纹墨玉龙龟 + 独立腾跃盘绕青冥灵蛇（龟蛇合体）
+  const { cv, g } = sprCtx(30, 22);
+  // 粗壮龙龟四足与利爪 + 龟尾
+  fillEllipseF(g, 4.2, 14.6, 2.2, 1.0, "#29544c");
+  for (const lx of [7.2, 16.8]) {
+    rectF(g, lx, 15.2, 3.4, 3.8, "#265248");
+    pxF(g, lx + 0.4, 19.0, "#f2cb68"); pxF(g, lx + 2.2, 19.0, "#f2cb68");
+  }
+  // 墨玉山岳巨甲（底缘甲裙 + 六边形八卦金纹穹顶）
+  fillEllipseF(g, 13.0, 12.4, 8.6, 5.2, "#1c3f38");
+  fillEllipseF(g, 12.8, 10.6, 7.2, 4.2, "#2d6356");
+  fillEllipseF(g, 12.5, 8.8, 4.8, 2.6, "#438776");
+  rectF(g, 5.2, 14.2, 15.8, 1.4, "#387364");               // 厚重甲缘护裙
+  // 龟甲八卦鎏金甲缝
+  for (const [gx, gy] of [[9.5, 10.5], [12.5, 9.2], [15.5, 10.5], [11.0, 12.4], [14.2, 12.4], [12.5, 11.0]]) {
+    pxF(g, gx, gy, "#f2c864");
+  }
+  // 威严龙龟首（伸出甲前，带龙角、金睛与颔须）
+  rectF(g, 19.8, 11.4, 3.5, 3.0, "#356e60");
+  fillEllipseF(g, 24.4, 11.8, 3.0, 2.3, "#468a78");
+  rectF(g, 24.8, 13.0, 2.6, 1.0, "#29544c");
+  pxF(g, 22.8, 9.2, "#f2c864"); pxF(g, 21.8, 8.8, "#fff2a6"); // 龙龟短角
+  pxF(g, 25.4, 11.0, "#ffe878");                              // 龟首金眸
+  // —— 盘绕龟甲并昂首吐信的青冥灵蛇（龟蛇同啸核心特征！）——
+  for (let i = 0; i <= 22; i++) {
+    const t = i / 22;
+    // 从龟甲左下斜绕过甲面中腰，再腾空昂首至龟背上方朝右前与龟首呼应
+    const sx = t < 0.55
+      ? (6.5 + (t / 0.55) * 10.5)
+      : (17.0 - Math.sin(((t - 0.55) / 0.45) * Math.PI * 0.8) * 3.2 + (t - 0.55) * 6.0);
+    const sy = t < 0.55
+      ? (13.6 - Math.sin((t / 0.55) * Math.PI * 0.5) * 5.2)
+      : (8.4 - ((t - 0.55) / 0.45) * 4.8);
+    const sr = 1.35 - Math.abs(t - 0.4) * 0.35;
+    fillEllipseF(g, sx, sy, sr, sr * 0.88, "#34b8a0");
+    pxF(g, Math.round(sx), Math.round(sy - 0.4), "#9efce8");
+  }
+  // 灵蛇昂首（位于 x=19.8, y=3.6）、金睛与绯红分叉蛇信
+  fillEllipseF(g, 20.2, 3.6, 2.2, 1.5, "#5ce0c8");
+  pxF(g, 18.6, 2.2, "#ffe878");                               // 灵蛇小金冠
+  pxF(g, 21.0, 3.2, "#fff69e");                               // 蛇眸
+  pxF(g, 22.6, 3.6, "#ff5470"); pxF(g, 23.4, 3.1, "#ff5470"); pxF(g, 23.4, 4.1, "#ff5470"); // 分叉赤信
+  return outlineSprite(cv, "#102622");
+}
+
+// ---- 飞行生灵与空中神兽两帧扑翼 + 正/背视全向高精烘焙（v1.0.1 / v0.19.1 全面重绘：彻底告别圆球毛毛虫，雕塑级东方神兽像素）----
 function bakeFlier(type, frame, vw) {
   if (type === "bird") return bakeBird(frame, vw);
-  if (type === "crane") {   // 丹顶鹤：雪羽墨翼朱砂冠
-    const { cv, g } = sprCtx(18, 13);
-    const wy = frame ? 2 : 8;
-    fillEllipseF(g, 9, 6.5, 4.2, 1.8, "#f7f9fc");
-    rectF(g, 12, 5, 4, 1.4, "#f7f9fc"); pxF(g, 15, 4.5, "#e03c3c"); // 修颈朱顶
-    pxF(g, 16.5, 5.2, "#d9a84e");                                   // 长喙
-    rectF(g, 2, 6, 3, 1, "#242834");                                // 墨尾羽
-    fillEllipseF(g, 8.5, wy, 3.4, 2.2, "#ffffff");
-    rectF(g, 6, frame ? 0.5 : 9.5, 4, 1.2, "#242834");              // 墨色羽尖
-    return outlineSprite(cv, "#3a4252");
-  }
-  if (type === "phoenix") {   // 浴火凤凰：丹朱金羽 + 华丽凤冠 + 三缕流火长翎
-    const { cv, g } = sprCtx(24, 16);
-    const wy = frame ? 3 : 11;
-    // 三道曳地金红尾翎
-    rectF(g, 1, 6, 8, 1.2, "#ff5a36"); pxF(g, 1, 6, "#ffe46b");
-    rectF(g, 2, 8.5, 7, 1.2, "#f59c2a"); pxF(g, 2, 8.5, "#fff29c");
-    rectF(g, 3, 4, 6, 1, "#f59c2a");
-    fillEllipseF(g, 13, 7.5, 4.8, 2.4, "#e8442c");
-    fillEllipseF(g, 14, 7.5, 3.0, 1.5, "#ffb838");
-    fillEllipseF(g, 18.5, 5.5, 2.2, 2.0, "#f25438");
-    rectF(g, 17, 2.5, 2, 2, "#ffd858"); pxF(g, 21, 5.5, "#ffe478"); // 金凤冠与金喙
-    pxF(g, 19, 5, "#fff8c8");
-    fillEllipseF(g, 12.5, wy, 4.6, 2.8, "#ff7830");
-    fillEllipseF(g, 12.5, frame ? 2 : 12, 3.2, 1.4, "#ffe066");
-    return outlineSprite(cv, "#6e1d14");
-  }
-  if (type === "azure_dragon") {   // 东海青龙：蜿蜒苍翠龙躯 + 金角金鬃 + 雷电龙珠
-    const { cv, g } = sprCtx(28, 16);
-    const wave = frame ? -1.2 : 1.2;
-    for (let seg = 0; seg < 7; seg++) {
-      const sx = 4 + seg * 2.8;
-      const sy = 8.5 + Math.sin(seg * 0.95 + (frame ? 1.4 : 0)) * 2.4;
-      fillEllipseF(g, sx, sy, 2.3, 2.0, seg % 2 === 0 ? "#2eb894" : "#4cd9b4");
-      pxF(g, Math.round(sx), Math.round(sy - 2), "#f4c858");        // 金色背鳍龙鬃
+  const isVert = vw === "front" || vw === "back";
+  const front = vw === "front";
+
+  if (type === "crane") {   // 丹顶仙鹤：修长S颈 + 朱砂丹顶 + 雪羽墨端飞翼 + 曳后修足
+    if (isVert) {
+      const { cv, g } = sprCtx(24, 18);
+      const wy = frame ? 4.5 : 8.5;
+      // 左右对称展翅白羽与墨色初级飞羽尖
+      for (let s = 0; s <= 7; s++) {
+        const u = s / 7;
+        fillEllipseF(g, 9.5 - u * 7.2, 8.5 + (wy - 6.5) * u, 2.2 - u * 0.8, 1.6, u > 0.72 ? "#1e222e" : "#ffffff");
+        fillEllipseF(g, 14.5 + u * 7.2, 8.5 + (wy - 6.5) * u, 2.2 - u * 0.8, 1.6, u > 0.72 ? "#1e222e" : "#ffffff");
+      }
+      fillEllipseF(g, 12, 9.2, 3.0, 3.4, "#f7f9fc");
+      if (front) {
+        rectF(g, 11.2, 3.8, 1.6, 4.5, "#222634");
+        fillEllipseF(g, 12, 3.2, 1.8, 1.7, "#ffffff");
+        rectF(g, 11.2, 1.6, 1.6, 1.1, "#e63232");             // 朱砂丹顶
+        pxF(g, 10.8, 3.2, "#141820"); pxF(g, 13.0, 3.2, "#141820");
+        rectF(g, 11.5, 4.2, 1.0, 2.0, "#e0ae4e");             // 琥珀鹤喙
+      } else {
+        fillEllipseF(g, 12, 11.5, 2.4, 1.6, "#1e222e");       // 墨色尾羽束
+        rectF(g, 11.2, 3.2, 1.6, 4.5, "#ffffff");
+        rectF(g, 11.3, 2.0, 1.4, 1.0, "#e63232");
+      }
+      rectF(g, 10.6, 12.6, 0.9, 3.5, "#384050"); rectF(g, 12.5, 12.6, 0.9, 3.5, "#384050");
+      return outlineSprite(cv, "#2c3444");
     }
-    pxF(g, 2, Math.round(8.5 + wave), "#7ef6e0");                   // 龙尾灵焰
-    fillEllipseF(g, 23, 6.8, 3.2, 2.4, "#36c49e");                  // 威严龙首
-    rectF(g, 20, 3, 1.5, 3, "#f6cf62"); pxF(g, 19, 3, "#fff4a8");   // 分叉金龙角
-    rectF(g, 24, 7.5, 3, 1.2, "#7ef6e0");                           // 飘逸龙须
-    pxF(g, 24, 6, "#fff7a8");                                       // 金睛
-    fillEllipseF(g, 26, 10.5, 1.4, 1.4, "#aef8ff");                 // 掌中雷电宝珠
-    return outlineSprite(cv, "#13473c");
+    const { cv, g } = sprCtx(24, 18);
+    // 曳后修长鹤足
+    rectF(g, 2.0, 10.2, 5.2, 0.9, "#3a4252");
+    // 墨羽尾束与雪白流线鹤躯
+    fillEllipseF(g, 6.2, 9.4, 2.4, 1.4, "#1e222e");
+    fillEllipseF(g, 10.6, 9.2, 4.4, 2.3, "#f6f9fc");
+    fillEllipseF(g, 11.0, 8.5, 3.4, 1.3, "#ffffff");
+    // 优雅 S 形鹤颈、墨色颊颈线、朱砂冠与修长金喙
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7;
+      const nx = 14.2 + t * 3.8 + Math.sin(t * Math.PI) * 0.6;
+      const ny = 8.6 - t * 3.6;
+      fillEllipseF(g, nx, ny, 1.25, 1.1, "#ffffff");
+      if (t > 0.25 && t < 0.85) pxF(g, Math.round(nx - 0.4), Math.round(ny + 0.6), "#202430");
+    }
+    fillEllipseF(g, 18.5, 4.8, 1.7, 1.5, "#ffffff");
+    rectF(g, 17.6, 3.2, 1.7, 1.1, "#e63030");                 // 鲜明丹顶
+    pxF(g, 19.0, 4.6, "#141820");
+    rectF(g, 20.0, 4.8, 2.8, 0.95, "#dfb052");                // 修长鹤喙
+    // 宽阔仙鹤飞翼（两帧上下舒展扑翼 + 黑色飞羽端）
+    const wingUp = frame === 0;
+    for (let f = 0; f < 4; f++) {
+      const tipX = 7.4 + f * 1.6;
+      const tipY = wingUp ? (2.0 + f * 0.55) : (15.4 - f * 0.5);
+      for (let s = 0; s <= 6; s++) {
+        const u = s / 6;
+        const wx = 11.4 + (tipX - 11.4) * u;
+        const wy = 8.8 + (tipY - 8.8) * u;
+        fillEllipseF(g, wx, wy, 1.5 - u * 0.45, 1.1, u > 0.74 ? "#1c202c" : "#ffffff");
+      }
+    }
+    return outlineSprite(cv, "#2e3646");
   }
-  // fairy 小仙龙：翠紫蝶翼微龙
-  const { cv, g } = sprCtx(16, 12);
-  const wy = frame ? 2.5 : 8.5;
-  fillEllipseF(g, 8, 6.5, 3.8, 1.8, "#68d8b8");
-  fillEllipseF(g, 12, 5.2, 2.0, 1.8, "#7ce8c8");
-  pxF(g, 12.8, 4.8, "#1c2030");
-  rectF(g, 2, 6, 3, 1.2, "#b884f0");
-  fillEllipseF(g, 7.5, wy, 3.0, 2.2, "#c996f8");
-  pxF(g, 7.5, wy, "#f2e6ff");
-  return outlineSprite(cv, "#2d4a58");
+
+  if (type === "phoenix") {   // 浴火凤凰（34×24 高精重绘）：三缕孔雀火眼飘带长翎 + 双层流火飞羽巨翼 + 鎏金三羽凤冠
+    if (isVert) {
+      const { cv, g } = sprCtx(32, 24);
+      const wy = frame ? 4.0 : 11.0;
+      // 华丽展翅火羽（左右各 4 支渐层赤金飞羽）
+      for (let side of [-1, 1]) {
+        for (let f = 0; f < 4; f++) {
+          const tx = 16 + side * (13.5 - f * 1.4);
+          const ty = wy + f * 2.1;
+          for (let s = 0; s <= 7; s++) {
+            const u = s / 7;
+            const px = 16 + (tx - 16) * u, py = 10.5 + (ty - 10.5) * u;
+            const col = u < 0.38 ? "#cc281e" : u < 0.72 ? "#ff6e26" : "#ffe264";
+            fillEllipseF(g, px, py, 1.7 - u * 0.5, 1.3, col);
+          }
+        }
+      }
+      // 曳地三道流火孔雀眼尾翎
+      for (const ox of [-3.6, 0, 3.6]) {
+        for (let s = 0; s <= 7; s++) {
+          const u = s / 7;
+          fillEllipseF(g, 16 + ox * (0.5 + u * 0.8), 13.5 + u * 7.5, 1.2, 1.1, u < 0.6 ? "#f24c26" : "#ffb834");
+        }
+        fillEllipseF(g, 16 + ox * 1.3, 21.0, 1.5, 1.3, "#ffd856");
+        pxF(g, Math.round(16 + ox * 1.3), 21, "#38e0c0");
+      }
+      fillEllipseF(g, 16, 11.0, 3.6, 4.0, "#e63c24");
+      fillEllipseF(g, 16, 11.4, 2.2, 2.6, "#ffae34");
+      fillEllipseF(g, 16, 5.6, 2.4, 2.2, "#f5502e");
+      // 三羽鎏金凤冠
+      rectF(g, 15.5, 1.5, 1.0, 2.8, "#ffe46c"); pxF(g, 13.8, 2.4, "#ffd24c"); pxF(g, 17.6, 2.4, "#ffd24c");
+      if (front) {
+        pxF(g, 14.6, 5.2, "#fff8b8"); pxF(g, 17.2, 5.2, "#fff8b8");
+        rectF(g, 15.4, 6.4, 1.2, 1.4, "#ffd858");
+      }
+      return outlineSprite(cv, "#5e140e");
+    }
+
+    const { cv, g } = sprCtx(34, 24);
+    const wingUp = frame === 0;
+    // 1) 三道蜿蜒流火长尾翎 + 尾端孔雀翠金火眼翎斑
+    const plumes = [
+      { y0: 11.2, amp: -2.4, len: 14.5, ph: 0.2 },
+      { y0: 12.6, amp: 1.8,  len: 15.6, ph: 1.8 },
+      { y0: 13.8, amp: 2.8,  len: 12.8, ph: 3.1 },
+    ];
+    for (let p = 0; p < plumes.length; p++) {
+      const pl = plumes[p];
+      let ex = 3, ey = 12;
+      for (let s = 0; s <= 16; s++) {
+        const u = s / 16;
+        const tx = 16.5 - u * pl.len;
+        const ty = pl.y0 + Math.sin(u * Math.PI * 1.7 + pl.ph + (frame ? 0.9 : 0)) * pl.amp + u * (p - 1) * 2.2;
+        ex = tx; ey = ty;
+        fillEllipseF(g, tx, ty, 1.15, 0.9, u < 0.45 ? "#e63b22" : u < 0.8 ? "#ff8628" : "#ffd858");
+      }
+      fillEllipseF(g, ex, ey, 1.8, 1.4, "#ff7828");
+      fillEllipseF(g, ex, ey, 1.2, 0.95, "#ffe66c");
+      pxF(g, Math.round(ex), Math.round(ey), "#36e2c4");      // 翠玉凤翎眼
+    }
+    // 2) 远端副翼（营造双翼立体景深）
+    for (let f = 0; f < 4; f++) {
+      const tx = 14.5 - f * 1.8, ty = wingUp ? (2.2 + f * 0.9) : (19.5 - f * 0.8);
+      for (let s = 0; s <= 6; s++) {
+        const u = s / 6;
+        fillEllipseF(g, 19.5 + (tx - 19.5) * u, 10.6 + (ty - 10.6) * u, 1.4, 1.1, u < 0.55 ? "#b5221a" : "#ff9428");
+      }
+    }
+    // 3) 凤凰丹朱金胸流线身躯与修长凤颈
+    fillEllipseF(g, 19.6, 12.2, 5.2, 2.8, "#d93220");
+    fillEllipseF(g, 21.2, 12.6, 3.6, 1.9, "#ffa42e");
+    pxF(g, 18.5, 15.4, "#ffd85e"); pxF(g, 20.2, 15.4, "#ffd85e"); // 收拢金爪
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7;
+      fillEllipseF(g, 23.4 + t * 2.6, 11.0 - t * 4.2, 1.8 - t * 0.3, 1.5, t < 0.5 ? "#e84226" : "#ff682c");
+    }
+    // 4) 威仪凤首、三羽鎏金凤冠与弯钩金喙
+    fillEllipseF(g, 26.8, 6.4, 2.3, 2.0, "#f5502c");
+    pxF(g, 27.6, 5.8, "#fff8b8");                             // 凤眸
+    rectF(g, 28.8, 6.2, 2.4, 1.1, "#ffd858"); pxF(g, 30.8, 6.8, "#ffb834"); // 弯金喙
+    // 华丽后掠三羽金冠
+    for (let c = 0; c < 3; c++) {
+      for (let k = 0; k < 4; k++) {
+        pxF(g, 25.8 - k * 0.9 - c * 0.4, 4.6 - k * (0.85 - c * 0.22), k >= 2 ? "#fff6a8" : "#ffd24c");
+      }
+    }
+    // 5) 近端主火翼（5 支分明赤->橙->金初级飞羽，彻底告别单块椭圆！）
+    for (let f = 0; f < 5; f++) {
+      const tipX = 11.2 + f * 2.1;
+      const tipY = wingUp ? (1.8 + f * 0.85) : (21.2 - f * 0.85);
+      for (let s = 0; s <= 8; s++) {
+        const u = s / 8;
+        const wx = 19.2 + (tipX - 19.2) * u;
+        const wy = 11.4 + (tipY - 11.4) * u;
+        const col = u < 0.36 ? "#d92b1e" : u < 0.72 ? "#ff7626" : "#ffe86e";
+        fillEllipseF(g, wx, wy, 1.65 - u * 0.55, 1.25 - u * 0.3, col);
+      }
+    }
+    return outlineSprite(cv, "#5c140e");
+  }
+
+  if (type === "azure_dragon") {   // 东海青龙（40×24 殿堂级重绘）：纤长矫健双S盘云游龙 + 鎏金腹鳞与赤金背鬣 + 四足三爪踏云 + 鹿角长须龙首 + 悬空雷电宝珠
+    if (isVert) {
+      const { cv, g } = sprCtx(28, 24);
+      const wave = frame ? -1 : 1;
+      for (let i = 0; i <= 38; i++) {
+        const t = i / 38;
+        const sx = 14 + Math.sin(t * Math.PI * 2.5 + wave * 0.45) * (7.4 * (1 - t * 0.32));
+        const sy = 2.6 + t * 14.2;
+        const r = 0.72 + Math.sin(Math.pow(t, 0.7) * Math.PI * 0.88) * 1.15;
+        fillEllipseF(g, sx, sy + r * 0.45, r * 0.85, r * 0.65, "#f3cb68");
+        fillEllipseF(g, sx, sy, r, r * 0.85, "#1b8c73");
+        fillEllipseF(g, sx, sy - r * 0.35, r * 0.72, r * 0.5, "#68ebd0");
+      }
+      rectF(g, 5.2, 12.6, 2.2, 1.2, "#24a085"); pxF(g, 4.4, 13.8, "#ffe478"); pxF(g, 5.8, 14.0, "#ffe478");
+      rectF(g, 20.6, 12.6, 2.2, 1.2, "#24a085"); pxF(g, 22.2, 13.8, "#ffe478"); pxF(g, 23.6, 14.0, "#ffe478");
+      if (front) {
+        fillEllipseF(g, 14, 15.2, 3.2, 2.7, "#2ab595");
+        fillEllipseF(g, 14, 16.6, 2.2, 1.4, "#62e3c4");
+        for (let k = 0; k < 4; k++) {
+          pxF(g, 11.4 - k * 0.75, 12.4 - k * 0.9, k >= 2 ? "#fff6a8" : "#f5c452");
+          pxF(g, 16.6 + k * 0.75, 12.4 - k * 0.9, k >= 2 ? "#fff6a8" : "#f5c452");
+        }
+        pxF(g, 9.6, 10.8, "#ffe478"); pxF(g, 18.4, 10.8, "#ffe478");
+        pxF(g, 12.2, 14.8, "#fff89c"); pxF(g, 15.8, 14.8, "#fff89c");
+        rectF(g, 7.2, 16.2, 3.8, 0.85, "#8efcf0"); rectF(g, 17.0, 16.2, 3.8, 0.85, "#8efcf0");
+        fillEllipseF(g, 14, 21.2, 1.6, 1.6, "#5cd8ff");
+        pxF(g, 14, 21.0, "#ffffff");
+      } else {
+        fillEllipseF(g, 14, 15.6, 3.0, 2.5, "#21947a");
+        fillEllipseF(g, 14, 14.8, 1.7, 2.0, "#ff7e44");
+        for (let k = 0; k < 4; k++) {
+          pxF(g, 11.4 - k * 0.75, 12.8 - k * 0.9, "#f5c452");
+          pxF(g, 16.6 + k * 0.75, 12.8 - k * 0.9, "#f5c452");
+        }
+      }
+      return outlineSprite(cv, "#0d382f");
+    }
+
+    // 侧视 40×24：纤长双S腾云游龙（半径 0.65~1.55px，双波峰大曲率蜿蜒，彻底告别粗短直筒与圆球！）
+    const { cv, g } = sprCtx(40, 24);
+    const ph = frame ? 0.65 : 0.0;
+    const spinePt = (t) => {
+      const x = 4.2 + t * 23.0;
+      const waveY = Math.sin(t * Math.PI * 2.55 - 0.55 + ph) * (3.7 * (0.62 + 0.38 * Math.sin(t * Math.PI)));
+      const neckLift = t > 0.78 ? -Math.pow((t - 0.78) / 0.22, 1.3) * 3.8 : (1 - t) * 1.4;
+      const y = 12.0 + waveY + neckLift;
+      const r = 0.62 + Math.sin(Math.pow(t, 0.65) * Math.PI * 0.90) * 0.94;
+      return { x, y, r };
+    };
+
+    // 1) 龙尾三缕苍青赤金流火尾翎
+    const p0 = spinePt(0);
+    for (let f = -1; f <= 1; f++) {
+      for (let k = 0; k <= 4; k++) {
+        const u = k / 4;
+        pxF(g, p0.x - u * 3.0, p0.y + f * u * 1.6, u > 0.65 ? "#ffd866" : (f === 0 ? "#7efcf0" : "#ff7e46"));
+      }
+    }
+
+    // 2) 背脊锯齿鎏金龙鳍鬣
+    for (let i = 4; i <= 62; i += 4) {
+      const t = i / 68;
+      const p = spinePt(t);
+      pxF(g, p.x - 0.5, p.y - p.r - 0.75, (i % 8 === 0) ? "#ff7e46" : "#ffd862");
+    }
+
+    // 3) 68 步微采样连续纤长龙躯（金腹 + 碧鳞 + 苍青脊光，丝滑连续零球感）
+    for (let i = 0; i <= 68; i++) {
+      const p = spinePt(i / 68);
+      fillEllipseF(g, p.x, p.y + p.r * 0.62, p.r * 0.88, p.r * 0.55, (i % 6 === 0) ? "#d89c38" : "#f5cf6e");
+    }
+    for (let i = 0; i <= 68; i++) {
+      const p = spinePt(i / 68);
+      fillEllipseF(g, p.x, p.y, p.r * 1.02, p.r * 0.88, "#17826b");
+      fillEllipseF(g, p.x, p.y - p.r * 0.25, p.r * 0.86, p.r * 0.58, "#2db897");
+    }
+    for (let i = 0; i <= 68; i++) {
+      const p = spinePt(i / 68);
+      pxF(g, Math.round(p.x), Math.round(p.y - p.r * 0.55), "#7ef0d4");
+      if (i % 7 === 3 && i > 10 && i < 60) {
+        pxF(g, Math.round(p.x), Math.round(p.y), "#bafff2");
+      }
+    }
+
+    // 4) 前后四足（远端暗翠副足 + 近端明翠主足 + 黄金三趾鹰爪 + 肘际祥云）
+    const pRear = spinePt(0.28);
+    const pFore = spinePt(0.74);
+    rectF(g, pRear.x + 1.4, pRear.y + 0.8, 1.1, 2.6, "#146654"); pxF(g, pRear.x + 2.0, pRear.y + 3.4, "#d9a842");
+    rectF(g, pFore.x + 1.8, pFore.y + 0.6, 1.1, 2.6, "#146654"); pxF(g, pFore.x + 2.6, pFore.y + 3.2, "#d9a842");
+    for (const [lp, dx1, dy1, dx2, dy2] of [
+      [pRear, -1.6, 2.0, -0.4, 4.2],
+      [pFore,  1.2, 2.2,  2.8, 4.0]
+    ]) {
+      pxF(g, lp.x - 1.6, lp.y + 1.4, "#9efcf2");
+      for (let s = 0; s <= 4; s++) {
+        const u = s / 4;
+        const lx = u < 0.5 ? (lp.x + dx1 * (u * 2)) : (lp.x + dx1 + (dx2 - dx1) * ((u - 0.5) * 2));
+        const ly = u < 0.5 ? (lp.y + dy1 * (u * 2)) : (lp.y + dy1 + (dy2 - dy1) * ((u - 0.5) * 2));
+        fillEllipseF(g, lx, ly, 0.95, 0.85, "#25a386");
+      }
+      const cx = lp.x + dx2, cy = lp.y + dy2;
+      pxF(g, cx + 1.1, cy - 0.4, "#ffe474");
+      pxF(g, cx + 1.2, cy + 0.7, "#ffe474");
+      pxF(g, cx,       cy + 1.1, "#f2b946");
+    }
+
+    // 5) 精雕东方苍龙首（长鹿角后掠 + 赤金脑后飞鬃 + 翘鼻长上颚 + 微张怒口 + 向前上方飘举的龙须）
+    const hp = spinePt(1.0);
+    const hx = hp.x + 0.8, hy = hp.y - 0.4;
+    for (let m = 0; m < 3; m++) {
+      pxF(g, hx - 1.6 - m * 0.8, hy + 0.2 + m * 0.4, "#ff7840");
+      pxF(g, hx - 1.8 - m * 0.8, hy - 0.7 + m * 0.3, "#ffd862");
+    }
+    for (let k = 0; k <= 5; k++) {
+      pxF(g, hx - 0.4 - k * 0.95, hy - 1.6 - k * 0.68, k >= 4 ? "#fff9c4" : "#f4c24c");
+    }
+    pxF(g, hx - 2.6, hy - 4.5, "#ffe680"); pxF(g, hx - 2.6, hy - 5.4, "#fff9c4");
+    pxF(g, hx - 4.2, hy - 3.0, "#f4c24c");
+    fillEllipseF(g, hx + 0.8, hy - 0.3, 2.2, 1.8, "#2ab595");
+    rectF(g, hx + 1.8, hy - 1.2, 3.8, 1.6, "#3ccca8");
+    pxF(g, hx + 5.6, hy - 1.6, "#7cf2d6"); pxF(g, hx + 5.6, hy - 0.8, "#4ad6b4");
+    pxF(g, hx + 2.8, hy + 0.5, "#d63c3c"); pxF(g, hx + 3.8, hy + 0.5, "#ffffff");
+    for (let j = 0; j <= 3; j++) pxF(g, hx + 1.6 + j * 0.9, hy + 1.3 + j * 0.15, "#21947a");
+    pxF(g, hx + 1.2, hy - 1.5, "#ffd862");
+    pxF(g, hx + 1.8, hy - 0.7, "#fff9a8");
+    for (let w = 1; w <= 4; w++) {
+      pxF(g, hx + 4.8 + w * 0.8, hy - 1.8 - Math.sin(w * 0.8 + ph) * 1.1, "#94fcf2");
+    }
+
+    // 6) 独立悬浮于龙首右前方的雷电龙珠（与龙口相隔清晰空气，晶莹剔透不粘连）
+    const orbX = 36.2, orbY = frame ? 12.2 : 11.2;
+    fillEllipseF(g, orbX, orbY, 1.8, 1.8, "#4cd4ff");
+    fillEllipseF(g, orbX, orbY, 1.1, 1.1, "#e0fdff");
+    pxF(g, orbX - 0.3, orbY - 0.3, "#ffffff");
+    pxF(g, orbX - 2.4, orbY + 1.6, "#9ef8ff"); pxF(g, orbX + 1.8, orbY - 2.2, "#9ef8ff");
+    return outlineSprite(cv, "#0c362d");
+  }
+
+  // fairy 幻彩蝶翼小仙龙（22×18 高精重绘）：四片幻彩眼斑蝴蝶翼 + 灵动卷尾小青龙 + 小金角与晶莹大眼
+  if (isVert) {
+    const { cv, g } = sprCtx(22, 18);
+    const spread = frame ? 0.82 : 1.0;
+    for (const side of [-1, 1]) {
+      fillEllipseF(g, 11 + side * 5.6 * spread, 6.4, 3.8 * spread, 2.6, "#b874f8");
+      fillEllipseF(g, 11 + side * 6.2 * spread, 6.2, 2.0 * spread, 1.4, "#f4d4ff");
+      pxF(g, Math.round(11 + side * 6.8 * spread), 6, "#7ef8f0");
+      fillEllipseF(g, 11 + side * 4.4 * spread, 10.6, 2.6 * spread, 2.0, "#9664e8");
+      pxF(g, Math.round(11 + side * 4.6 * spread), 10.6, "#ffd878");
+    }
+    fillEllipseF(g, 11, 9.5, 2.3, 3.4, "#5cdbb8");
+    fillEllipseF(g, 11, 5.4, 2.4, 2.1, "#7ceecc");
+    pxF(g, 9.4, 3.2, "#ffe066"); pxF(g, 12.6, 3.2, "#ffe066");
+    if (front) {
+      pxF(g, 9.8, 5.2, "#182032"); pxF(g, 12.2, 5.2, "#182032");
+      fillEllipseF(g, 11, 9.8, 1.3, 2.0, "#d8fff2");
+    }
+    fillEllipseF(g, 11, 14.4, 1.3, 1.3, "#e59eff");
+    return outlineSprite(cv, "#253e52");
+  }
+  const { cv, g } = sprCtx(22, 18);
+  const wingUp = frame === 0;
+  // 远端蝶翼
+  fillEllipseF(g, 10.2, wingUp ? 4.2 : 12.2, 2.8, 2.2, "#9a5ee2");
+  // 灵动卷曲小龙尾与尾端紫晶灵珠
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const tx = 10.0 - t * 6.6;
+    const ty = 10.6 + Math.sin(t * 3.8) * 1.6;
+    fillEllipseF(g, tx, ty, 1.5 - t * 0.8, 1.2 - t * 0.6, "#4ec9a8");
+  }
+  fillEllipseF(g, 3.0, 10.2, 1.4, 1.3, "#e89cff"); pxF(g, 2.8, 9.9, "#ffffff");
+  // 娇小圆润小龙身与奶白肚皮
+  fillEllipseF(g, 12.4, 10.2, 3.6, 2.2, "#5ad6b4");
+  fillEllipseF(g, 13.0, 11.0, 2.4, 1.1, "#d8fff0");
+  // 大眼萌龙首与微弯小金角
+  fillEllipseF(g, 16.4, 7.8, 2.6, 2.3, "#78eccb");
+  fillEllipseF(g, 18.4, 8.3, 1.4, 1.1, "#96f7dc");
+  pxF(g, 15.0, 5.2, "#ffe066"); pxF(g, 14.3, 4.6, "#fff6b0"); // 小金角
+  rectF(g, 16.8, 7.0, 1.4, 1.5, "#182034"); pxF(g, 17.2, 7.0, "#ffffff"); // 水灵大眼高光
+  pxF(g, 17.6, 8.8, "#ff94b8");                               // 腮红
+  // 近端前后双蝶翼（上大前翅 + 下圆后翅 + 幻彩眼斑）
+  const fy = wingUp ? 4.4 : 13.0;
+  const hy = wingUp ? 6.8 : 11.2;
+  fillEllipseF(g, 11.4, fy, 3.8, 2.6, "#bd78ff");
+  fillEllipseF(g, 11.2, fy - (wingUp ? 0.4 : -0.4), 2.2, 1.4, "#f4d4ff");
+  pxF(g, 10.8, Math.round(fy), "#7efaf0");
+  fillEllipseF(g, 8.4, hy, 2.4, 1.8, "#9c62eb");
+  pxF(g, 8.2, Math.round(hy), "#ffe47a");
+  return outlineSprite(cv, "#253e52");
 }
 
 const BAKE_CREATURES = {
@@ -11167,8 +11630,10 @@ function bakeCreatureVert(type, view) {
     const cx = 12;
     if (front) {
       if (type === "nine_tailed_fox") {
-        fillEllipseF(g, cx - 5, 7, 2.5, 2.2, "#f4ecff"); pxF(g, cx - 7, 6, "#ff6b96");
-        fillEllipseF(g, cx + 5, 7, 2.5, 2.2, "#f4ecff"); pxF(g, cx + 7, 6, "#ff6b96");
+        for (const [ox, oy] of [[-9.2, 10.5], [-8.6, 7.6], [-7.4, 5.0], [-5.5, 3.0], [0, 1.2], [5.5, 3.0], [7.4, 5.0], [8.6, 7.6], [9.2, 10.5]]) {
+          fillEllipseF(g, cx + ox * 0.72, oy + 1.2, 1.15, 1.35, "#f4ecff");
+          pxF(g, Math.round(cx + ox), Math.round(oy), "#ff4e84");
+        }
       }
       fillEllipseF(g, cx, 9, q.w / 2, q.hh, q.body);
       if (q.patch) fillEllipseF(g, cx, 9.5, 3.2, 2, q.patch);
@@ -11200,9 +11665,10 @@ function bakeCreatureVert(type, view) {
     } else {
       fillEllipseF(g, cx, 8, q.w / 2, q.hh + 1, q.body);
       if (type === "nine_tailed_fox") {
-        for (const ox of [-5, -2.5, 0, 2.5, 5]) {
-          fillEllipseF(g, cx + ox, 8.5, 1.8, 3.2, "#fff6ff");
-          pxF(g, Math.round(cx + ox), 5, "#ff6b96");
+        for (let ti = -4; ti <= 4; ti++) {
+          const ox = ti * 2.1, oy = 4.2 + Math.abs(ti) * 0.75;
+          fillEllipseF(g, cx + ox, oy + 3.2, 1.35, 3.0, (ti & 1) ? "#eadcff" : "#ffffff");
+          pxF(g, Math.round(cx + ox), Math.round(oy), "#ff4e84");
         }
       } else {
         const tailC = (type === "horse") ? "#2e1d14" : (type === "qilin") ? "#ff8838" : (type === "unicorn") ? "#d8b4f8" : q.body;
@@ -11319,22 +11785,26 @@ function bakeCreatureVert(type, view) {
     }
     return outlineSprite(cv, "#223040");
   }
-  if (type === "mermaid") {   // v0.5.0：人鱼正/背视（头肩 + 鳞尾分叉）
-    const { cv, g } = sprCtx(14, 14);
+  if (type === "mermaid") {   // 沧海鲛人正/背视（v1.0.1 / v0.19.1 高精版）
+    const { cv, g } = sprCtx(20, 18);
     if (front) {
-      fillEllipseF(g, 7, 3.5, 2.6, 2.6, "#f0d0b0");
-      pxF(g, 5.5, 3, "#111111"); pxF(g, 8.5, 3, "#111111");
-      fillEllipseF(g, 7, 1.6, 2.6, 1.4, "#e88a4a");       // 发
-      rectF(g, 4.5, 6, 5, 4, "#3aa88a");                   // 身
-      fillEllipseF(g, 7, 11, 2.4, 2.4, "#3aa88a");         // 尾根
-      fillEllipseF(g, 4.5, 12.5, 1.6, 1.6, "#2a8870"); fillEllipseF(g, 9.5, 12.5, 1.6, 1.6, "#2a8870");   // 尾鳍分叉
+      fillEllipseF(g, 10, 5.0, 3.6, 3.0, "#ee7844");
+      fillEllipseF(g, 10, 4.4, 2.6, 2.4, "#fae0c8");
+      pxF(g, 10, 1.8, "#ffe678");
+      pxF(g, 8.8, 4.2, "#1c324e"); pxF(g, 11.2, 4.2, "#1c324e");
+      rectF(g, 7.6, 6.8, 4.8, 3.2, "#f7dac0");
+      rectF(g, 8.0, 7.4, 4.0, 1.4, "#6edcf2");
+      fillEllipseF(g, 10, 11.8, 2.6, 2.8, "#2cb898");
+      pxF(g, 10, 11.2, "#a8fff0");
+      fillEllipseF(g, 7.0, 15.0, 2.2, 1.4, "#54e2c6"); fillEllipseF(g, 13.0, 15.0, 2.2, 1.4, "#54e2c6");
     } else {
-      fillEllipseF(g, 7, 3.5, 2.8, 2.6, "#e88a4a");        // 背视满头橙发
-      rectF(g, 4.5, 6, 5, 4, "#2f9078");
-      fillEllipseF(g, 7, 11, 2.4, 2.4, "#2f9078");
-      fillEllipseF(g, 4.5, 12.5, 1.6, 1.6, "#20705c"); fillEllipseF(g, 9.5, 12.5, 1.6, 1.6, "#20705c");
+      fillEllipseF(g, 10, 5.6, 3.8, 3.8, "#ee7844");
+      pxF(g, 10, 1.8, "#ffe678");
+      fillEllipseF(g, 10, 11.6, 2.6, 3.0, "#1e967e");
+      pxF(g, 10, 11.4, "#7ef8e4");
+      fillEllipseF(g, 7.0, 15.0, 2.2, 1.4, "#40c9ae"); fillEllipseF(g, 13.0, 15.0, 2.2, 1.4, "#40c9ae");
     }
-    return outlineSprite(cv, "#1a5a48");
+    return outlineSprite(cv, "#14473e");
   }
   if (type === "koi" || type === "moonfish") {
     const isKoi = type === "koi";
@@ -11369,31 +11839,48 @@ function bakeCreatureVert(type, view) {
     return outlineSprite(cv, "#362012");
   }
   if (type === "xuanwu") {
-    const { cv, g } = sprCtx(20, 16);
-    fillEllipseF(g, 10, 9, 7, 5, "#29544c");
-    fillEllipseF(g, 10, 6.8, 4.6, 3, "#3d786a");
-    pxF(g, 8, 7, "#f2c864"); pxF(g, 12, 7, "#7ef2d4");
-    if (front) {
-      fillEllipseF(g, 10, 2.6, 2.6, 2, "#468272");
-      pxF(g, 8.8, 2.2, "#ffe878"); pxF(g, 11.2, 2.2, "#ffe878");
-    } else {
-      rectF(g, 9, 13, 2, 2, "#468272");
+    const { cv, g } = sprCtx(24, 20);
+    fillEllipseF(g, 12, 11.4, 7.8, 5.2, "#1e423b");
+    fillEllipseF(g, 12, 9.6, 5.8, 3.6, "#326e5f");
+    pxF(g, 9.5, 9.5, "#f2c864"); pxF(g, 14.5, 9.5, "#f2c864"); pxF(g, 12, 8.2, "#f2c864");
+    // 盘绕龟背并昂首的青灵蛇
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      fillEllipseF(g, 7.5 + t * 8.5, 11.5 - t * 6.5, 1.2, 1.1, "#48d4bc");
     }
-    return outlineSprite(cv, "#122924");
+    fillEllipseF(g, 15.8, 4.2, 1.9, 1.4, "#6ef0d8");
+    pxF(g, 15.2, 3.8, "#fff69e"); pxF(g, 17.6, 4.2, "#ff5470");
+    rectF(g, 5.5, 15.0, 2.6, 2.4, "#29594e"); rectF(g, 15.9, 15.0, 2.6, 2.4, "#29594e");
+    if (front) {
+      fillEllipseF(g, 12, 14.6, 2.8, 2.2, "#468a78");
+      pxF(g, 10.6, 14.2, "#ffe878"); pxF(g, 13.4, 14.2, "#ffe878");
+    } else {
+      rectF(g, 11, 16.2, 2, 2.2, "#356e60");
+    }
+    return outlineSprite(cv, "#102622");
   }
   if (type === "kunpeng") {
-    const { cv, g } = sprCtx(38, 18);
-    if (front) {
-      fillEllipseF(g, 19, 9, 12, 6.8, "#1c3d6e");
-      fillEllipseF(g, 19, 13, 9, 2.8, "#4ca6d8");
-      fillEllipseF(g, 5, 11, 4.5, 1.8, "#3688c8"); fillEllipseF(g, 33, 11, 4.5, 1.8, "#3688c8");
-      pxF(g, 14, 7, "#8ef6ff"); pxF(g, 24, 7, "#8ef6ff"); pxF(g, 19, 6, "#ffe484");
-    } else {
-      fillEllipseF(g, 19, 9, 6, 4.5, "#1c3d6e");
-      fillEllipseF(g, 10, 6, 6.5, 3.8, "#3688c8"); fillEllipseF(g, 28, 6, 6.5, 3.8, "#3688c8");
-      fillEllipseF(g, 10, 12, 6.5, 3.5, "#2a5b9c"); fillEllipseF(g, 28, 12, 6.5, 3.5, "#2a5b9c");
+    const { cv, g } = sprCtx(40, 22);
+    // 左右垂天羽翼长鳍
+    for (const side of [-1, 1]) {
+      for (let s = 0; s <= 8; s++) {
+        const u = s / 8;
+        fillEllipseF(g, 20 + side * (7 + u * 11.5), 11.5 + u * 2.4, 2.6 - u * 1.2, 1.5, u < 0.55 ? "#245ea3" : u < 0.85 ? "#58cce8" : "#ffe480");
+      }
     }
-    return outlineSprite(cv, "#0d1e38");
+    if (front) {
+      fillEllipseF(g, 20, 11.0, 9.2, 5.8, "#183766");
+      fillEllipseF(g, 20, 8.4, 6.8, 2.8, "#2c64ab");
+      fillEllipseF(g, 20, 14.2, 7.2, 2.4, "#58cce8");
+      pxF(g, 15.2, 10.4, "#ffe878"); pxF(g, 24.8, 10.4, "#ffe878");
+      pxF(g, 20, 7.6, "#ffe484"); pxF(g, 17.5, 8.4, "#8ef6ff"); pxF(g, 22.5, 8.4, "#8ef6ff");
+    } else {
+      fillEllipseF(g, 20, 11.0, 7.4, 4.8, "#183766");
+      fillEllipseF(g, 20, 8.8, 5.2, 2.4, "#2c64ab");
+      fillEllipseF(g, 15.5, 7.2, 3.8, 2.0, "#4cb8e8"); fillEllipseF(g, 24.5, 7.2, 3.8, 2.0, "#4cb8e8");
+      pxF(g, 20, 8.6, "#ffe484");
+    }
+    return outlineSprite(cv, "#0b1930");
   }
   // fish（鱼群）：正/背视三阶银蓝小圆身 + 对称尾
   const { cv, g } = sprCtx(6, 6);
@@ -13257,22 +13744,25 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
           if (collectGlow && hasLamp && _nightGlows.length < 220) {
             _nightGlows.push(px + s * 0.5, py + s * 0.35, s * 1.15, 0);
           }
-        } else if (tile === T.PATH && typeof roadOrganicSprite === "function") {
-          const rc = nt => nt === T.PATH || nt === T.BRIDGE || nt === T.GATE || nt === T.DOCK ||
-                           nt === T.HOUSE || nt === T.MARKET || nt === T.MUSEUM || nt === T.PARK_GATE;
-          const om = (rc(tN) ? 1 : 0) | (rc(tS) ? 2 : 0) | (rc(tW) ? 4 : 0) | (rc(tE) ? 8 : 0);
-          let dm = 0;
-          if (!(om & 1) && !(om & 4) && rc(tileAt(x - 1, y - 1))) dm |= 1;
-          if (!(om & 1) && !(om & 8) && rc(tileAt(x + 1, y - 1))) dm |= 2;
-          if (!(om & 2) && !(om & 4) && rc(tileAt(x - 1, y + 1))) dm |= 4;
-          if (!(om & 2) && !(om & 8) && rc(tileAt(x + 1, y + 1))) dm |= 8;
-          spr = roadOrganicSprite(om, dm, eTier, v);
+        } else if (tile === T.PATH) {
+          // v0.19.1 经典像素补丁：小块地形（石板路/农田/河流/池塘）保留干净利落的方块像素样式
+          spr = tileSprite(T.PATH, eTier, v);
         } else if (isFlora) {
-          // 底层先铺连续草甸，再将树冠/灌丛/奇花按亚格微偏移绘制，彻底消除森林与花丛的行列网格感
           spr = tileSprite(T.GRASS, eTier, v);
-          floraJx = (hash2(x * 31 + 7, y * 17 + 3) - 0.5) * 0.30 * s;
-          floraJy = (hash2(x * 19 + 11, y * 41 + 5) - 0.5) * 0.24 * s;
-          floraSc = 0.94 + hash2(x * 23 + 13, y * 29 + 9) * 0.14;
+          const nearCrispTile = (nt, wx2, wy2) => {
+            if (nt === T.FARM || nt === T.PATH || nt === T.HOUSE || nt === T.FENCE || nt === T.PASTURE) return true;
+            if (nt === T.WATER && (hasPonds || hasRivers)) {
+              const k2 = wx2 + "," + wy2;
+              return (hasPonds && world.ponds.has(k2)) || (hasRivers && world.rivers.has(k2));
+            }
+            return false;
+          };
+          if (!nearCrispTile(tN, x, y - 1) && !nearCrispTile(tS, x, y + 1) &&
+              !nearCrispTile(tW, x - 1, y) && !nearCrispTile(tE, x + 1, y)) {
+            floraJx = (hash2(x * 31 + 7, y * 17 + 3) - 0.5) * 0.14 * s;
+            floraJy = (hash2(x * 19 + 11, y * 41 + 5) - 0.5) * 0.12 * s;
+            floraSc = 0.96 + hash2(x * 23 + 13, y * 29 + 9) * 0.08;
+          }
         } else if (tile === T.BERRY || tile === T.FRUIT) {
           spr = propSprite(tile === T.BERRY ? "berry" : "fruit", eTier, v, world.berryStock.get(x + "," + y) || 0);
         } else if (tile === T.FARM) {
@@ -13284,35 +13774,35 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
         ctx.drawImage(spr, px, py, s + 0.5, s + 0.5);
 
-        // v0.19.0 陆地岬角与沙草交界有机圆弧削角（在树冠叠加前先削圆底层半岛陆角）
+        // v0.19.1 仅对 >=2×2 大块陆地面向外海的宏观海岸岬角做圆弧过渡；河流、池塘、农田、沙草小块与 1 格小礁石全部保留经典方块像素棱角
         if (s >= 7 && typeof organicCornerSprite === "function" &&
             (tile === T.SAND || tile === T.GRASS || isFlora)) {
-          const isW = nt => nt === T.WATER || nt === T.DEEP;
-          const wN = isW(tN), wS = isW(tS), wW = isW(tW), wE = isW(tE);
-          if ((wN || wS) && (wW || wE)) {
-            const isInlandW = (wx2, wy2) => {
-              if (tileAt(wx2, wy2) !== T.WATER) return false;
-              const k2 = wx2 + "," + wy2;
-              return (hasPonds && world.ponds.has(k2)) || (hasRivers && world.rivers.has(k2));
-            };
-            if (wN && wW) ctx.drawImage(organicCornerSprite(isInlandW(x, y - 1) && isInlandW(x - 1, y) ? "head_pond" : "head_water", 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-            if (wN && wE) ctx.drawImage(organicCornerSprite(isInlandW(x, y - 1) && isInlandW(x + 1, y) ? "head_pond" : "head_water", 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-            if (wS && wW) ctx.drawImage(organicCornerSprite(isInlandW(x, y + 1) && isInlandW(x - 1, y) ? "head_pond" : "head_water", 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-            if (wS && wE) ctx.drawImage(organicCornerSprite(isInlandW(x, y + 1) && isInlandW(x + 1, y) ? "head_pond" : "head_water", 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-          }
-          if (tile === T.SAND) {
-            const isGr = nt => nt === T.GRASS || nt === T.TREE || nt === T.FRUIT || nt === T.BAMBOO || nt === T.BERRY || nt === T.PATH;
-            const gN = isGr(tN), gS = isGr(tS), gW = isGr(tW), gE = isGr(tE);
-            if (gN && gW) ctx.drawImage(organicCornerSprite("dune_grass", 0, eTier, v, 0), px, py, s + 0.5, s + 0.5);
-            if (gN && gE) ctx.drawImage(organicCornerSprite("dune_grass", 1, eTier, v, 0), px, py, s + 0.5, s + 0.5);
-            if (gS && gW) ctx.drawImage(organicCornerSprite("dune_grass", 2, eTier, v, 0), px, py, s + 0.5, s + 0.5);
-            if (gS && gE) ctx.drawImage(organicCornerSprite("dune_grass", 3, eTier, v, 0), px, py, s + 0.5, s + 0.5);
-          } else {
-            const sN = tN === T.SAND, sS = tS === T.SAND, sW = tW === T.SAND, sE = tE === T.SAND;
-            if (sN && sW) ctx.drawImage(organicCornerSprite("head_sand", 0, eTier, v, 0), px, py, s + 0.5, s + 0.5);
-            if (sN && sE) ctx.drawImage(organicCornerSprite("head_sand", 1, eTier, v, 0), px, py, s + 0.5, s + 0.5);
-            if (sS && sW) ctx.drawImage(organicCornerSprite("head_sand", 2, eTier, v, 0), px, py, s + 0.5, s + 0.5);
-            if (sS && sE) ctx.drawImage(organicCornerSprite("head_sand", 3, eTier, v, 0), px, py, s + 0.5, s + 0.5);
+          const isOpenSeaAt = (wx2, wy2) => {
+            const nt = tileAt(wx2, wy2);
+            if (nt === T.DEEP) return true;
+            if (nt !== T.WATER) return false;
+            const k2 = wx2 + "," + wy2;
+            return !((hasPonds && world.ponds.has(k2)) || (hasRivers && world.rivers.has(k2)));
+          };
+          const isSolidLandAt = (wx2, wy2) => {
+            const nt = tileAt(wx2, wy2);
+            return nt !== T.VOID && nt !== T.WATER && nt !== T.DEEP && nt !== T.BRIDGE;
+          };
+          const sN = isOpenSeaAt(x, y - 1), sS = isOpenSeaAt(x, y + 1);
+          const sW = isOpenSeaAt(x - 1, y), sE = isOpenSeaAt(x + 1, y);
+          if ((sN || sS) && (sW || sE)) {
+            if (sN && sW && isSolidLandAt(x + 1, y) && isSolidLandAt(x, y + 1) && isSolidLandAt(x + 1, y + 1)) {
+              ctx.drawImage(organicCornerSprite("head_water", 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            }
+            if (sN && sE && isSolidLandAt(x - 1, y) && isSolidLandAt(x, y + 1) && isSolidLandAt(x - 1, y + 1)) {
+              ctx.drawImage(organicCornerSprite("head_water", 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            }
+            if (sS && sW && isSolidLandAt(x + 1, y) && isSolidLandAt(x, y - 1) && isSolidLandAt(x + 1, y - 1)) {
+              ctx.drawImage(organicCornerSprite("head_water", 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            }
+            if (sS && sE && isSolidLandAt(x - 1, y) && isSolidLandAt(x, y - 1) && isSolidLandAt(x - 1, y - 1)) {
+              ctx.drawImage(organicCornerSprite("head_water", 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            }
           }
         }
 
@@ -13438,19 +13928,39 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
             for (let d = 0; d < 4; d++) {
               if (landMask & (1 << d)) ctx.drawImage(foamSprite(d), px, py, s + 0.5, s + 0.5);
             }
-            if (s >= 7 && typeof organicCornerSprite === "function") {
-              const coveKind = (a, b) => (inPond || inRiver) ? "cove_pond"
-                : (a === T.SAND || b === T.SAND) ? "cove_sand" : "cove_grass";
-              if ((landMask & 1) && (landMask & 4)) ctx.drawImage(organicCornerSprite(coveKind(tN, tW), 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-              if ((landMask & 1) && (landMask & 8)) ctx.drawImage(organicCornerSprite(coveKind(tN, tE), 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-              if ((landMask & 2) && (landMask & 4)) ctx.drawImage(organicCornerSprite(coveKind(tS, tW), 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-              if ((landMask & 2) && (landMask & 8)) ctx.drawImage(organicCornerSprite(coveKind(tS, tE), 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            // v0.19.1 仅对 >=2×2 开阔外海格（非河流/非池塘/不贴农田与房屋）填充宏观海湾圆角
+            if (isPlainSea && s >= 7 && typeof organicCornerSprite === "function") {
+              const isCrispBlock = nt => nt === T.FARM || nt === T.HOUSE || nt === T.FENCE || nt === T.PASTURE || nt === T.PATH || nt === T.DOCK;
+              const isOpenSeaAt = (wx2, wy2) => {
+                const nt = tileAt(wx2, wy2);
+                if (nt === T.DEEP) return true;
+                if (nt !== T.WATER) return false;
+                const k2 = wx2 + "," + wy2;
+                return !((hasPonds && world.ponds.has(k2)) || (hasRivers && world.rivers.has(k2)));
+              };
+              const coveKind = (a, b) => (a === T.SAND || b === T.SAND) ? "cove_sand" : "cove_grass";
+              if ((landMask & 1) && (landMask & 4) && !isCrispBlock(tN) && !isCrispBlock(tW) &&
+                  isOpenSeaAt(x + 1, y) && isOpenSeaAt(x, y + 1) && isOpenSeaAt(x + 1, y + 1)) {
+                ctx.drawImage(organicCornerSprite(coveKind(tN, tW), 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              }
+              if ((landMask & 1) && (landMask & 8) && !isCrispBlock(tN) && !isCrispBlock(tE) &&
+                  isOpenSeaAt(x - 1, y) && isOpenSeaAt(x, y + 1) && isOpenSeaAt(x - 1, y + 1)) {
+                ctx.drawImage(organicCornerSprite(coveKind(tN, tE), 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              }
+              if ((landMask & 2) && (landMask & 4) && !isCrispBlock(tS) && !isCrispBlock(tW) &&
+                  isOpenSeaAt(x + 1, y) && isOpenSeaAt(x, y - 1) && isOpenSeaAt(x + 1, y - 1)) {
+                ctx.drawImage(organicCornerSprite(coveKind(tS, tW), 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              }
+              if ((landMask & 2) && (landMask & 8) && !isCrispBlock(tS) && !isCrispBlock(tE) &&
+                  isOpenSeaAt(x - 1, y) && isOpenSeaAt(x, y - 1) && isOpenSeaAt(x - 1, y - 1)) {
+                ctx.drawImage(organicCornerSprite(coveKind(tS, tE), 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+              }
             }
           } else if (tile === T.DEEP && s >= 7 && typeof organicCornerSprite === "function") {
-            if (tN === T.WATER && tW === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-            if (tN === T.WATER && tE === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-            if (tS === T.WATER && tW === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
-            if (tS === T.WATER && tE === T.WATER) ctx.drawImage(organicCornerSprite("cove_shoal", 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tN === T.WATER && tW === T.WATER && tileAt(x + 1, y) === T.DEEP && tileAt(x, y + 1) === T.DEEP) ctx.drawImage(organicCornerSprite("cove_shoal", 0, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tN === T.WATER && tE === T.WATER && tileAt(x - 1, y) === T.DEEP && tileAt(x, y + 1) === T.DEEP) ctx.drawImage(organicCornerSprite("cove_shoal", 1, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tS === T.WATER && tW === T.WATER && tileAt(x + 1, y) === T.DEEP && tileAt(x, y - 1) === T.DEEP) ctx.drawImage(organicCornerSprite("cove_shoal", 2, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
+            if (tS === T.WATER && tE === T.WATER && tileAt(x - 1, y) === T.DEEP && tileAt(x, y - 1) === T.DEEP) ctx.drawImage(organicCornerSprite("cove_shoal", 3, eTier, v, wFrame), px, py, s + 0.5, s + 0.5);
           }
         }
         // 悬崖山脚环境光遮蔽（AO 投影）
@@ -13702,7 +14212,10 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
       } else if (meta.flier) {
         const fw = Math.floor(t * (c.type === "azure_dragon" ? 4.5 : 6) + (c.phase || 0)) % 2;
         const fSpr = creatureSprite(c.type, fw, cview);
-        const bw = Math.max(5, s * 0.34 * (meta.size / 0.3));
+        const fNorm = fSpr.width >= 22
+          ? ((fSpr.width > 24 ? (24 + (fSpr.width - 24) * 0.42) : fSpr.width) / 16) * (meta.mythic ? 1.04 : 0.90)
+          : (0.34 * (meta.size / 0.3));
+        const bw = Math.max(5, s * fNorm);
         const bh = bw * (fSpr.height / Math.max(1, fSpr.width));
         const hoverY = py - s * (meta.mythic ? 0.55 : 0.4) + Math.sin(waveT * 2.2 + (c.phase || 0)) * s * 0.08;
         ctx.fillStyle = meta.mythic ? "rgba(12,24,36,0.22)" : "rgba(0,0,0,0.18)";
@@ -13720,7 +14233,10 @@ function drawScene(ctx, cw, ch, selected, selectedCreature, visualTod, waveT) {
         }
       } else {
         const spr = creatureSprite(c.type, 0, cview);
-        const w = Math.max(6, s * 0.66 * meta.size);
+        const wNorm = spr.width >= 22
+          ? ((spr.width > 24 ? (24 + (spr.width - 24) * 0.42) : spr.width) / 16) * (meta.mythic ? 1.02 : 0.88)
+          : (0.66 * meta.size);
+        const w = Math.max(6, s * wNorm);
         const hh = w * spr.height / spr.width;
         ctx.fillStyle = "rgba(0,0,0,0.3)";
         ctx.beginPath(); ctx.ellipse(px, py + hh * 0.3, w * 0.4, w * 0.12, 0, 0, 7); ctx.fill();
@@ -14330,7 +14846,10 @@ function dMan2(g, x, y, s, o) {
 function dAnimal(g, type, x, y, s, face) {
   const meta = CREATURE_META[type];
   const spr = creatureSprite(type, meta && meta.flier ? (Math.floor((demoState ? demoState.t : 0) * 5) % 2) : 0, "side");
-  const w = Math.max(8, s * 0.85 * meta.size);
+  const wNorm = spr.width >= 22
+    ? ((spr.width > 24 ? (24 + (spr.width - 24) * 0.42) : spr.width) / 16) * (meta && meta.mythic ? 1.02 : 0.90)
+    : (0.85 * meta.size);
+  const w = Math.max(8, s * wNorm);
   const hh = w * spr.height / spr.width;
   g.fillStyle = "rgba(0,0,0,0.25)";
   g.beginPath(); g.ellipse(x + s / 2, y + s * 0.9, w * 0.35, s * 0.07, 0, 0, 7); g.fill();
