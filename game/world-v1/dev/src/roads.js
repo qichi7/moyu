@@ -193,12 +193,14 @@ function reinforceRoadSegment(nA, nB, weight, isPlannedBranch) {
     logThrottled("往来行人络绎不绝，村落主干土径被铺筑升级为青石路灯长街。", 55, "city");
   }
 
-  // 有机曲线轻柔顺滑（确保顺滑后绝不侵入农田或建筑内部）
+  // 有机曲线轻柔顺滑（确保顺滑后节点及相邻两段路廊均绝不侵入农田、牧场或建筑内部）
   if (nA.neighbors && nA.neighbors.length === 2 && !nA.pinned && edge.traffic < 48) {
     const p1 = nA.neighbors[0], p2 = nA.neighbors[1];
     const tx = (p1.x + p2.x) * 0.5, ty = (p1.y + p2.y) * 0.5;
     const nx = nA.x + (tx - nA.x) * 0.04, ny = nA.y + (ty - nA.y) * 0.04;
-    if (!_isPointBlockedForRoad(nx, ny, false)) {
+    if (!_isPointBlockedForRoad(nx, ny, false) &&
+        _inspectRoadCorridor(p1.x, p1.y, nx, ny).ok &&
+        _inspectRoadCorridor(nx, ny, p2.x, p2.y).ok) {
       _roadNodeHash.move(nA, nx, ny);
     }
   }
@@ -229,7 +231,7 @@ function recordAgentFootstep(agent) {
     curNode = getOrCreateRoadNode(agent.x, agent.y, 2.45);
   }
   if (!curNode) return;
-  if (agent._lastRoadNode && agent._lastRoadNode !== curNode) {
+  if (agent._lastRoadNode && agent._lastRoadNode._shKey !== undefined && agent._lastRoadNode !== curNode) {
     reinforceRoadSegment(agent._lastRoadNode, curNode, agent.carry ? 1.15 : 0.65, false);
   }
   agent._lastRoadNode = curNode;
@@ -260,6 +262,7 @@ function _unlinkNeighbor(nd, other) {
 }
 
 function roadDecayTick(dt) {
+  let removedEdge = false;
   for (let i = world.roadEdges.length - 1; i >= 0; i--) {
     const ed = world.roadEdges[i];
     // 已成型的主干砂土村道与青石街稳定保留；低频偶发草间踏痕更快退回碧绿草甸，保持画面清爽干净
@@ -271,6 +274,16 @@ function roadDecayTick(dt) {
         _unlinkNeighbor(ed.nA, ed.nB);
         _unlinkNeighbor(ed.nB, ed.nA);
         world.roadEdges.splice(i, 1);
+        removedEdge = true;
+      }
+    }
+  }
+  if (removedEdge) {
+    for (let i = world.roadNodes.length - 1; i >= 0; i--) {
+      const nd = world.roadNodes[i];
+      if (!nd.hub && (!nd.neighbors || nd.neighbors.length === 0)) {
+        _roadNodeHash.remove(nd);
+        world.roadNodes.splice(i, 1);
       }
     }
   }
@@ -312,13 +325,15 @@ function farmBorderAnchor(fm, st) {
 function connectSiteToRoadNetwork(tx, ty, st, initTraffic) {
   const hubX = st ? st.x : 0, hubY = st ? st.y + 0.65 : 0.65;
   let startNode = null;
-  // 在同岛 15m 内寻找距离 (tx,ty) 最近的既有主路节点作为分支起点
+  // 在同岛连通域 15m 内寻找距离 (tx,ty) 最近的活跃道路节点作为分支起点（过滤孤立死点与隔海节点）
   const candidates = _roadNodeHash.queryRadius(tx, ty, 15.5);
   let bestD = Infinity;
   for (let i = 0; i < candidates.length; i++) {
     const nd = candidates[i];
+    if (!nd.hub && (!nd.neighbors || nd.neighbors.length === 0)) continue;
     const d = Math.hypot(nd.x - tx, nd.y - ty);
     if (d < 0.7 || d >= bestD) continue;
+    if (typeof arePointsLandConnected === "function" && !arePointsLandConnected(nd.x, nd.y, tx, ty)) continue;
     bestD = d;
     startNode = nd;
   }
@@ -408,11 +423,12 @@ function findBestCrossSeaBridgeCandidate() {
         const ang = baseAng + da * 0.11;
         const ux = Math.cos(ang), uy = Math.sin(ang);
         let shoreA = null, shoreB = null;
-        for (let d = 2; d <= a.r + 8; d += 0.6) {
+        const limA = a.r * 1.38 + 10, limB = b.r * 1.38 + 10;
+        for (let d = 2; d <= limA; d += 0.6) {
           const px = a.x + ux * d, py = a.y + uy * d;
           if (rawElevationAt(px, py) >= ELEV.WATER_MAX + 0.008) shoreA = { x: px, y: py };
         }
-        for (let d = 2; d <= b.r + 8; d += 0.6) {
+        for (let d = 2; d <= limB; d += 0.6) {
           const px = b.x - ux * d, py = b.y - uy * d;
           if (rawElevationAt(px, py) >= ELEV.WATER_MAX + 0.008) shoreB = { x: px, y: py };
         }

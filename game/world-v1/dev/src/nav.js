@@ -18,30 +18,71 @@ function islandOfPoint(x, y) {
   for (let i = 0; i < world.islands.length; i++) {
     const isl = world.islands[i];
     const d = Math.hypot(x - isl.x, y - isl.y);
-    if (d <= isl.r + 7.5) {
-      const ratio = d / Math.max(1, isl.r);
+    const maxSpan = isl.r * (1 + (isl.a2 || 0.12) + (isl.a3 || 0.09) + (isl.a5 || 0.05)) + 9.5;
+    if (d <= maxSpan) {
+      const ratio = d / Math.max(1, maxSpan);
       if (ratio < bestScore) { bestScore = ratio; best = isl; }
     }
   }
   return best;
 }
 
-function areIslandsBridged(idA, idB) {
-  if (idA === idB) return true;
+function _bridgeEndpointsIslands(br) {
+  const id1 = br.islAId || (islandOfPoint(br.x1, br.y1) && islandOfPoint(br.x1, br.y1).id) || 0;
+  const id2 = br.islBId || (islandOfPoint(br.x2, br.y2) && islandOfPoint(br.x2, br.y2).id) || 0;
+  return (id1 && id2 && id1 !== id2) ? { id1, id2 } : null;
+}
+
+// BFS 搜索多跳跨海拱桥连通链（支持 A↔B↔C 多岛联桥贯通）
+function _findBridgeChain(idA, idB) {
+  if (idA === idB) return [];
+  const adj = new Map();
   for (let i = 0; i < world.bridges.length; i++) {
     const br = world.bridges[i];
     if (!br.done) continue;
-    const i1 = islandOfPoint(br.x1, br.y1), i2 = islandOfPoint(br.x2, br.y2);
-    if (!i1 || !i2) continue;
-    if ((i1.id === idA && i2.id === idB) || (i1.id === idB && i2.id === idA)) return true;
+    const ep = _bridgeEndpointsIslands(br);
+    if (!ep) continue;
+    if (!adj.has(ep.id1)) adj.set(ep.id1, []);
+    if (!adj.has(ep.id2)) adj.set(ep.id2, []);
+    adj.get(ep.id1).push({ to: ep.id2, nearX: br.x1, nearY: br.y1, farX: br.x2, farY: br.y2 });
+    adj.get(ep.id2).push({ to: ep.id1, nearX: br.x2, nearY: br.y2, farX: br.x1, farY: br.y1 });
   }
-  return false;
+  if (!adj.has(idA) || !adj.has(idB)) return null;
+  const prev = new Map([[idA, null]]);
+  const q = [idA];
+  for (let qi = 0; qi < q.length; qi++) {
+    const cur = q[qi];
+    const edges = adj.get(cur) || [];
+    for (let i = 0; i < edges.length; i++) {
+      const ed = edges[i];
+      if (prev.has(ed.to)) continue;
+      prev.set(ed.to, { from: cur, hop: ed });
+      if (ed.to === idB) {
+        const chain = [];
+        let k = idB;
+        while (k !== idA) {
+          const p = prev.get(k);
+          chain.push(p.hop);
+          k = p.from;
+        }
+        chain.reverse();
+        return chain;
+      }
+      q.push(ed.to);
+    }
+  }
+  return null;
+}
+
+function areIslandsBridged(idA, idB) {
+  if (idA === idB) return true;
+  return _findBridgeChain(idA, idB) !== null;
 }
 
 function arePointsLandConnected(x0, y0, x1, y1) {
   const iA = islandOfPoint(x0, y0);
   const iB = islandOfPoint(x1, y1);
-  if (!iA || !iB) return Math.hypot(x1 - x0, y1 - y0) < 18;
+  if (!iA || !iB) return Math.hypot(x1 - x0, y1 - y0) < 16 && canWalkSegment(x0, y0, x1, y1);
   return areIslandsBridged(iA.id, iB.id);
 }
 
@@ -138,28 +179,26 @@ function planContinuousRoute(sx, sy, tx, ty, allowBridgePortal) {
   const iStart = islandOfPoint(sx, sy);
   const iGoal = islandOfPoint(goal.x, goal.y);
 
-  // 跨岛 O(1) 剪枝：不同岛屿若无竣工跨海桥直接返回 null，若已通桥则直接走桥门户
+  // 跨岛多跳连通剪枝：不同岛屿若未通桥直接返回 null，若已通单桥或多桥链则依次经各跨海拱桥门户接驳
   if (iStart && iGoal && iStart.id !== iGoal.id) {
     if (allowBridgePortal === false) return null;
-    for (let i = 0; i < world.bridges.length; i++) {
-      const br = world.bridges[i];
-      if (!br.done) continue;
-      const b1 = islandOfPoint(br.x1, br.y1), b2 = islandOfPoint(br.x2, br.y2);
-      if (!b1 || !b2) continue;
-      let nearEnd = null, farEnd = null;
-      if (b1.id === iStart.id && b2.id === iGoal.id) {
-        nearEnd = { x: br.x1, y: br.y1 }; farEnd = { x: br.x2, y: br.y2 };
-      } else if (b2.id === iStart.id && b1.id === iGoal.id) {
-        nearEnd = { x: br.x2, y: br.y2 }; farEnd = { x: br.x1, y: br.y1 };
-      }
-      if (!nearEnd) continue;
-      const leg1 = planContinuousRoute(sx, sy, nearEnd.x, nearEnd.y, false);
-      if (!leg1) continue;
-      const leg2 = planContinuousRoute(farEnd.x, farEnd.y, goal.x, goal.y, false);
-      if (!leg2) continue;
-      return leg1.concat([farEnd], leg2);
+    const chain = _findBridgeChain(iStart.id, iGoal.id);
+    if (!chain || !chain.length) return null;
+    const fullRoute = [];
+    let cx = sx, cy = sy;
+    for (let i = 0; i < chain.length; i++) {
+      const hop = chain[i];
+      const leg = planContinuousRoute(cx, cy, hop.nearX, hop.nearY, false);
+      if (!leg) return null;
+      for (let j = 0; j < leg.length; j++) fullRoute.push(leg[j]);
+      const farWalk = snapToWalkable(hop.farX, hop.farY, hop.nearX, hop.nearY) || { x: hop.farX, y: hop.farY };
+      fullRoute.push(farWalk);
+      cx = farWalk.x; cy = farWalk.y;
     }
-    return null;
+    const lastLeg = planContinuousRoute(cx, cy, goal.x, goal.y, false);
+    if (!lastLeg) return null;
+    for (let j = 0; j < lastLeg.length; j++) fullRoute.push(lastLeg[j]);
+    return fullRoute;
   }
 
   // 1. 同岛无遮挡 360° 连续直线秒达
@@ -167,6 +206,6 @@ function planContinuousRoute(sx, sy, tx, ty, allowBridgePortal) {
     return [goal];
   }
 
-  // 2. 同岛海湾/池塘/山脊 12 向连续切线绕障
-  return _localContinuousSearch(sx, sy, goal.x, goal.y, 72);
+  // 2. 同岛海湾/池塘/中心雪峰 12 向连续切线绕障（充裕步数支持环岛半周绕越雪岭）
+  return _localContinuousSearch(sx, sy, goal.x, goal.y, 180);
 }

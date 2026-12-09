@@ -37,6 +37,7 @@ function saveSerialize() {
     maxGen: world.maxGen,
     tradeCount: world.tradeCount,
     earthworkCount: world.earthworkCount,
+    lastBirthT: world._lastBirthT,
     logSeq: world.logSeq,
     foundCells: Array.from(world.foundCells),
     usedNames: Array.from(world.usedNames),
@@ -137,6 +138,9 @@ function saveDeserialize(jsonStr) {
   world.maxGen = d.maxGen || 1;
   world.tradeCount = d.tradeCount || 0;
   world.earthworkCount = d.earthworkCount || 0;
+  world._lastBirthT = d.lastBirthT !== undefined ? Math.min(world.time, d.lastBirthT) : -99;
+  world._prevSeason = seasonOf(world.time);
+  if (typeof _logThrottle !== "undefined") _logThrottle.clear();
   world.logSeq = d.logSeq || 0;
   world.terrainVersion = (world.terrainVersion || 1) + 1;
   world.terrainEpoch = (world.terrainEpoch || 0) + 1;
@@ -258,12 +262,23 @@ function saveDeserialize(jsonStr) {
     return tk;
   });
 
-  // 重建船队引用
+  // 重建船队引用并校验远航状态一致性（杜绝无船悬空 voyage 孤立状态与 nextId 回退冲突）
+  const activeSailors = new Set();
   world.ships = (d.ships || []).map(sd => {
     const sh = Object.assign({}, sd);
     sh.sailor = sd.sailorId ? (agentById.get(sd.sailorId) || null) : null;
+    if (sh.sailor) activeSailors.add(sh.sailor);
     return sh;
   });
+  let maxId = world.nextId;
+  for (let i = 0; i < agents.length; i++) {
+    const a = agents[i];
+    if (a.id >= maxId) maxId = a.id + 1;
+    if (a.state === "voyage" && !activeSailors.has(a)) a.state = "idle";
+  }
+  for (let i = 0; i < creatures.length; i++) if (creatures[i].id >= maxId) maxId = creatures[i].id + 1;
+  for (let i = 0; i < world.buildings.length; i++) if (world.buildings[i].id >= maxId) maxId = world.buildings[i].id + 1;
+  world.nextId = maxId;
 
   return true;
 }
@@ -311,19 +326,43 @@ function embedSaveIntoPngBytes(pngBytes, jsonStr) {
   chunk[cOff + 2] = (crc >>> 8) & 0xFF;
   chunk[cOff + 3] = crc & 0xFF;
 
-  // 插入在 IEND 块之前
-  let pos = 8, iendPos = pngBytes.length - 12;
+  // 清理已有同名存档 tEXt 块并插入在 IEND 块之前（支持对已有存档 PNG 二次覆写不留旧块）
+  const kept = [pngBytes.subarray(0, 8)];
+  let totalKept = 8;
+  let pos = 8;
   while (pos + 8 <= pngBytes.length) {
     const len = ((pngBytes[pos] << 24) | (pngBytes[pos + 1] << 16) | (pngBytes[pos + 2] << 8) | pngBytes[pos + 3]) >>> 0;
     const tp = String.fromCharCode(pngBytes[pos + 4], pngBytes[pos + 5], pngBytes[pos + 6], pngBytes[pos + 7]);
-    if (tp === "IEND") { iendPos = pos; break; }
-    pos += 12 + len;
+    const nextPos = Math.min(pngBytes.length, pos + 12 + len);
+    if (tp === "IEND") {
+      kept.push(chunk);
+      totalKept += chunk.length;
+      const tail = pngBytes.subarray(pos);
+      kept.push(tail);
+      totalKept += tail.length;
+      break;
+    }
+    let isOldSave = false;
+    if (tp === "tEXt") {
+      const start = pos + 8;
+      let nul = start;
+      while (nul < start + len && pngBytes[nul] !== 0) nul++;
+      if (_utf8BytesToStr(pngBytes.subarray(start, nul)) === SAVE_MAGIC) isOldSave = true;
+    }
+    if (!isOldSave) {
+      const seg = pngBytes.subarray(pos, nextPos);
+      kept.push(seg);
+      totalKept += seg.length;
+    }
+    pos = nextPos;
   }
 
-  const out = new Uint8Array(pngBytes.length + chunk.length);
-  out.set(pngBytes.subarray(0, iendPos), 0);
-  out.set(chunk, iendPos);
-  out.set(pngBytes.subarray(iendPos), iendPos + chunk.length);
+  const out = new Uint8Array(totalKept);
+  let off = 0;
+  for (let i = 0; i < kept.length; i++) {
+    out.set(kept[i], off);
+    off += kept[i].length;
+  }
   return out;
 }
 

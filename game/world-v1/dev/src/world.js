@@ -328,8 +328,11 @@ function terrainKindAt(x, y) {
 function bridgeDeckAt(x, y) {
   for (let i = 0; i < world.bridges.length; i++) {
     const br = world.bridges[i];
-    if (!br.done && br.progress < br.need * 0.5) continue;
-    const d2 = distToSegmentSq(x, y, br.x1, br.y1, br.x2, br.y2);
+    if (!br.done && (br.progress || 0) < (br.need || 10) * 0.25) continue;
+    const ratio = br.done ? 1.0 : Math.min(1.0, Math.max(0.15, (br.progress || 0) / Math.max(1, br.need || 10)));
+    const ex = br.x1 + (br.x2 - br.x1) * ratio;
+    const ey = br.y1 + (br.y2 - br.y1) * ratio;
+    const d2 = distToSegmentSq(x, y, br.x1, br.y1, ex, ey);
     if (d2 <= (br.width * 0.65) * (br.width * 0.65)) return br;
   }
   return null;
@@ -592,19 +595,25 @@ function revealLens(x, y, radius) {
   const r = Math.max(4, radius || 14);
   ensureFarSectorsNear(x, y, r);
 
+  let skipPush = false;
   const bArr = world.lensBuckets.get(_lensBucketKey(Math.floor(x / 32), Math.floor(y / 32)));
   if (bArr) {
     for (let i = 0; i < bArr.length; i++) {
       const ln = bArr[i];
-      if (Math.hypot(ln.x - x, ln.y - y) < Math.max(3.8, r * 0.42) && ln.r >= r * 0.90) return false;
+      if (Math.hypot(ln.x - x, ln.y - y) < Math.max(3.8, r * 0.42) && ln.r >= r * 0.90) {
+        skipPush = true;
+        break;
+      }
     }
   }
-  _pushRawLens(x, y, r);
+  if (!skipPush) _pushRawLens(x, y, r);
 
+  let foundNew = false;
   for (let i = 0; i < world.islands.length; i++) {
     const isl = world.islands[i];
     if (!isl.discovered && Math.hypot(isl.x - x, isl.y - y) <= r + isl.r * 0.82) {
       isl.discovered = true;
+      foundNew = true;
       carveContinuousRiver(isl);
       populateIslandEcology(isl);
       // 同步柔和拨开整座新岛的海岸云雾，避免岛体一半显露一半被黑雾齐腰切断
@@ -613,7 +622,7 @@ function revealLens(x, y, radius) {
       emit("discover");
     }
   }
-  return true;
+  return !skipPush || foundNew;
 }
 
 // 施加紧支集连续土方核（dh > 0 填海造滩；dh < 0 疏浚深水良港）

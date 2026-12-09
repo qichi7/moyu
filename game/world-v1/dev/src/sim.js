@@ -117,20 +117,23 @@ function completeWorldTask(tk, worker) {
     const ps = createPolygonPasture(tk.x, tk.y, st ? st.id : 1);
     if (ps) {
       if (st) connectSiteToRoadNetwork(ps.gatePos.x, ps.gatePos.y, st, 15.0);
-      // 招引附近野生牛羊/羊驼入栏
+      // 仅招引同岛连通域内无主野生牛羊/羊驼入栏，绝不跨海瞬移已驯灵宠
       let added = 0;
       for (let i = 0; i < creatures.length && added < 3; i++) {
         const c = creatures[i];
-        if (!c.dead && !c.pastureId && (c.type === "cow" || c.type === "goat" || c.type === "alpaca")) {
+        if (!c.dead && !c.pastureId && !c.tamed && !c.riddenBy &&
+            (c.type === "cow" || c.type === "goat" || c.type === "alpaca") &&
+            arePointsLandConnected(c.x, c.y, ps.cx, ps.cy)) {
           c.pastureId = ps.id;
-          c.x = ps.cx + (added - 1) * 0.6;
+          c.x = ps.cx + (added - 1) * 0.55;
           c.y = ps.cy;
           added++;
         }
       }
-      if (added === 0) {
-        const c0 = spawnCreature(ps.cx, ps.cy, "cow");
+      while (added < 2) {
+        const c0 = spawnCreature(ps.cx + (added - 0.5) * 0.55, ps.cy, added === 0 ? "cow" : "goat");
         c0.pastureId = ps.id;
+        added++;
       }
       logMsg(`「${st ? st.name : "聚落"}」顺坡围起多边形木栏牧场，牛羊可经牧门自由散养。`, "city");
     }
@@ -194,11 +197,13 @@ function completeWorldTask(tk, worker) {
     }
   } else if (tk.type === "EARTHWORK") {
     const isShoal = tk.meta.mode === "shoal";
-    addEarthwork(tk.x, tk.y, 2.7, isShoal ? 0.11 : -0.10);
+    const ex = tk.meta.tx !== undefined ? tk.meta.tx : tk.x;
+    const ey = tk.meta.ty !== undefined ? tk.meta.ty : tk.y;
+    addEarthwork(ex, ey, 2.7, isShoal ? 0.11 : -0.09);
     if (!isShoal && worker) worker._setCarry("sand", 3);
     logThrottled(isShoal
       ? "工匠向近岸渊薮抛石筑滩，连续海床平滑隆起化作新月浅滩。"
-      : "工匠疏浚港湾航槽，深水良港令出港船队航速倍增。", 40, "city");
+      : "工匠疏浚港湾外海航槽，深水良港令出港船队航速倍增。", 40, "city");
   } else if (tk.type === "SURVEY") {
     const ruin = tk.meta.ruin;
     if (ruin) {
@@ -308,20 +313,45 @@ function tickShipsAndFleet(dt) {
     if (sh.trade) {
       const dx = sh.toX - sh.x, dy = sh.toY - sh.y;
       const d = Math.hypot(dx, dy);
-      sh.ang = Math.atan2(dy, dx);
+      const wantAng = Math.atan2(dy, dx);
       const step = SIM.SHIP_SPEED * 0.92 * navMul * dt;
-      if (d <= step + 1.4) {
+      sh.dist = (sh.dist || 0) + step;
+      if (d <= step + 2.2 || sh.dist > 320) {
         const dstS = world.settlements.find(s => s.id === sh.toSettleId);
         if (dstS) {
           const sk = ensureStock(dstS);
           sk[sh.cargoItem] = (sk[sh.cargoItem] || 0) + sh.cargoAmt;
           world.tradeCount++;
-          logThrottled(`红白海贸商船抵达「${dstS.name}」，卸下 ${sh.cargoAmt} 份物资。`, 35, "explore");
+          logThrottled(`红白海贸商船抵达「${dstS.name}」港湾，卸下 ${sh.cargoAmt} 份物资。`, 35, "explore");
+          emit("trade-arrive");
         }
+        sh.dead = true;
         world.ships.splice(i, 1);
       } else {
-        sh.x += (dx / d) * step;
-        sh.y += (dy / d) * step;
+        // 严格沿水域绕行半岛礁岸，绝不旱地行舟横穿内陆
+        let moved = false;
+        for (const off of [0, 0.45, -0.45, 0.92, -0.92, 1.45, -1.45, 2.1, -2.1]) {
+          const ta = wantAng + off;
+          const tx = sh.x + Math.cos(ta) * step;
+          const ty = sh.y + Math.sin(ta) * step;
+          if (rawElevationAt(tx, ty) < ELEV.WATER_MAX - 0.002) {
+            sh.x = tx; sh.y = ty; sh.ang = ta; moved = true;
+            break;
+          }
+        }
+        if (!moved) {
+          // 若已贴抵目的岛近岸浅滩则直接卸货入仓
+          const dstS = world.settlements.find(s => s.id === sh.toSettleId);
+          if (dstS && Math.hypot(dstS.x - sh.x, dstS.y - sh.y) <= 24) {
+            const sk = ensureStock(dstS);
+            sk[sh.cargoItem] = (sk[sh.cargoItem] || 0) + sh.cargoAmt;
+            world.tradeCount++;
+            emit("trade-arrive");
+          }
+          sh.dead = true;
+          world.ships.splice(i, 1);
+          continue;
+        }
         sh.revealCd = (sh.revealCd || 0) - dt;
         if (sh.revealCd <= 0) { sh.revealCd = 1.8; revealLens(sh.x, sh.y, 12); }
       }
@@ -336,20 +366,19 @@ function tickShipsAndFleet(dt) {
     const step = SIM.SHIP_SPEED * navMul * dt;
     const nx = sh.x + Math.cos(sh.ang) * step;
     const ny = sh.y + Math.sin(sh.ang) * step;
-    sh.dist += step;
     sh.prov -= 0.14 * dt;
 
     sh.revealCd = (sh.revealCd || 0) - dt;
     if (sh.revealCd <= 0) {
       sh.revealCd = 1.2;
-      revealLens(nx, ny, 16 + (hasHousedRelic("reveal") ? 3 : 0));
+      revealLens(sh.x, sh.y, 16 + (hasHousedRelic("reveal") ? 3 : 0));
     }
 
     const e = rawElevationAt(nx, ny);
     if (e >= ELEV.WATER_MAX) {
       // 触岸登陆：若为未定居新岛则当场命名立邦！
-      const hitIsl = world.islands.find(isl => Math.hypot(isl.x - nx, isl.y - ny) <= isl.r + 5);
-      if (hitIsl && !hitIsl.settled && sh.dist > 14) {
+      const hitIsl = islandOfPoint(nx, ny) || world.islands.find(isl => Math.hypot(isl.x - nx, isl.y - ny) <= isl.r * 1.38 + 8);
+      if (hitIsl && !hitIsl.settled && sh.dist > 12) {
         const st = foundSettlementOnIsland(hitIsl, sh.sailor ? sh.sailor.name : "航海家");
         if (sh.sailor && !sh.sailor.dead) {
           const landPt = snapToWalkable(nx, ny, sh.x, sh.y) || { x: st ? st.x : hitIsl.x, y: st ? st.y : hitIsl.y };
@@ -357,15 +386,18 @@ function tickShipsAndFleet(dt) {
           sh.sailor.state = "idle";
           if (st) sh.sailor.settlementId = st.id;
         }
+        sh.dead = true;
         world.ships.splice(i, 1);
         continue;
       }
-      if (sh.state === "return" || sh.dist > 28) {
+      if (sh.state === "return" || sh.dist > 26 || sh.prov <= 0) {
         if (sh.sailor && !sh.sailor.dead) {
-          const landPt = snapToWalkable(nx, ny, sh.x, sh.y) || { x: world.settlements[0].x, y: world.settlements[0].y };
+          const fb = nearestSettlement(nx, ny) || world.settlements[0];
+          const landPt = snapToWalkable(nx, ny, sh.x, sh.y) || { x: fb.x, y: fb.y };
           sh.sailor.x = landPt.x; sh.sailor.y = landPt.y;
           sh.sailor.state = "idle";
         }
+        sh.dead = true;
         world.ships.splice(i, 1);
         continue;
       }
@@ -373,6 +405,7 @@ function tickShipsAndFleet(dt) {
     } else {
       sh.x = nx;
       sh.y = ny;
+      sh.dist += step;
       if (sh.sailor) { sh.sailor.x = nx; sh.sailor.y = ny; }
     }
     if (sh.state === "sailing" && (sh.prov < 14 || sh.dist > SIM.SHIP_MAX_DIST)) {
@@ -458,6 +491,7 @@ function tickSkyAndFestivals(dt) {
   } else if (curSeason !== "winter" && hash2((t * 0.25) | 0, 7207) < 0.004 * dt * 4) {
     world.rain = { t0: t, dur: 36 };
     logThrottled("天降甘霖细雨，润泽岛屿万顷有机田畴。", 100, "eco");
+    emit("rain-start");
   }
   if (world.rainbow && t - world.rainbow.t0 > world.rainbow.dur) world.rainbow = null;
 
@@ -481,7 +515,9 @@ function tickSkyAndFestivals(dt) {
   if (world.festival && t - world.festival.t0 > world.festival.dur) world.festival = null;
   const monthIdx = Math.floor(t / SIM.DAY_LEN) % SIM.YEAR_DAYS;
   const dayFrac = (t % SIM.DAY_LEN) / SIM.DAY_LEN;
-  if (!world.festival && world.era >= 1 && agents.length >= 10 && totalFood() >= 35 && dayFrac > 0.72 && dayFrac < 0.78) {
+  let livePop = 0;
+  for (let i = 0; i < agents.length; i++) if (!agents[i].dead) livePop++;
+  if (!world.festival && world.era >= 1 && livePop >= 10 && totalFood() >= 35 && dayFrac > 0.72 && dayFrac < 0.78) {
     const mainS = world.settlements[0];
     if (mainS && (monthIdx === 0 || monthIdx === 4 || monthIdx === 8 || monthIdx === 11)) {
       const fMap = {
@@ -498,27 +534,62 @@ function tickSkyAndFestivals(dt) {
   }
 }
 
+function _findSettlementHarborWater(st, towardX, towardY) {
+  // 优先取该聚落所属码头外海泊位，次选沿目标方向最近的浅海水域锚点（杜绝商船旱地行舟）
+  const dock = world.buildings.find(b => b.type === "dock" && (b.settlementId === st.id || Math.hypot(b.x - st.x, b.y - st.y) <= 22));
+  if (dock) {
+    const wx = dock.x + Math.cos(dock.angle || 0) * 2.3;
+    const wy = dock.y + Math.sin(dock.angle || 0) * 2.3;
+    if (rawElevationAt(wx, wy) < ELEV.WATER_MAX - 0.004) return { x: wx, y: wy };
+  }
+  const baseAng = Math.atan2(towardY - st.y, towardX - st.x);
+  for (let r = 4; r <= 28; r += 1.5) {
+    for (const off of [0, 0.35, -0.35, 0.75, -0.75, 1.25, -1.25, Math.PI]) {
+      const px = st.x + Math.cos(baseAng + off) * r;
+      const py = st.y + Math.sin(baseAng + off) * r;
+      if (rawElevationAt(px, py) < ELEV.WATER_MAX - 0.01) return { x: px, y: py };
+    }
+  }
+  return null;
+}
+
 function plannerTick() {
-  const liveAgents = agents.filter(a => !a.dead);
-  const pop = liveAgents.length;
+  const liveAgents = agents.filter(a => !a.dead && a.state !== "voyage");
+  const pop = agents.filter(a => !a.dead).length;
   if (!pop || !world.settlements.length) return;
 
-  // 清理已完成旧任务
-  if (world.tasks.length > 60) {
-    world.tasks = world.tasks.filter(k => !k.done);
+  // 清理已完成旧任务与超时无人可达的悬空任务（防止未通桥外岛任务卡死队列）
+  for (let i = world.tasks.length - 1; i >= 0; i--) {
+    const k = world.tasks[i];
+    if (k.done) {
+      if (world.tasks.length > 40) world.tasks.splice(i, 1);
+      continue;
+    }
+    if (k.workers && k.workers.length) {
+      k.workers = k.workers.filter(w => w && !w.dead && w.task === k);
+    }
+    if ((!k.workers || k.workers.length === 0) && (k.progress || 0) <= 0.01 && (world.time - (k.createdAt || 0)) > 90) {
+      if (k.type === "BRIDGE" && k.meta && k.meta.bridge && !k.meta.bridge.done) {
+        const bi = world.bridges.indexOf(k.meta.bridge);
+        if (bi >= 0) world.bridges.splice(bi, 1);
+      }
+      world.tasks.splice(i, 1);
+    }
   }
+  const hasWorkerFor = (px, py) => liveAgents.some(a => arePointsLandConnected(a.x, a.y, px, py));
+  const activeSettles = world.settlements.filter(s => hasWorkerFor(s.x, s.y));
   const pendingOf = tp => world.tasks.filter(k => !k.done && k.type === tp).length;
   const pendingBldg = bt => world.tasks.filter(k => !k.done && k.type === "BUILD_BLDG" && k.meta.bType === bt).length;
 
   assignHomesContinuous();
-  const mainS = world.settlements[0];
+  const mainS = activeSettles[0] || world.settlements[0];
 
   // 1. 自由居舍扩张（黄金螺线蓝噪声落位，彻底无网格）
   const houses = world.buildings.filter(b => b.type === "house" || b.type === "granary");
   let cap = 0;
   for (let i = 0; i < houses.length; i++) cap += houses[i].granary ? 2 : (2 + (houses[i].floors || 1));
   if (cap <= pop + 2 && pendingBldg("house") < 2) {
-    const targetS = world.settlements[world.settlements.length - 1] || mainS;
+    const targetS = activeSettles[activeSettles.length - 1] || mainS;
     const site = findOrganicSite(targetS.x, targetS.y, 2.2, 13.5, BUILDING_DEFS.house.r,
       (px, py) => terrainKindAt(px, py) === "meadow");
     if (site) {
@@ -529,7 +600,8 @@ function plannerTick() {
   // 2. 不规则有机多边形农田与引水碧池
   const grainFarms = world.farms.filter(f => f.crop !== "coffee").length;
   if (grainFarms * 4.5 < pop + 4 && pendingOf("POLY_FARM") < 1) {
-    const targetS = world.settlements[randInt(0, world.settlements.length - 1)] || mainS;
+    const poolS = activeSettles.length ? activeSettles : world.settlements;
+    const targetS = poolS[randInt(0, poolS.length - 1)] || mainS;
     const fSite = findPolygonMeadowSite(targetS.x, targetS.y, 3.2, 15.5, 1.45);
     if (fSite) {
       if (!hasFreshWaterNear(fSite.x, fSite.y, 8.5) && pendingOf("DIG_POND") < 1) {
@@ -657,52 +729,61 @@ function plannerTick() {
       logMsg(`规划署勘定海峡水文，动工架设通往「${br.toName}」的自由角度跨海拱桥！`, "city");
     }
   }
-  if (world.era >= 2 && pendingOf("EARTHWORK") < 1 && rand() < 0.18) {
-    const dk = world.buildings.find(b => b.type === "dock");
+  if (world.era >= 2 && world.earthworks.length < 8 && pendingOf("EARTHWORK") < 1 && rand() < 0.18) {
+    const dk = world.buildings.find(b => b.type === "dock" && hasWorkerFor(b.x, b.y));
     if (dk) {
-      const ex = dk.x + Math.cos(dk.angle) * 3.4, ey = dk.y + Math.sin(dk.angle) * 3.4;
-      if (terrainKindAt(ex, ey) === "water") {
+      const ex = dk.x + Math.cos(dk.angle) * 3.6, ey = dk.y + Math.sin(dk.angle) * 3.6;
+      if (terrainKindAt(ex, ey) === "water" && rawElevationAt(ex, ey) > 0.25) {
         addTask("EARTHWORK", dk.x, dk.y, 11, "builder", { mode: "dredge", tx: ex, ty: ey });
       }
     }
   }
 
-  // 7. 远岛上古遗迹考古发掘
+  // 7. 远岛上古遗迹考古发掘（仅针对已有居民或跨海拱桥可达的遗迹立项，防止未登陆孤岛任务永久卡队）
   if (pendingOf("SURVEY") < 1) {
-    const ru = world.buildings.find(b => b.type === "ruin" && (b.surveyed || 0) < 2 && isRevealed(b.x, b.y));
+    const ru = world.buildings.find(b => b.type === "ruin" && (b.surveyed || 0) < 2 && isRevealed(b.x, b.y) && hasWorkerFor(b.x, b.y));
     if (ru) addTask("SURVEY", ru.x, ru.y, 12, "explorer", { ruin: ru });
   }
 
-  // 8. 城际海上商船调配
+  // 8. 城际海上商船调配（严格自港口水域起航驶向彼岸港湾水域）
   if (world.settlements.length >= 2 && world.buildings.some(b => b.type === "dock") &&
       world.ships.filter(s => s.trade).length < 2 && rand() < 0.35) {
-    const sA = world.settlements[0], sB = world.settlements[world.settlements.length - 1];
-    if (ensureStock(sA).food > 36) {
-      const batch = world.buildings.some(b => b.type === "market") ? 15 : 12;
-      ensureStock(sA).food -= batch;
-      world.ships.push({
-        id: world.nextId++, kind: "merchant", trade: true, state: "trading",
-        x: sA.x + 2.5, y: sA.y + 2.5, toX: sB.x, toY: sB.y, toSettleId: sB.id,
-        ang: Math.atan2(sB.y - sA.y, sB.x - sA.x), cargoItem: "food", cargoAmt: batch, revealCd: 0,
-      });
+    const sA = world.settlements[0];
+    const sB = world.settlements[1 + randInt(0, world.settlements.length - 2)];
+    if (sB && sB.id !== sA.id && ensureStock(sA).food > 36) {
+      const wA = _findSettlementHarborWater(sA, sB.x, sB.y);
+      const wB = _findSettlementHarborWater(sB, sA.x, sA.y);
+      if (wA && wB) {
+        const batch = world.buildings.some(b => b.type === "market") ? 15 : 12;
+        ensureStock(sA).food -= batch;
+        world.ships.push({
+          id: world.nextId++, kind: "merchant", trade: true, state: "trading",
+          x: wA.x, y: wA.y, toX: wB.x, toY: wB.y, toSettleId: sB.id,
+          ang: Math.atan2(wB.y - wA.y, wB.x - wA.x), cargoItem: "food", cargoAmt: batch, dist: 0, revealCd: 0,
+        });
+      }
     }
   }
 
   // 9. 新生代繁衍与世代宗族传承（生态承载上限 76 人 + 自然繁衍节律）
   if (pop < 76 && totalFood() > 26 + pop * 1.1 && cap > pop &&
-      (world.time - (world._lastBirthT || -99)) >= 14 && rand() < 0.22) {
+      (world.time - (world._lastBirthT === undefined ? -99 : world._lastBirthT)) >= 14 && rand() < 0.22) {
     world._lastBirthT = world.time;
-    const adults = liveAgents.filter(a => a.age >= 20 && a.age <= 60);
+    const allLive = agents.filter(a => !a.dead);
+    const adults = allLive.filter(a => a.age >= 20 && a.age <= 60);
     if (adults.length >= 2) {
       const m = adults[randInt(0, adults.length - 1)];
-      const f = adults.find(a => a !== m) || m;
+      const opp = adults.filter(a => a !== m && a.sex !== m.sex);
+      const pool = opp.length ? opp : adults.filter(a => a !== m);
+      const f = pool[randInt(0, pool.length - 1)] || m;
       const hm = m.myHome() || mainS;
       const gen = Math.max(m.gen || 1, f.gen || 1) + 1;
       if (gen > world.maxGen) {
         world.maxGen = gen;
         if (gen >= 3) recordEpic("gen_" + gen, "👨‍👩‍👧", `氏族绵延第 ${gen} 代`, `${m.surname}氏家族迎来第 ${gen} 代新生命`, hm.x, hm.y);
       }
-      const child = spawnAgent(hm.x + (rand() - 0.5) * 1.2, hm.y + 0.6, {
+      const pt = snapToWalkable(hm.x + (rand() - 0.5) * 1.2, hm.y + 0.6, hm.x, hm.y) || { x: mainS.x, y: mainS.y };
+      const child = spawnAgent(pt.x, pt.y, {
         surname: rand() < 0.5 ? m.surname : f.surname,
         age: 0.2,
         gen,
@@ -741,7 +822,7 @@ function plannerTick() {
   }
 
   let targetEra = maxLv;
-  if (pop >= 95 && world.settlements.filter(s => s.level >= 3).length >= 1) targetEra = 4;
+  if (maxLv >= 3 && pop >= 66 && world.relics.filter(r => r.housed).length >= 2) targetEra = 4;
   if (targetEra > world.era) {
     world.era = targetEra;
     const eName = ERAS[world.era].name;
@@ -750,17 +831,28 @@ function plannerTick() {
     emit("era-up");
   }
 
-  // 感召山海神兽降临
+  // 感召五大山海神兽与仙禽奇珍依次降临
   if (world.era >= 1 && !creatures.some(c => !c.dead && c.type === "qilin")) {
-    spawnCreature(mainS.x + 3.8, mainS.y - 2.4, "qilin");
+    const qp = snapToWalkable(mainS.x + 3.8, mainS.y - 2.4, mainS.x, mainS.y) || { x: mainS.x, y: mainS.y };
+    spawnCreature(qp.x, qp.y, "qilin");
     logMsg("瑞气东来！仁兽「麒麟」踏芳草降临群岛，护佑四方居民安康！", "eco");
   }
   if (world.era >= 2 && !creatures.some(c => !c.dead && c.type === "azure_dragon")) {
     spawnCreature(mainS.x - 4.5, mainS.y - 3.5, "azure_dragon");
-    spawnCreature(mainS.x + 2.8, mainS.y + 3.2, "nine_tailed_fox");
-    spawnCreature(mainS.x + 14.0, mainS.y - 9.0, "kunpeng");
+    const fp = snapToWalkable(mainS.x + 2.8, mainS.y + 3.2, mainS.x, mainS.y) || { x: mainS.x, y: mainS.y };
+    spawnCreature(fp.x, fp.y, "nine_tailed_fox");
+    const kw = _findSettlementHarborWater(mainS, mainS.x + 24, mainS.y - 16) || { x: mainS.x + 22, y: mainS.y - 14 };
+    spawnCreature(kw.x, kw.y, "kunpeng");
     logMsg("山海灵境共鸣！「东海青龙」「青丘九尾灵狐」与「北冥鲲鹏」现身沧海云天！", "eco");
     recordEpic("mythic_descent", "🐉", "山海神兽降瑞", "青龙行云、鲲鹏护航、灵狐启智", mainS.x, mainS.y);
+  }
+  if (world.era >= 3 && !creatures.some(c => !c.dead && c.type === "xuanwu")) {
+    const xw = _findSettlementHarborWater(mainS, mainS.x - 20, mainS.y + 18) || { x: mainS.x - 20, y: mainS.y + 18 };
+    spawnCreature(xw.x, xw.y, "xuanwu");
+    spawnCreature(mainS.x + 1.5, mainS.y - 4.2, "phoenix");
+    const up = snapToWalkable(mainS.x - 3.2, mainS.y + 2.6, mainS.x, mainS.y) || { x: mainS.x, y: mainS.y };
+    spawnCreature(up.x, up.y, "unicorn");
+    logMsg("四海升平！「北海玄武」镇海丰渔，更有「三翎火凤」与「瑶光独角兽」翩然来仪！", "eco");
   }
 }
 
@@ -808,6 +900,8 @@ function simInit(seed) {
   world.maxGen = 1;
   world.tradeCount = 0;
   world.earthworkCount = 0;
+  world._lastBirthT = -99;
+  world._prevSeason = "spring";
   world.usedNames.clear();
   _logThrottle.clear();
   resetRoadIndex();
@@ -890,6 +984,13 @@ function simUpdate(dt) {
   if (dt <= 0) return;
   world.time += dt;
   world.timeOfDay = (world.timeOfDay + dt / SIM.DAY_LEN) % 1;
+  const curSn = seasonOf(world.time);
+  if (world._prevSeason && world._prevSeason !== curSn) {
+    world._prevSeason = curSn;
+    emit("season-change");
+  } else if (!world._prevSeason) {
+    world._prevSeason = curSn;
+  }
 
   tickSkyAndFestivals(dt);
   tickFarmsPasturesAndProps(dt);

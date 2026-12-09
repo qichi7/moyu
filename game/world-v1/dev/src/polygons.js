@@ -32,6 +32,18 @@ function overlapsAnyPolygon(x, y, pad) {
 }
 
 // 黄金角费马螺线（Vogel Spiral）无网格选址：候选点呈向日葵籽般的均匀蓝噪声有机分布，绝不落入正交网格
+function _overlapsPendingSiteTask(px, py, clearance) {
+  for (let i = 0; i < world.tasks.length; i++) {
+    const tk = world.tasks[i];
+    if (tk.done) continue;
+    if (tk.type === "BUILD_BLDG" || tk.type === "POLY_FARM" || tk.type === "POLY_PASTURE" || tk.type === "DIG_POND") {
+      const tr = tk.type === "POLY_PASTURE" ? 2.4 : tk.type === "POLY_FARM" || tk.type === "DIG_POND" ? 2.0 : 1.0;
+      if (Math.hypot(tk.x - px, tk.y - py) < clearance + tr + 0.45) return true;
+    }
+  }
+  return false;
+}
+
 function findOrganicSite(ax, ay, rMin, rMax, clearance, checkFn, samples) {
   const N = samples || 80;
   const rot0 = hash2(((ax * 37) | 0) + world.buildings.length * 13 + world.tasks.length * 5,
@@ -45,6 +57,7 @@ function findOrganicSite(ax, ay, rMin, rMax, clearance, checkFn, samples) {
     if (!isRevealed(px, py)) continue;
     if (world.bldgHash.hasOverlap(px, py, clearance, 0.55)) continue;
     if (overlapsAnyPolygon(px, py, clearance + 0.35)) continue;
+    if (_overlapsPendingSiteTask(px, py, clearance)) continue;
     // 双向避让：新建房屋与田牧中心自动避开既有村道中线（坐落于街巷两侧而不压路）
     const roadClear = clearance >= 1.3 ? 1.12 : Math.min(0.82, clearance * 0.65 + 0.18);
     if (typeof distToNearestRoad === "function" && distToNearestRoad(px, py, roadClear + 0.4) < roadClear) continue;
@@ -144,16 +157,29 @@ function buildAdaptivePolygon(cx, cy, targetR, nVerts, salt) {
   return { poly, minR, maxR, stretchAng };
 }
 
+function _polyRadiiFromCenter(poly, cx, cy) {
+  let minR = Infinity, maxR = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const dv = Math.hypot(a.x - cx, a.y - cy);
+    const de = distToSegment(cx, cy, a.x, a.y, b.x, b.y);
+    if (de < minR) minR = de;
+    if (dv > maxR) maxR = dv;
+  }
+  return { minR, maxR };
+}
+
 function createPolygonFarm(cx, cy, crop, settlementId) {
   const id = world.nextId++;
   const targetR = 1.95 + hash2(id * 19, 611) * 0.75;
   const built = buildAdaptivePolygon(cx, cy, targetR, 7 + (id % 3), id);
   if (built.minR < 0.92 || polygonArea(built.poly) < 2.8) return null;
   const cen = polygonCentroid(built.poly);
+  const rad = _polyRadiiFromCenter(built.poly, cen.x, cen.y);
   const sl = slopeAt(cen.x, cen.y);
   const furrowAngle = sl.mag > 0.015 ? Math.atan2(sl.gx, -sl.gy) : built.stretchAng;
 
-  const clearProps = world.propHash.queryRadius(cen.x, cen.y, built.maxR + 0.3);
+  const clearProps = world.propHash.queryRadius(cen.x, cen.y, rad.maxR + 0.3);
   for (let i = 0; i < clearProps.length; i++) {
     const p = clearProps[i];
     if (p.kind !== "fish_spot" && p.kind !== "cave" && pointInPolygon(p.x, p.y, built.poly)) {
@@ -167,8 +193,8 @@ function createPolygonFarm(cx, cy, crop, settlementId) {
     cx: cen.x,
     cy: cen.y,
     poly: built.poly,
-    minR: built.minR,
-    maxR: built.maxR,
+    minR: rad.minR,
+    maxR: rad.maxR,
     area: polygonArea(built.poly),
     crop: crop || "grain",
     furrowAngle,
@@ -186,6 +212,7 @@ function createPolygonPasture(cx, cy, settlementId) {
   const built = buildAdaptivePolygon(cx, cy, 2.45, 9, id + 500);
   if (built.minR < 1.15 || polygonArea(built.poly) < 4.2) return null;
   const cen = polygonCentroid(built.poly);
+  const rad = _polyRadiiFromCenter(built.poly, cen.x, cen.y);
   const st = world.settlements.find(s => s.id === settlementId) || nearestSettlement(cen.x, cen.y);
 
   let gateIdx = 0, bestD = Infinity;
@@ -198,7 +225,7 @@ function createPolygonPasture(cx, cy, settlementId) {
   const ga = built.poly[gateIdx], gb = built.poly[(gateIdx + 1) % built.poly.length];
   const gatePos = { x: (ga.x + gb.x) * 0.5, y: (ga.y + gb.y) * 0.5 };
 
-  const clearProps = world.propHash.queryRadius(cen.x, cen.y, built.maxR + 0.3);
+  const clearProps = world.propHash.queryRadius(cen.x, cen.y, rad.maxR + 0.3);
   for (let i = 0; i < clearProps.length; i++) {
     const p = clearProps[i];
     if (p.kind !== "fish_spot" && p.kind !== "cave" && pointInPolygon(p.x, p.y, built.poly)) {
@@ -212,8 +239,8 @@ function createPolygonPasture(cx, cy, settlementId) {
     cx: cen.x,
     cy: cen.y,
     poly: built.poly,
-    minR: built.minR,
-    maxR: built.maxR,
+    minR: rad.minR,
+    maxR: rad.maxR,
     gateIdx,
     gatePos,
     settlementId: st ? st.id : 1,

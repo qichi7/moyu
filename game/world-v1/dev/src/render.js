@@ -776,13 +776,15 @@ const _PROP_TILE_MAP = {
   moonbloom: T.MOONBLOOM,
 };
 
-function _drawAgentEntity(ctx, a, sx, sy, scale, animT, selectedEntity) {
+function _drawAgentEntity(ctx, a, sx, sy, scale, animT, selectedEntity, viewW, viewH) {
   const ageScale = a.age < 15 ? (0.66 + (a.age / 15) * 0.24) : 1.0;
   const drawS = scale * ageScale;
 
-  // 选中高亮光环与连续导航路径虚线
+  // 选中高亮光环与连续导航路径虚线（统一使用逻辑视口宽高 viewW/viewH，修复高分屏 DPR 偏移）
   if (selectedEntity === a) {
     if (a.waypoints && a.wpIdx < a.waypoints.length) {
+      const lvw = viewW || ctx.canvas.clientWidth || ctx.canvas.width;
+      const lvh = viewH || ctx.canvas.clientHeight || ctx.canvas.height;
       ctx.save();
       ctx.strokeStyle = "rgba(255, 224, 116, 0.78)";
       ctx.lineWidth = Math.max(1.4, scale * 0.10);
@@ -790,7 +792,7 @@ function _drawAgentEntity(ctx, a, sx, sy, scale, animT, selectedEntity) {
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       for (let i = a.wpIdx; i < a.waypoints.length; i++) {
-        const wp = worldToScreen(a.waypoints[i].x, a.waypoints[i].y, ctx.canvas.clientWidth || ctx.canvas.width, ctx.canvas.clientHeight || ctx.canvas.height);
+        const wp = worldToScreen(a.waypoints[i].x, a.waypoints[i].y, lvw, lvh);
         ctx.lineTo(wp.x, wp.y);
       }
       ctx.stroke();
@@ -1123,8 +1125,31 @@ function _drawAtmosphereAndWeather(ctx, vw, vh, scale, animT) {
     ctx.fillRect(0, 0, vw, vh * 0.38);
   }
 
+  if (world.mirage) {
+    const p = Math.max(0, Math.min(1, (world.time - world.mirage.t0) / Math.max(1, world.mirage.dur)));
+    const alpha = Math.sin(p * Math.PI) * 0.24;
+    const mcx = vw * 0.62 + Math.sin(animT * 0.4) * 14;
+    const mcy = vh * 0.16;
+    const grad = ctx.createLinearGradient(0, mcy - 34, 0, mcy + 28);
+    grad.addColorStop(0, `rgba(148, 244, 248, ${(alpha * 0.55).toFixed(3)})`);
+    grad.addColorStop(0.55, `rgba(255, 226, 152, ${alpha.toFixed(3)})`);
+    grad.addColorStop(1, "rgba(148, 244, 248, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(mcx, mcy + 6, 118, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 缥缈蓬莱重檐仙阙虚像
+    ctx.fillStyle = `rgba(255, 240, 196, ${(alpha * 0.92).toFixed(3)})`;
+    ctx.fillRect(mcx - 28, mcy - 10, 56, 12);
+    ctx.fillRect(mcx - 18, mcy - 20, 36, 10);
+    ctx.beginPath();
+    ctx.moveTo(mcx - 36, mcy - 10); ctx.lineTo(mcx, mcy - 28); ctx.lineTo(mcx + 36, mcy - 10);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   if (world.meteor) {
-    const p = (world.time - world.meteor.t0) / world.meteor.dur;
+    const p = Math.max(0, Math.min(1, (world.time - world.meteor.t0) / Math.max(0.1, world.meteor.dur)));
     const mx = vw * (0.76 - p * 0.42), my = vh * (0.10 + p * 0.28);
     ctx.strokeStyle = `rgba(255, 248, 210, ${(1 - p).toFixed(2)})`;
     ctx.lineWidth = 2.2;
@@ -1344,7 +1369,7 @@ function renderWorld(ctx, vw, vh, opts) {
       ctx.drawImage(spr, -cScale * 0.5, -cH * 0.92, cScale, cH);
       ctx.restore();
     } else if (it.k === "agent") {
-      _drawAgentEntity(ctx, obj, sp.x, sp.y, scale, animT, selected);
+      _drawAgentEntity(ctx, obj, sp.x, sp.y, scale, animT, selected, vw, vh);
     }
   }
 

@@ -236,7 +236,7 @@
 
     <div class="stats-strip" id="stats-strip">
       <span class="stat-pill">⏳ <b id="st-year">第 1 年 · 春</b></span>
-      <span class="stat-pill">👑 <b id="st-era">石器时代</b></span>
+      <span class="stat-pill">👑 <b id="st-era">蛮荒时代</b></span>
       <span class="stat-pill">👥 人口 <b id="st-pop">12</b></span>
       <span class="stat-pill">🌾 存粮 <b id="st-food">48</b></span>
       <span class="stat-pill">🏘 城邦 <b id="st-cities">1</b></span>
@@ -372,6 +372,10 @@
         <button class="btn" data-close="ver-modal">✕</button>
       </div>
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
+        <p><b>v1.0.4 全链路模拟、航海、寻路、存档与交互健壮性精修</b></p>
+        <p>1. <b>模拟与航海物理修复</b>：修复港口疏浚误挖码头陆地、城际海贸商船横穿内陆旱地行舟、高倍速后点「新世界/读档」导致繁衍冻结、悬空外岛任务阻塞建设队列以及工匠寿终泄漏工位等核心问题。</p>
+        <p>2. <b>多跳跨海联桥寻路与边界碰撞修复</b>：扩展谐波半岛归属包络并支持 A↔B↔C 多跳跨海拱桥连续导航，未合龙拱桥限制至实建桥面并同步施工进度，修复居民避障踏入水域、多边形质心包围半径偏移及孤立道路死点残留。</p>
+        <p>3. <b>五大山海瑞兽、黄金时代与检视细节补全</b>：补齐「北海玄武」降临与镇海丰渔光环及「黄金时代」演进条件，修复瑞兽祥瑞文案显示、物资中文名、海市蜃楼天象绘制、高分屏导航路径对齐及航船登陆自动移交镜头跟随。</p>
         <p><b>v1.0.3 全局连续地貌修复与无缝分块缓存（彻底消除地图刀切断层）</b></p>
         <p>1. <b>高程场与迷雾场全局 C¹ 连续化</b>：消除岛屿浅滩外缘阶跃导致的环形切岛断崖、岛心极角各向异性裂口、土方平整核截断及迷雾透镜边缘硬跳变。</p>
         <p>2. <b>远洋岛屿超前预生成与完整揭雾</b>：远航迷雾触及外海扇区前 42m 即确定性生成岛屿与入海河流，发现新岛时自动揭开全岛轮廓，杜绝半截黑雾切岛与已探索海面突变为陆地。</p>

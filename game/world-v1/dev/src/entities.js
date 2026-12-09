@@ -77,8 +77,15 @@ class Creature {
       }
     }
 
-    // 北海玄武镇海滋养周边鱼群
-    if (this.type === "xuanwu" && ((world.time | 0) % 25 === 0) && Math.random === undefined) { /* noop */ }
+    // 北海玄武镇海丰渔：周期性滋养周边 18 米浅海鱼群生态
+    if (this.type === "xuanwu") {
+      this._nourishCd = (this._nourishCd === undefined ? 10 : this._nourishCd) - dt;
+      if (this._nourishCd <= 0) {
+        this._nourishCd = 18;
+        const spots = world.propHash.queryRadius(this.x, this.y, 18, p => !p.depleted && p.kind === "fish_spot");
+        for (let i = 0; i < spots.length; i++) spots[i].stock = spots[i].maxStock || 5;
+      }
+    }
 
     this.moveCd -= dt;
     if (this.moveCd <= 0 || !this.target) {
@@ -324,8 +331,8 @@ class Agent {
     if (this.actionT > 0) {
       this.actionT -= dt;
       if (this.actionT <= 0) {
+        this.state = "idle";
         if (this.onArrive) { const fn = this.onArrive; this.onArrive = null; fn(); }
-        else this.state = "idle";
       }
       return;
     }
@@ -366,7 +373,12 @@ class Agent {
       else if (b.type === "museum") { this.mood = Math.min(100, this.mood + 0.35 * dtSpan); }
     }
     if (world.rainbow || world.aurora || world.mirage || world.festival) {
-      this.mood = Math.min(100, this.mood + 0.32 * dtSpan);
+      const festBoost = (world.festival && hasHousedRelic("festival")) ? 1.25 : 1.0;
+      this.mood = Math.min(100, this.mood + 0.32 * festBoost * dtSpan);
+    }
+    if (hasHousedRelic("mood")) {
+      this.mood = Math.min(100, this.mood + 0.22 * dtSpan);
+      this.depressed = false;
     }
     // 亲近驯化野马、柴犬、食铁兽或山海瑞兽
     for (let i = 0; i < creatures.length; i++) {
@@ -377,6 +389,7 @@ class Agent {
       if (cm && cm.mythic && d <= 10) {
         this.mood = Math.min(100, this.mood + 0.55 * dtSpan);
         if (c.type === "nine_tailed_fox") this.skill = Math.min(1, this.skill + 0.004 * dtSpan);
+        else if (c.type === "qilin") { this.energy = Math.min(100, this.energy + 1.25 * dtSpan); this.depressed = false; }
       }
       if (cm && cm.tamable && !c.tamed && d <= 2.4) {
         c.tameness = (c.tameness || 0) + dtSpan * (this.hobby === "animal" ? 0.9 : 0.45);
@@ -405,12 +418,22 @@ class Agent {
     }
   }
 
+  _leaveTask() {
+    if (!this.task) return;
+    const ws = this.task.workers;
+    if (ws) {
+      const idx = ws.indexOf(this);
+      if (idx >= 0) ws.splice(idx, 1);
+    }
+    this.task = null;
+  }
+
   _stepContinuous(dt) {
     if (!this.waypoints || this.wpIdx >= this.waypoints.length) {
       this.waypoints = null;
       this.dismount();
+      this.state = "idle";
       if (this.onArrive) { const fn = this.onArrive; this.onArrive = null; fn(); }
-      else this.state = "idle";
       return;
     }
     const wp = this.waypoints[this.wpIdx];
@@ -424,15 +447,17 @@ class Agent {
     const step = this.speed * roadMul * mountMul * drunkMul * dt;
 
     if (dist <= step + 0.08) {
-      this.x = wp.x;
-      this.y = wp.y;
+      if (isWalkablePoint(wp.x, wp.y)) {
+        this.x = wp.x;
+        this.y = wp.y;
+      }
       this.wpIdx++;
       recordAgentFootstep(this);
       if (this.wpIdx >= this.waypoints.length) {
         this.waypoints = null;
         this.dismount();
+        this.state = "idle";
         if (this.onArrive) { const fn = this.onArrive; this.onArrive = null; fn(); }
-        else this.state = "idle";
       }
       return;
     }
@@ -458,8 +483,27 @@ class Agent {
       this.x = nx;
       this.y = ny;
     } else {
-      this.x += (dx / dist) * step;
-      this.y += (dy / dist) * step;
+      const gx = this.x + (dx / dist) * step, gy = this.y + (dy / dist) * step;
+      if (isWalkablePoint(gx, gy)) {
+        this.x = gx;
+        this.y = gy;
+      } else {
+        // 遇到新挖荷塘或海湾阻隔时尝试切向滑移，若仍受阻则安全重规划路径，绝不踏入水域
+        const baseA = Math.atan2(dy, dx);
+        let moved = false;
+        for (const off of [0.72, -0.72, 1.32, -1.32]) {
+          const tx = this.x + Math.cos(baseA + off) * step;
+          const ty = this.y + Math.sin(baseA + off) * step;
+          if (isWalkablePoint(tx, ty)) { this.x = tx; this.y = ty; moved = true; break; }
+        }
+        if (!moved) {
+          this.waypoints = null;
+          this.onArrive = null;
+          this.dismount();
+          this.state = "idle";
+          return;
+        }
+      }
     }
     faceTurn(this, dx, dy, dt);
     recordAgentFootstep(this);
@@ -484,18 +528,21 @@ class Agent {
   _doContinuousWork(dt) {
     const tk = this.task;
     if (!tk || tk.done) {
-      this.task = null;
+      this._leaveTask();
       this.state = "idle";
       return;
     }
-    const skillBonus = 1 + this.skill * 0.35 + (hasHousedRelic("build") ? 0.12 : 0);
+    const skillBonus = 1 + this.skill * 0.35 + (hasHousedRelic("build") ? 0.14 : 0);
     const effort = SIM.WORK_EFFORT * this.diligence * skillBonus * dt;
     tk.progress += effort;
+    if (tk.type === "BRIDGE" && tk.meta && tk.meta.bridge) {
+      tk.meta.bridge.progress = Math.min(tk.need, tk.progress);
+    }
     this.skill = Math.min(1, this.skill + (this.academyNear ? 0.004 : 0.002) * (hasHousedRelic("skill") ? 1.22 : 1) * dt);
 
     if (tk.progress >= tk.need) {
       completeWorldTask(tk, this);
-      this.task = null;
+      this._leaveTask();
       if (this.carry) {
         const st = this.mySettlement();
         if (st && this.goTo(st.x, st.y, () => { this._depositCarry(); this.state = "idle"; })) return;
@@ -563,7 +610,7 @@ class Agent {
         goDrink();
         return;
       }
-      const well = world.buildings.find(b => b.type === "well" && Math.hypot(b.x - this.x, b.y - this.y) < 28);
+      const well = world.buildings.find(b => b.type === "well" && Math.hypot(b.x - this.x, b.y - this.y) < 28 && arePointsLandConnected(this.x, this.y, b.x, b.y));
       if (well && this.goTo(well.x, well.y, () => { this.thirst = 100; this.state = "drink"; this.actionT = 1.0; })) return;
       this.thirst = Math.min(100, this.thirst + 65);
       return;
@@ -578,11 +625,12 @@ class Agent {
       return;
     }
 
-    // 5. 闲暇游乐与巡游散心（泡山麓温泉、逛四海市集、瞻仰藏品阁、畅玩摩天轮旋转木马）
+    // 5. 闲暇游乐与巡游散心（泡山麓温泉、逛四海市集、瞻仰藏品阁、畅玩摩天轮旋转木马；仅选陆路/桥路连通处）
     if (this.mood < 52 && rand() < 0.45) {
       const funSpots = world.buildings.filter(b =>
-        b.type === "hotspring" || b.type === "market" || b.type === "museum" ||
-        b.type === "ferris" || b.type === "carousel" || b.type === "theater" || b.type === "pavilion"
+        (b.type === "hotspring" || b.type === "market" || b.type === "museum" ||
+         b.type === "ferris" || b.type === "carousel" || b.type === "theater" || b.type === "pavilion") &&
+        arePointsLandConnected(this.x, this.y, b.x, b.y)
       );
       if (funSpots.length > 0) {
         const sp = funSpots[randInt(0, funSpots.length - 1)];
@@ -595,11 +643,18 @@ class Agent {
       }
     }
 
-    // 6. 认领连续空间营造/农耕/采集/考古/造海任务（仅选择同岛或跨海拱桥已连通的可达任务）
+    // 6. 认领连续空间营造/农耕/采集/考古/造海任务（自动清理失效工位并仅选陆路/跨海桥可达任务）
     let bestTask = null, bestScore = Infinity;
     for (let i = 0; i < world.tasks.length; i++) {
       const tk = world.tasks[i];
-      if (tk.done || tk.workers.length >= (tk.maxWorkers || 2)) continue;
+      if (tk.done) continue;
+      if (tk.workers && tk.workers.length) {
+        for (let w = tk.workers.length - 1; w >= 0; w--) {
+          const wk = tk.workers[w];
+          if (!wk || wk.dead || wk.task !== tk) tk.workers.splice(w, 1);
+        }
+      }
+      if (tk.workers.length >= (tk.maxWorkers || 2)) continue;
       if (!arePointsLandConnected(this.x, this.y, tk.x, tk.y)) continue;
       const d = Math.hypot(tk.x - this.x, tk.y - this.y);
       const jobMatch = (tk.job && tk.job === this.job) ? -14 : 0;
@@ -609,6 +664,7 @@ class Agent {
     if (bestTask) {
       if (this.goTo(bestTask.x, bestTask.y, () => {
         if (bestTask.done) { this.state = "idle"; return; }
+        this._leaveTask();
         this.task = bestTask;
         if (!bestTask.workers.includes(this)) bestTask.workers.push(this);
         this.face = bestTask.x >= this.x ? "right" : "left";
@@ -618,7 +674,7 @@ class Agent {
 
     // 7. 探险家扬帆远航或陆上拓荒点亮未知星渊
     if ((this.job === "explorer" || this.hobby === "explore") && rand() < 0.45) {
-      const dock = world.buildings.find(b => b.type === "dock" && Math.hypot(b.x - this.x, b.y - this.y) < 30);
+      const dock = world.buildings.find(b => b.type === "dock" && Math.hypot(b.x - this.x, b.y - this.y) < 30 && arePointsLandConnected(this.x, this.y, b.x, b.y));
       if (dock && sk && sk.wood >= SIM.SHIP_COST && world.ships.filter(s => !s.trade && !s.boat).length < 2 && rand() < 0.45) {
         if (this.goTo(dock.x, dock.y, () => {
           if (sk.wood >= SIM.SHIP_COST) {
@@ -656,6 +712,7 @@ class Agent {
     if (this.dead) return;
     this.dead = true;
     this.deathReason = reason || "寿终正寝";
+    this._leaveTask();
     this.dismount();
     logMsg(`${this.name}（享年 ${Math.floor(this.age)} 岁）${this.deathReason}。`, "life");
     emit("death", this);

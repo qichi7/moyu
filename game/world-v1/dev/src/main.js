@@ -143,6 +143,7 @@
   let pinchDist0 = 0, pinchZoom0 = 1;
 
   cv.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     unlockAudio();
     activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activeTouches.size === 2) {
@@ -263,6 +264,7 @@
     }
   });
   window.addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+  window.addEventListener("blur", () => { keys.clear(); activeTouches.clear(); dragging = false; });
 
   // ---- 3. 顶栏按钮、速度档位、自动巡礼与图鉴弹窗绑定 ----
   function setSpeed(spd) {
@@ -517,6 +519,18 @@
     const bodyEl = document.getElementById("insp-body");
     if (!selected) return;
 
+    // 若正在跟随或检视的船只已靠岸登岛，无缝切换至登陆船长或释放跟随
+    if (selected.kind === "ship" && selected.ref && selected.ref.dead) {
+      const wasFollowing = camera.follow === selected.ref;
+      if (selected.ref.sailor && !selected.ref.sailor.dead) {
+        selected = { kind: "agent", ref: selected.ref.sailor };
+        if (wasFollowing) camera.follow = selected.ref;
+      } else {
+        if (wasFollowing) camera.follow = null;
+      }
+      document.getElementById("btn-follow").textContent = camera.follow ? "🎯 已跟随" : "🎯 跟随";
+    }
+
     if (selected.kind === "fog") {
       titleEl.textContent = "🌌 未知星渊海雾";
       bodyEl.innerHTML = `坐标 <code>(${selected.x.toFixed(1)}, ${selected.y.toFixed(1)})</code><br/>尚待探险家或远洋帆船点亮极坐标有机视野透镜。`;
@@ -529,6 +543,7 @@
       const jobNm = JOB_NAMES[a.job] || a.job;
       const hobNm = HOBBY_NAMES[a.hobby] || a.hobby;
       const friend = a.friendId ? agents.find(x => x.id === a.friendId) : null;
+      const carryNm = a.carry ? ((typeof ITEM_NAMES !== "undefined" && ITEM_NAMES[a.carry.item]) || a.carry.item) : "";
       titleEl.textContent = `${a.sex === "f" ? "👩" : "👨"} ${a.name}（${Math.floor(a.age)}岁）`;
       bodyEl.innerHTML = `
         <div class="insp-row"><span>所属城邦 / 世代</span><b>${st ? st.name : "流民"} · 第 ${a.gen} 代</b></div>
@@ -538,7 +553,7 @@
         <div class="insp-row"><span>百工造诣</span><b>Lv.${Math.floor(a.skill * 10) + 1} (${Math.round(a.skill * 100)}%)</b></div>
         ${friend ? `<div class="insp-row"><span>莫逆挚友</span><b>${friend.name}</b></div>` : ""}
         ${a.mentor ? `<div class="insp-row"><span>授业恩师</span><b>${a.mentor}</b></div>` : ""}
-        ${a.carry ? `<div class="insp-row"><span>肩挑背扛</span><b>${a.carry.item} ×${a.carry.count}</b></div>` : ""}
+        ${a.carry ? `<div class="insp-row"><span>肩挑背扛</span><b>${carryNm} ×${a.carry.count}</b></div>` : ""}
         ${_barHtml("饱食", a.hunger, "#f0b84e")}
         ${_barHtml("甘润", a.thirst, "#5ec8f2")}
         ${_barHtml("精力", a.energy, "#7dd87d")}
@@ -613,11 +628,12 @@
 
     if (selected.kind === "ship") {
       const sh = selected.ref;
+      const cargoNm = sh.trade ? ((typeof ITEM_NAMES !== "undefined" && ITEM_NAMES[sh.cargoItem]) || sh.cargoItem) : "";
       titleEl.textContent = sh.trade ? "⛵ 城际红白海贸商船" : "⛵ 远洋探索卡拉维尔帆船";
       bodyEl.innerHTML = `
         <div class="insp-row"><span>掌舵船长</span><b>${sh.sailor ? sh.sailor.name : "海贸船队"}</b></div>
         <div class="insp-row"><span>航向 / 位置</span><b>${Math.round((sh.ang * 180) / Math.PI)}° · (${sh.x.toFixed(1)}, ${sh.y.toFixed(1)})</b></div>
-        <div class="insp-row"><span>舱载 / 补给</span><b>${sh.trade ? `${sh.cargoItem} ×${sh.cargoAmt}` : `淡水干粮 ${Math.round(sh.prov || 0)}`}</b></div>
+        <div class="insp-row"><span>舱载 / 补给</span><b>${sh.trade ? `${cargoNm} ×${sh.cargoAmt}` : `淡水干粮 ${Math.round(sh.prov || 0)}`}</b></div>
       `;
       return;
     }
@@ -625,12 +641,14 @@
     if (selected.kind === "creature") {
       const c = selected.ref;
       const cm = CREATURE_META[c.type] || { name: c.type };
+      const bless = cm.blessing || cm.aura || "";
       titleEl.textContent = `${cm.mythic ? "✨ 山海瑞兽 · " : "🐾 "}${cm.name}`;
       bodyEl.innerHTML = `
         <div class="insp-row"><span>生态分类</span><b>${cm.mythic ? "《山海经》祥瑞神兽" : cm.tamable ? "可结缘伙伴生灵" : "群岛原生生灵"}</b></div>
         <div class="insp-row"><span>羁绊状态</span><b>${c.tamed ? "💛 已与居民结下灵犀羁绊" : "自由栖息"}</b></div>
         <div class="insp-row"><span>连续坐标</span><b>(${c.x.toFixed(1)}, ${c.y.toFixed(1)})</b></div>
-        ${cm.aura ? `<div style="margin-top:4px;color:var(--accent-cyan)">祥瑞：${cm.aura}</div>` : ""}
+        ${bless ? `<div style="margin-top:4px;color:var(--accent-cyan)">✨ ${bless}</div>` : ""}
+        ${cm.lore ? `<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted)">${cm.lore}</div>` : ""}
       `;
       return;
     }
@@ -815,9 +833,10 @@
         const cm = CREATURE_META[k];
         if (!cm.mythic) continue;
         const inst = creatures.find(c => !c.dead && c.type === k);
+        const bless = cm.blessing || cm.aura || "祥瑞护佑";
         cards.push(`<div class="atlas-tile" ${inst ? `data-jump="${inst.x},${inst.y}"` : ""}>
           <div style="font-weight:600;color:${inst ? "var(--accent-cyan)" : "var(--text-muted)"}">✨ ${cm.name}</div>
-          <div class="roster-sub" style="margin-top:4px">${inst ? "已降临群岛 · " + (cm.aura || "祥瑞护佑") : "待文明繁荣感召降临"}</div>
+          <div class="roster-sub" style="margin-top:4px">${inst ? "已降临群岛 · " + bless : "待文明繁荣感召降临 · " + bless}</div>
         </div>`);
       }
     }

@@ -1,8 +1,8 @@
 "use strict";
-// ============ 小世界 v1.0.3 · 无格生境（纯连续空间无网格配置与核心类型表） ============
+// ============ 小世界 v1.0.4 · 无格生境（纯连续空间无网格配置与核心类型表） ============
 // 注意：v1.x 彻底废除 tile 方形网格——T 枚举仅作为 sprites.js 程序化像素精灵图集的造型标识符复用。
 
-const BUILD_ID = "v1.0.3";
+const BUILD_ID = "v1.0.4";
 
 const T = {
   VOID: 0, DEEP: 1, WATER: 2, SAND: 3, GRASS: 4, TREE: 5,
@@ -220,4 +220,16 @@ const HOBBY_NAMES = {
   fish: "临渊垂钓",
   animal: "亲近生灵",
   homebody: "恋家守望",
+};
+
+const ITEM_NAMES = {
+  food: "粮食",
+  wood: "木材",
+  stone: "石料",
+  sand: "细沙",
+  water: "清泉",
+  juice: "鲜果汁",
+  beer: "麦酒",
+  coffee: "醇香咖啡",
+  beans: "咖啡豆",
 };
