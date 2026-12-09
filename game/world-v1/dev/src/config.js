@@ -1,8 +1,8 @@
 "use strict";
-// ============ 小世界 v1.1.1 · 无格生境（纯连续空间无网格配置与核心类型表） ============
+// ============ 小世界 v1.2.0 · 无格生境（纯连续空间无网格配置与核心类型表） ============
 // 注意：v1.x 彻底废除 tile 方形网格——T 枚举仅作为 sprites.js 程序化像素精灵图集的造型标识符复用。
 
-const BUILD_ID = "v1.1.1";
+const BUILD_ID = "v1.2.0";
 
 const T = {
   VOID: 0, DEEP: 1, WATER: 2, SAND: 3, GRASS: 4, TREE: 5,
@@ -165,6 +165,16 @@ const SIM = {
   SHIP_SPEED: 3.6,
   SHIP_COST: 8,
   SHIP_MAX_DIST: 210,
+  BOAT_SPEED: 3.1,
+  BOAT_MAX_DIST: 30,
+  BOAT_CATCH: 11,
+  RESCUE_SPEED_MUL: 1.32,
+  RESCUE_PROV_GIFT: 28,
+  TYPHOON_RADIUS: 13.5,
+  TYPHOON_SPEED: 1.35,
+  TOOL_WORK_BONUS: 0.22,
+  JOB_REBALANCE_EVERY: 38,
+  QUARRY_INTERVAL: 46,
   RIDE_SPEED_FACTOR: 1.75,
   RIDE_MOUNT_DIST: 10,
 };
@@ -232,4 +242,23 @@ const ITEM_NAMES = {
   beer: "麦酒",
   coffee: "醇香咖啡",
   beans: "咖啡豆",
+};
+
+const TOOL_NAMES = {
+  axe: "玄铁伐木斧",
+  pick: "山岳开山镐",
+  hoe: "神农青铜锄",
+  hammer: "鲁班营造锤",
+  rod: "沧浪紫竹竿",
+  compass: "远航星罗盘",
+};
+
+const JOB_TOOL_MAP = {
+  woodcutter: "axe",
+  miner: "pick",
+  farmer: "hoe",
+  builder: "hammer",
+  fisher: "rod",
+  hunter: "axe",
+  explorer: "compass",
 };

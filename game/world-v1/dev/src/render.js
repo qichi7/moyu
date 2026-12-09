@@ -419,6 +419,21 @@ function _drawRiversAndPonds(ctx, vw, vh, scale, animT) {
         ctx.lineTo(sp.x + wLen * 0.5, sp.y);
         ctx.stroke();
       }
+      if (scale >= 9 && e < ELEV.WATER_MAX - 0.03 && ((gx + gy) % 6 === 0) && typeof oceanCurrentAt === "function") {
+        const cur = oceanCurrentAt(wx, wy);
+        if (cur.speed > 0.14) {
+          const slide = ((animT * cur.speed * 0.9 + h * 4) % 1) - 0.5;
+          const ux = cur.vx / cur.speed, uy = cur.vy / cur.speed;
+          const cx0 = sp.x + ux * slide * scale * 1.1;
+          const cy0 = sp.y + uy * slide * scale * 1.1;
+          const cLen = scale * (0.36 + cur.speed * 0.48);
+          ctx.strokeStyle = "rgba(136, 232, 248, 0.24)";
+          ctx.beginPath();
+          ctx.moveTo(cx0 - ux * cLen * 0.5, cy0 - uy * cLen * 0.5);
+          ctx.lineTo(cx0 + ux * cLen * 0.5, cy0 + uy * cLen * 0.5);
+          ctx.stroke();
+        }
+      }
     }
   }
 
@@ -1074,6 +1089,22 @@ function _drawAgentEntity(ctx, a, sx, sy, scale, animT, selectedEntity, viewW, v
     ctx.textAlign = "center";
     ctx.fillText("z", sx + zt * drawS * 0.28, sy - drawS * (0.65 + zt * 0.45));
   }
+  if (a.loveVfxT > 0 && scale >= 10) {
+    const lt = (animT * 1.1 + a.id * 0.2) % 1;
+    const hx = sx + Math.sin(animT * 3.6 + a.id) * drawS * 0.14;
+    const hy = sy - drawS * (1.08 + lt * 0.32);
+    const hr = Math.max(1.5, scale * 0.07);
+    ctx.fillStyle = `rgba(255, 108, 152, ${(1 - lt * 0.65).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(hx - hr * 0.6, hy, hr, 0, Math.PI * 2);
+    ctx.arc(hx + hr * 0.6, hy, hr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(hx - hr * 1.4, hy + hr * 0.2);
+    ctx.lineTo(hx, hy + hr * 1.9);
+    ctx.lineTo(hx + hr * 1.4, hy + hr * 0.2);
+    ctx.fill();
+  }
 }
 
 function _drawBuildingEntity(ctx, b, sx, sy, scale, animT, isNight, season, selectedEntity) {
@@ -1290,9 +1321,8 @@ function _drawBuildingEntity(ctx, b, sx, sy, scale, animT, isNight, season, sele
 }
 
 function _drawTaskScaffolding(ctx, tk, sx, sy, scale) {
-  if (tk.type !== "BUILD_BLDG" && tk.type !== "POLY_FARM" && tk.type !== "POLY_PASTURE" && tk.type !== "DIG_POND" && tk.type !== "SURVEY") return;
+  if (tk.type !== "BUILD_BLDG" && tk.type !== "POLY_FARM" && tk.type !== "POLY_PASTURE" && tk.type !== "DIG_POND" && tk.type !== "SURVEY" && tk.type !== "PLANT") return;
   const pct = Math.max(0, Math.min(1, (tk.progress || 0) / Math.max(1, tk.need || 10)));
-  // 通透雪松木立柱脚手架 + 圆形进度环
   if (tk.type === "BUILD_BLDG") {
     const w = scale * 0.9, h = scale * (0.45 + pct * 0.45);
     ctx.strokeStyle = "#b88448";
@@ -1302,8 +1332,14 @@ function _drawTaskScaffolding(ctx, tk, sx, sy, scale) {
     ctx.moveTo(sx - w * 0.5, sy - h * 0.5);
     ctx.lineTo(sx + w * 0.5, sy - h * 0.5);
     ctx.stroke();
+  } else if (tk.type === "PLANT") {
+    ctx.fillStyle = "#6d4c2f";
+    ctx.beginPath(); ctx.ellipse(sx, sy, scale * 0.22, scale * 0.10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#5ec954";
+    ctx.lineWidth = Math.max(1.2, scale * 0.07);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy - scale * (0.18 + pct * 0.24)); ctx.stroke();
   }
-  ctx.strokeStyle = "rgba(255, 224, 120, 0.85)";
+  ctx.strokeStyle = tk.type === "PLANT" ? "rgba(126, 232, 136, 0.85)" : "rgba(255, 224, 120, 0.85)";
   ctx.lineWidth = Math.max(1.5, scale * 0.09);
   ctx.beginPath();
   ctx.arc(sx, sy - scale * 0.15, scale * 0.34, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct);
@@ -1432,6 +1468,43 @@ function _drawAtmosphereAndWeather(ctx, vw, vh, scale, animT) {
     ctx.fill();
   }
 
+  if (world.storm) {
+    const sc = worldToScreen(world.storm.x, world.storm.y, vw, vh);
+    const sr = (world.storm.r || 13.5) * scale;
+    if (sc.x + sr > -60 && sc.x - sr < vw + 60 && sc.y + sr > -60 && sc.y - sr < vh + 60) {
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 30, 52, 0.28)";
+      ctx.beginPath(); ctx.arc(sc.x, sc.y, sr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(212, 236, 255, 0.32)";
+      ctx.lineWidth = Math.max(1.6, scale * 0.18);
+      for (let arm = 0; arm < 4; arm++) {
+        const baseA = -animT * 1.45 + arm * (Math.PI * 0.5);
+        ctx.beginPath();
+        for (let k = 0; k <= 14; k++) {
+          const u = k / 14;
+          const rad = sr * (0.14 + u * 0.84);
+          const ang = baseA + u * 2.25;
+          const px = sc.x + Math.cos(ang) * rad;
+          const py = sc.y + Math.sin(ang) * rad;
+          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(164, 216, 255, 0.42)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let r = 0; r < 22; r++) {
+        const a = hash2(r, 503) * Math.PI * 2 + animT * 1.2;
+        const d = Math.sqrt(hash2(r, 509)) * sr * 0.88;
+        const rx = sc.x + Math.cos(a) * d, ry = sc.y + Math.sin(a) * d;
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 9, ry + 13);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   if (world.meteor) {
     const p = Math.max(0, Math.min(1, (world.time - world.meteor.t0) / Math.max(0.1, world.meteor.dur)));
     const mx = vw * (0.76 - p * 0.42), my = vh * (0.10 + p * 0.28);
@@ -1503,14 +1576,15 @@ function renderWorld(ctx, vw, vh, opts) {
   _drawPolygonFarms(ctx, vw, vh, scale, animT);
   _drawPolygonPastures(ctx, vw, vh, scale);
 
-  // 4) 任意角度跨海木石拱桥与城际海贸虚线航道
+  // 4) 任意角度跨海木石拱桥与城际海贸/沧海救援虚线航道
   for (let i = 0; i < world.ships.length; i++) {
     const sh = world.ships[i];
-    if (sh.trade && sh.toX !== undefined && isRevealed(sh.x, sh.y)) {
+    const isRescueLine = sh.kind === "rescue" && sh.state === "outbound";
+    if ((sh.trade || isRescueLine) && sh.toX !== undefined && isRevealed(sh.x, sh.y)) {
       const pA = worldToScreen(sh.x, sh.y, vw, vh);
       const pB = worldToScreen(sh.toX, sh.toY, vw, vh);
       ctx.save();
-      ctx.strokeStyle = "rgba(255, 214, 122, 0.35)";
+      ctx.strokeStyle = isRescueLine ? "rgba(255, 118, 128, 0.55)" : "rgba(255, 214, 122, 0.35)";
       ctx.lineWidth = Math.max(1, scale * 0.07);
       ctx.setLineDash([scale * 0.3, scale * 0.25]);
       ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
@@ -1612,21 +1686,39 @@ function renderWorld(ctx, vw, vh, opts) {
     } else if (it.k === "bldg") {
       _drawBuildingEntity(ctx, obj, sp.x, sp.y, scale, animT, isNight, season, selected);
     } else if (it.k === "ship") {
-      // 船尾 V 形破浪白沫航迹与船首碎浪
-      const wx = Math.cos(obj.ang || 0), wy = Math.sin(obj.ang || 0);
-      ctx.strokeStyle = "rgba(224, 250, 255, 0.58)";
-      ctx.lineWidth = Math.max(1, scale * 0.08);
-      ctx.beginPath();
-      ctx.moveTo(sp.x - wx * scale * 0.5, sp.y - wy * scale * 0.5);
-      ctx.lineTo(sp.x - wx * scale * 1.5 - wy * scale * 0.44, sp.y - wy * scale * 1.5 + wx * scale * 0.44);
-      ctx.moveTo(sp.x - wx * scale * 0.5, sp.y - wy * scale * 0.5);
-      ctx.lineTo(sp.x - wx * scale * 1.5 + wy * scale * 0.44, sp.y - wy * scale * 1.5 - wx * scale * 0.44);
-      ctx.stroke();
+      if (selected === obj) {
+        ctx.strokeStyle = "#ffe27a";
+        ctx.lineWidth = Math.max(1.5, scale * 0.10);
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, scale * 0.85, scale * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (obj.state !== "stranded" && obj.state !== "fishing") {
+        const wx = Math.cos(obj.ang || 0), wy = Math.sin(obj.ang || 0);
+        const wMul = obj.kind === "boat" ? 0.65 : 1.0;
+        ctx.strokeStyle = "rgba(224, 250, 255, 0.58)";
+        ctx.lineWidth = Math.max(1, scale * 0.08 * wMul);
+        ctx.beginPath();
+        ctx.moveTo(sp.x - wx * scale * 0.45 * wMul, sp.y - wy * scale * 0.45 * wMul);
+        ctx.lineTo(sp.x - wx * scale * 1.45 * wMul - wy * scale * 0.42 * wMul, sp.y - wy * scale * 1.45 * wMul + wx * scale * 0.42 * wMul);
+        ctx.moveTo(sp.x - wx * scale * 0.45 * wMul, sp.y - wy * scale * 0.45 * wMul);
+        ctx.lineTo(sp.x - wx * scale * 1.45 * wMul + wy * scale * 0.42 * wMul, sp.y - wy * scale * 1.45 * wMul - wx * scale * 0.42 * wMul);
+        ctx.stroke();
+      } else if (obj.state === "fishing") {
+        const netR = scale * (0.45 + 0.14 * Math.sin(animT * 3.4 + obj.id));
+        ctx.strokeStyle = "rgba(196, 248, 255, 0.62)";
+        ctx.lineWidth = Math.max(1, scale * 0.06);
+        ctx.beginPath(); ctx.ellipse(sp.x + scale * 0.45, sp.y + scale * 0.12, netR, netR * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (obj.state === "stranded") {
+        const pulse = (animT * 1.2 + obj.id * 0.3) % 1;
+        ctx.strokeStyle = `rgba(255, 112, 102, ${(1 - pulse) * 0.85})`;
+        ctx.lineWidth = Math.max(1.3, scale * 0.09);
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, scale * (0.5 + pulse * 1.1), scale * (0.25 + pulse * 0.55), 0, 0, Math.PI * 2); ctx.stroke();
+      }
 
       const shFrame = ((animT * 2.4 + obj.id) | 0) & 1;
       const spr = shipSprite(obj.kind || "ship", shFrame);
       const flip = Math.cos(obj.ang || 0) < 0;
-      const w = scale * (obj.kind === "merchant" ? 1.72 : 1.56);
+      const sizeMul = obj.kind === "boat" ? 1.08 : obj.kind === "rescue" ? 1.64 : obj.kind === "merchant" ? 1.72 : 1.56;
+      const w = scale * sizeMul;
       const h = w * (spr.height / spr.width);
       const bob = Math.sin(animT * 2.8 + obj.id) * scale * 0.06;
       ctx.save();
@@ -1634,6 +1726,12 @@ function renderWorld(ctx, vw, vh, opts) {
       if (flip) ctx.scale(-1, 1);
       ctx.drawImage(spr, -w * 0.5, -h * 0.74, w, h);
       ctx.restore();
+      if (obj.state === "stranded" && scale >= 9) {
+        ctx.fillStyle = "#ff6b6b";
+        ctx.font = `700 ${Math.max(10, Math.round(scale * 0.48))}px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText("!", sp.x, sp.y - h * 0.82 + Math.sin(animT * 6) * scale * 0.06);
+      }
     } else if (it.k === "creature") {
       const meta = CREATURE_META[obj.type] || CREATURE_META.deer;
       const vwC = obj.face === "up" ? "back" : obj.face === "down" ? "front" : "side";
@@ -1803,6 +1901,19 @@ function renderMinimap(mcv, vw, vh) {
     if (a.dead || !isRevealed(a.x, a.y)) continue;
     const p = toMini(a.x, a.y);
     g.fillRect(p.x, p.y, 1.5, 1.5);
+  }
+  for (const sh of world.ships) {
+    if (!isRevealed(sh.x, sh.y)) continue;
+    const p = toMini(sh.x, sh.y);
+    g.fillStyle = sh.state === "stranded" || sh.kind === "rescue" ? "#ff6b7a" : sh.trade ? "#ffd266" : sh.kind === "boat" ? "#7ef8d8" : "#66e6ff";
+    g.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+  }
+  if (world.storm) {
+    const sp = toMini(world.storm.x, world.storm.y);
+    const sr = Math.max(4, ((world.storm.r || 13.5) / span) * W * 0.5);
+    g.strokeStyle = "rgba(162, 224, 255, 0.85)";
+    g.lineWidth = 1.4;
+    g.beginPath(); g.arc(sp.x, sp.y, sr, 0, Math.PI * 2); g.stroke();
   }
 
   // 当前相机视口框

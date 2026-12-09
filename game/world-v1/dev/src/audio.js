@@ -775,9 +775,10 @@ const sfx = (() => {
       const wideView = Math.max(0, Math.min(1, (1.6 - zm) / 1.1));
       const pauseMul = simSpeed === 0 ? 0.55 : 1.0;
 
-      const targetSurf = Math.max(0.008, (0.014 + seaRatio * 0.048 + wideView * 0.020) * pauseMul);
-      const targetBreeze = Math.max(0.004, (0.009 + (treeNear / 8) * 0.022 + wideView * 0.012) * pauseMul);
-      const targetRain = (world.rain && simSpeed > 0) ? 0.055 : 0.0001;
+      const inStorm = world.storm ? Math.max(0, 1 - Math.hypot(cx - world.storm.x, cy - world.storm.y) / ((world.storm.r || 13.5) * 2.2)) : 0;
+      const targetSurf = Math.max(0.008, (0.014 + seaRatio * 0.048 + wideView * 0.020 + inStorm * 0.035) * pauseMul);
+      const targetBreeze = Math.max(0.004, (0.009 + (treeNear / 8) * 0.022 + wideView * 0.012 + inStorm * 0.038) * pauseMul);
+      const targetRain = ((world.rain || inStorm > 0.25) && simSpeed > 0) ? (0.055 + inStorm * 0.025) : 0.0001;
 
       ambNodes.surfGain.gain.setTargetAtTime(targetSurf, now, 0.28);
       ambNodes.breezeGain.gain.setTargetAtTime(targetBreeze, now, 0.28);

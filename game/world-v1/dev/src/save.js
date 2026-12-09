@@ -37,6 +37,10 @@ function saveSerialize() {
     maxGen: world.maxGen,
     tradeCount: world.tradeCount,
     earthworkCount: world.earthworkCount,
+    fishCatchCount: world.fishCatchCount || 0,
+    rescueCount: world.rescueCount || 0,
+    marriageCount: world.marriageCount || 0,
+    replantCount: world.replantCount || 0,
     lastBirthT: world._lastBirthT,
     logSeq: world.logSeq,
     foundCells: Array.from(world.foundCells),
@@ -67,7 +71,7 @@ function saveSerialize() {
         workerIds: (t.workers || []).map(w => w.id),
         meta: {
           bType: m.bType, seaAngle: m.seaAngle, crop: m.crop, drink: m.drink,
-          mode: m.mode, tx: m.tx, ty: m.ty,
+          mode: m.mode, tx: m.tx, ty: m.ty, settleId: m.settleId || null, treeKind: m.treeKind || null,
           propId: m.prop ? m.prop.id : null,
           bridgeId: m.bridge ? m.bridge.id : null,
           ruinId: m.ruin ? m.ruin.id : null,
@@ -76,10 +80,15 @@ function saveSerialize() {
       };
     }),
     ships: world.ships.map(sh => ({
-      id: sh.id, kind: sh.kind, trade: !!sh.trade, x: sh.x, y: sh.y, ang: sh.ang,
+      id: sh.id, kind: sh.kind, trade: !!sh.trade, boat: !!sh.boat, rescue: !!sh.rescue,
+      x: sh.x, y: sh.y, ang: sh.ang,
       state: sh.state, homeX: sh.homeX, homeY: sh.homeY, prov: sh.prov, dist: sh.dist,
-      revealCd: sh.revealCd, toX: sh.toX, toY: sh.toY, toSettleId: sh.toSettleId,
+      revealCd: sh.revealCd, toX: sh.toX, toY: sh.toY,
+      settleId: sh.settleId, fromSettleId: sh.fromSettleId, toSettleId: sh.toSettleId,
       cargoItem: sh.cargoItem, cargoAmt: sh.cargoAmt,
+      returnItem: sh.returnItem, returnAmt: sh.returnAmt,
+      hold: sh.hold || 0, fishT: sh.fishT || 0, strandedT: sh.strandedT || 0,
+      targetShipId: sh.targetShipId || null,
       sailorId: sh.sailor ? sh.sailor.id : null,
     })),
     relics: world.relics,
@@ -94,6 +103,7 @@ function saveSerialize() {
       id: a.id, sex: a.sex, surname: a.surname, name: a.name,
       x: a.x, y: a.y, face: a.face, faceHoldT: a.faceHoldT, phase: a.phase,
       age: a.age, gen: a.gen, fatherId: a.fatherId, motherId: a.motherId,
+      partnerId: a.partnerId || null,
       mentor: a.mentor, friendId: a.friendId, native: a.native,
       adventure: a.adventure, diligence: a.diligence, skill: a.skill,
       job: a.job, hobby: a.hobby,
@@ -101,8 +111,8 @@ function saveSerialize() {
       state: a.state === "walk" && !a.waypoints ? "idle" : a.state,
       waypoints: a.waypoints, wpIdx: a.wpIdx, actionT: a.actionT, thinkCd: a.thinkCd,
       homeId: a.homeId, settlementId: a.settlementId,
-      carry: a.carry, pack: a.pack,
-      drunkT: a.drunkT, coffeeT: a.coffeeT, cheerT: a.cheerT,
+      carry: a.carry, pack: a.pack, tools: a.tools || [],
+      drunkT: a.drunkT, coffeeT: a.coffeeT, cheerT: a.cheerT, loveVfxT: a.loveVfxT || 0,
       depressed: a.depressed, sick: a.sick, dead: a.dead, deathReason: a.deathReason,
       mountId: a.mount ? a.mount.id : null,
       taskId: a.task ? a.task.id : null,
@@ -138,6 +148,10 @@ function saveDeserialize(jsonStr) {
   world.maxGen = d.maxGen || 1;
   world.tradeCount = d.tradeCount || 0;
   world.earthworkCount = d.earthworkCount || 0;
+  world.fishCatchCount = d.fishCatchCount || 0;
+  world.rescueCount = d.rescueCount || 0;
+  world.marriageCount = d.marriageCount || 0;
+  world.replantCount = d.replantCount || 0;
   world._lastBirthT = d.lastBirthT !== undefined ? Math.min(world.time, d.lastBirthT) : -99;
   world._prevSeason = seasonOf(world.time);
   if (typeof _logThrottle !== "undefined") _logThrottle.clear();
@@ -218,6 +232,10 @@ function saveDeserialize(jsonStr) {
   for (const ad of (d.agents || [])) {
     const a = Object.create(Agent.prototype);
     Object.assign(a, ad);
+    a.partnerId = ad.partnerId || null;
+    a.tools = Array.isArray(ad.tools) ? ad.tools : [];
+    a.pack = Array.isArray(ad.pack) ? ad.pack : [];
+    a.loveVfxT = ad.loveVfxT || 0;
     a.onArrive = null;
     a.mount = ad.mountId ? (creatureById.get(ad.mountId) || null) : null;
     if (a.mount) a.mount.riddenBy = a;
@@ -245,7 +263,7 @@ function saveDeserialize(jsonStr) {
       workers: [],
       meta: {
         bType: m.bType, seaAngle: m.seaAngle, crop: m.crop, drink: m.drink,
-        mode: m.mode, tx: m.tx, ty: m.ty,
+        mode: m.mode, tx: m.tx, ty: m.ty, settleId: m.settleId || null, treeKind: m.treeKind || null,
         prop: m.propId ? propById.get(m.propId) : null,
         bridge: m.bridgeId ? bridgeById.get(m.bridgeId) : null,
         ruin: m.ruinId ? bldgById.get(m.ruinId) : null,

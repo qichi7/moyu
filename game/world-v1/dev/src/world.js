@@ -55,6 +55,10 @@ const world = {
   maxGen: 1,
   tradeCount: 0,
   earthworkCount: 0,
+  fishCatchCount: 0,
+  rescueCount: 0,
+  marriageCount: 0,
+  replantCount: 0,
   usedNames: new Set(),
 };
 
@@ -310,6 +314,34 @@ function slopeAt(x, y) {
 function moistureAt(x, y) {
   if (!world.moistNoise) return 0.5;
   return world.moistNoise.fbm(x * 0.045 + 91.7, y * 0.045 - 41.2, 3);
+}
+
+// 连续无散度远洋环流场（流函数旋度 ∇×ψ + 近岸大陆架平滑阻尼归零，绝不将船推向浅滩搁浅）
+function oceanCurrentAt(x, y) {
+  if (!world.noise) return { vx: 0, vy: 0, speed: 0, deg: 0 };
+  const e = rawElevationAt(x, y);
+  if (e >= ELEV.WATER_MAX - 0.012) return { vx: 0, vy: 0, speed: 0, deg: 0 };
+  const eps = 2.0;
+  const k = 0.018;
+  const psiX1 = world.noise.fbm((x + eps) * k + 37.2, y * k - 19.4, 2);
+  const psiX0 = world.noise.fbm((x - eps) * k + 37.2, y * k - 19.4, 2);
+  const psiY1 = world.noise.fbm(x * k + 37.2, (y + eps) * k - 19.4, 2);
+  const psiY0 = world.noise.fbm(x * k + 37.2, (y - eps) * k - 19.4, 2);
+  const dPsiDx = (psiX1 - psiX0) / (2 * eps);
+  const dPsiDy = (psiY1 - psiY0) / (2 * eps);
+  const sn = seasonOf(world.time);
+  const driftX = sn === "summer" ? 0.14 : sn === "winter" ? -0.14 : 0.06;
+  const driftY = sn === "spring" ? -0.08 : sn === "autumn" ? 0.08 : 0.0;
+  const shelfFade = Math.max(0, Math.min(1, (ELEV.WATER_MAX - 0.012 - e) / 0.10));
+  const smooth = shelfFade * shelfFade * (3 - 2 * shelfFade);
+  const rawVx = (dPsiDy * 34 + driftX) * smooth;
+  const rawVy = (-dPsiDx * 34 + driftY) * smooth;
+  const mag = Math.hypot(rawVx, rawVy);
+  const cap = 0.68;
+  const scale = mag > cap ? (cap / mag) : 1.0;
+  const vx = rawVx * scale, vy = rawVy * scale;
+  const speed = Math.hypot(vx, vy);
+  return { vx, vy, speed, deg: Math.round((Math.atan2(vy, vx) * 180) / Math.PI) };
 }
 
 // 地形语义分类（供 UI 检视、行走判定、生态栖息地与小地图着色共用）

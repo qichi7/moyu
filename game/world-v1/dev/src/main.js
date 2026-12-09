@@ -1,5 +1,5 @@
 "use strict";
-// ============ 主入口与星盘观察者交互控制器（小世界 v1.0.0 · 无格生境） ============
+// ============ 主入口与星盘观察者交互控制器（小世界 v1.2.0 · 无格生境） ============
 
 (function bootTinyWorldV1() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -19,6 +19,7 @@
   let lastMiniT = 0;
   let rateSimAcc = 0, rateWallAcc = 0, rateFirstSample = true, measuredRate = 1;
   let renderFlip = false;
+  let obituaryTimer = 0;
 
   // 自动镜头巡礼状态
   const tour = { active: false, timer: 0, idx: 0, spots: [] };
@@ -46,6 +47,36 @@
     sfx.resume();
   }
 
+  // 关注/检视对象寿终追思讣告提示与伴侣平稳移交镜头
+  const obitToast = document.getElementById("obituary-toast");
+  const obitText = document.getElementById("obituary-text");
+  const btnObitClose = document.getElementById("btn-obituary-close");
+  if (btnObitClose && obitToast) {
+    btnObitClose.addEventListener("click", () => {
+      obitToast.style.display = "none";
+      obituaryTimer = 0;
+    });
+  }
+  if (typeof onEvent === "function") {
+    onEvent("death", ent => {
+      if (!ent) return;
+      const isFocus = (selected && selected.ref === ent) || camera.follow === ent;
+      if (!isFocus) return;
+      const spouse = ent.partnerId ? agents.find(a => a.id === ent.partnerId && !a.dead) : null;
+      if (obitToast && obitText) {
+        obitText.textContent = `🕯 岁月流转：${ent.name}（享年 ${Math.floor(ent.age)} 岁）${ent.deathReason || "寿终正寝"}${spouse ? `，镜头已移交伴侣 ${spouse.name}` : ""}。`;
+        obitToast.style.display = "inline-flex";
+        obituaryTimer = 6.5;
+      }
+      if (camera.follow === ent) {
+        camera.follow = spouse || null;
+        if (spouse) selected = { kind: "agent", ref: spouse };
+        const btnF = document.getElementById("btn-follow");
+        if (btnF) btnF.textContent = camera.follow ? "🎯 已跟随" : "🎯 跟随";
+      }
+    });
+  }
+
   // ---- 1. 连续空间拾取检视（零网格：圆域 / 多边形包含 / 线段胶囊距离 / 标量地形采样） ----
   function pickWorldAt(wx, wy) {
     if (!isRevealed(wx, wy)) {
@@ -61,10 +92,10 @@
     }
     if (bestA) return { kind: "agent", ref: bestA };
 
-    // 2) 远航帆船与商船
+    // 2) 四类远航/海贸/近海渔舟/赤帆救援船
     for (let i = 0; i < world.ships.length; i++) {
       const sh = world.ships[i];
-      if (Math.hypot(sh.x - wx, sh.y - wy) < 1.35) return { kind: "ship", ref: sh };
+      if (Math.hypot(sh.x - wx, sh.y - wy) < 1.45) return { kind: "ship", ref: sh };
     }
 
     // 3) 山海神兽与野生生灵
@@ -130,6 +161,21 @@
     }
     btnF.textContent = camera.follow ? "🎯 已跟随" : "🎯 跟随";
     updateInspector();
+  }
+
+  // 检视面板内伴侣/挚友点击直跳事件委托
+  const inspBodyEl = document.getElementById("insp-body");
+  if (inspBodyEl) {
+    inspBodyEl.addEventListener("click", e => {
+      const link = e.target.closest("[data-agent-jump]");
+      if (!link) return;
+      const aid = Number(link.dataset.agentJump);
+      const target = agents.find(a => a.id === aid);
+      if (target) {
+        sfx.play("select", target);
+        selectTarget({ kind: "agent", ref: target }, true);
+      }
+    });
   }
 
   // ---- 2. 鼠标 / 触控 / 键盘自由平移与无级光标缩放 ----
@@ -307,6 +353,7 @@
     unlockAudio(); sfx.play("click");
     selected = null;
     camera.follow = null;
+    if (obitToast) obitToast.style.display = "none";
     simInit();
     invalidateTerrainPatches();
     if (world.settlements[0]) {
@@ -316,7 +363,14 @@
     updateHud(true);
   });
 
-  // 自动镜头巡礼（聚落 -> 奇观地标 -> 跨海拱桥 -> 不规则农田 -> 山海神兽 -> 远航帆船）
+  function _shipDisplayName(sh) {
+    if (sh.kind === "rescue") return "赤帆沧海救援船";
+    if (sh.kind === "boat") return "近海撒网捕鱼轻舟";
+    if (sh.trade || sh.kind === "merchant") return "红白海贸商船";
+    return sh.state === "stranded" ? "受困待援探索帆船" : "远洋探索帆船";
+  }
+
+  // 自动镜头巡礼（聚落 -> 奇观地标 -> 跨海拱桥 -> 不规则农田 -> 山海神兽 -> 四海船队 -> 远洋台风）
   function buildTourSpots() {
     const list = [];
     for (const s of world.settlements) {
@@ -345,7 +399,10 @@
       }
     }
     for (const sh of world.ships) {
-      list.push({ title: sh.trade ? "红白海贸商船" : "远洋探索帆船", x: sh.x, y: sh.y, pick: { kind: "ship", ref: sh } });
+      list.push({ title: _shipDisplayName(sh), x: sh.x, y: sh.y, pick: { kind: "ship", ref: sh } });
+    }
+    if (world.storm) {
+      list.push({ title: "🌀 远洋热带台风气旋", x: world.storm.x, y: world.storm.y, pick: { kind: "terrain", x: world.storm.x, y: world.storm.y } });
     }
     return list;
   }
@@ -454,6 +511,7 @@
         invalidateTerrainPatches();
         selected = null;
         camera.follow = null;
+        if (obitToast) obitToast.style.display = "none";
         if (world.settlements[0]) {
           camera.x = world.settlements[0].x;
           camera.y = world.settlements[0].y;
@@ -547,8 +605,14 @@
       const st = a.mySettlement();
       const jobNm = JOB_NAMES[a.job] || a.job;
       const hobNm = HOBBY_NAMES[a.hobby] || a.hobby;
+      const partner = a.partnerId ? agents.find(x => x.id === a.partnerId) : null;
       const friend = a.friendId ? agents.find(x => x.id === a.friendId) : null;
       const carryNm = a.carry ? ((typeof ITEM_NAMES !== "undefined" && ITEM_NAMES[a.carry.item]) || a.carry.item) : "";
+      const toolStr = (a.tools && a.tools.length)
+        ? a.tools.map(t => (typeof TOOL_NAMES !== "undefined" && TOOL_NAMES[t]) || t).join("、")
+        : "";
+      const rations = (a.pack || []).filter(p => !p.haul && p.n > 0)
+        .map(p => `${(typeof ITEM_NAMES !== "undefined" && ITEM_NAMES[p.item]) || p.item}×${p.n}`).join(" ");
       titleEl.textContent = `${a.sex === "f" ? "👩" : "👨"} ${a.name}（${Math.floor(a.age)}岁）`;
       bodyEl.innerHTML = `
         <div class="insp-row"><span>所属城邦 / 世代</span><b>${st ? st.name : "流民"} · 第 ${a.gen} 代</b></div>
@@ -556,9 +620,12 @@
         <div class="insp-row"><span>当前状态</span><b>${a.dead ? ("已故 · " + a.deathReason) : (STATE_LABELS[a.state] || a.state)}${a.mount ? " 🐎骑乘" : ""}</b></div>
         <div class="insp-row"><span>连续坐标</span><b>(${a.x.toFixed(2)}, ${a.y.toFixed(2)})</b></div>
         <div class="insp-row"><span>百工造诣</span><b>Lv.${Math.floor(a.skill * 10) + 1} (${Math.round(a.skill * 100)}%)</b></div>
-        ${friend ? `<div class="insp-row"><span>莫逆挚友</span><b>${friend.name}</b></div>` : ""}
+        ${toolStr ? `<div class="insp-row"><span>百工器具</span><b style="color:var(--gold-bright)">⚒ ${toolStr}</b></div>` : ""}
+        ${partner ? `<div class="insp-row"><span>终身伴侣</span><b>💞 <span class="insp-link" data-agent-jump="${partner.id}">${partner.name}</span>${partner.dead ? " (已故)" : ""}</b></div>` : ""}
+        ${friend ? `<div class="insp-row"><span>莫逆挚友</span><b><span class="insp-link" data-agent-jump="${friend.id}">${friend.name}</span></b></div>` : ""}
         ${a.mentor ? `<div class="insp-row"><span>授业恩师</span><b>${a.mentor}</b></div>` : ""}
         ${a.carry ? `<div class="insp-row"><span>肩挑背扛</span><b>${carryNm} ×${a.carry.count}</b></div>` : ""}
+        ${rations ? `<div class="insp-row"><span>行囊补给</span><b>🎒 ${rations}</b></div>` : ""}
         ${_barHtml("饱食", a.hunger, "#f0b84e")}
         ${_barHtml("甘润", a.thirst, "#5ec8f2")}
         ${_barHtml("精力", a.energy, "#7dd87d")}
@@ -571,11 +638,15 @@
       const b = selected.ref;
       const def = BUILDING_DEFS[b.type] || { name: b.type };
       const st = world.settlements.find(s => s.id === b.settlementId);
+      const qPct = ((b.prodT || 0) / (SIM.QUARRY_INTERVAL || 46)) * 100;
       titleEl.textContent = `🏛 ${b.granary ? "中心粮仓" : def.name}`;
       bodyEl.innerHTML = `
         <div class="insp-row"><span>所属聚落</span><b>${st ? st.name : "野外秘境"}</b></div>
         <div class="insp-row"><span>自由坐标 / 占地半径</span><b>(${b.x.toFixed(1)}, ${b.y.toFixed(1)}) · r=${(b.r || 0.85).toFixed(2)}m</b></div>
         ${b.type === "house" ? `<div class="insp-row"><span>营造规制</span><b>${b.stone ? "青石瓦舍" : "暖绘木舍"} · ${b.floors || 1} 层</b></div>` : ""}
+        ${b.type === "quarry" ? `<div class="insp-row"><span>石场产出</span><b>青石 +3/周期 · 累计 ${b.totalYield || 0}</b></div>${_barHtml("开采进度", qPct, "#a8b4c4")}` : ""}
+        ${b.type === "sandpit" ? `<div class="insp-row"><span>沙场产出</span><b>细沙 +3/周期 · 累计 ${b.totalYield || 0}</b></div>${_barHtml("筛沙进度", qPct, "#e6cf8c")}` : ""}
+        ${b.type === "arena" ? `<div class="insp-row"><span>竞技演武加成</span><b>欢聚心境 +26 · 精力 +8</b></div>` : ""}
         ${b.type === "ruin" ? `<div class="insp-row"><span>考古发掘进度</span><b>已勘探 ${b.surveyed || 0} / 2 次</b></div>` : ""}
       `;
       return;
@@ -633,12 +704,33 @@
 
     if (selected.kind === "ship") {
       const sh = selected.ref;
+      const cur = typeof oceanCurrentAt === "function" ? oceanCurrentAt(sh.x, sh.y) : { speed: 0, deg: 0 };
       const cargoNm = sh.trade ? ((typeof ITEM_NAMES !== "undefined" && ITEM_NAMES[sh.cargoItem]) || sh.cargoItem) : "";
-      titleEl.textContent = sh.trade ? "⛵ 城际红白海贸商船" : "⛵ 远洋探索卡拉维尔帆船";
+      const dstCity = sh.toSettleId ? world.settlements.find(s => s.id === sh.toSettleId) : null;
+      let shipIcon = "⛵", holdInfo = `淡水干粮 ${Math.round(sh.prov || 0)}`, stateInfo = "破浪远航";
+      if (sh.kind === "rescue") {
+        shipIcon = "🛟";
+        stateInfo = sh.state === "outbound" ? "火速驰援受困帆船" : "完成救援返港";
+        holdInfo = `救援补给 ${Math.round(sh.prov || 28)}`;
+      } else if (sh.kind === "boat") {
+        shipIcon = "🛶";
+        stateInfo = sh.state === "fishing" ? "撒网捕捞中" : sh.state === "return" ? "满载归航" : "驶往渔场";
+        holdInfo = `鲜鱼舱载 ${sh.hold || 0}`;
+      } else if (sh.trade) {
+        stateInfo = dstCity ? `驶往「${dstCity.name}」` : "海上通商";
+        holdInfo = `${cargoNm} ×${sh.cargoAmt}`;
+      } else if (sh.state === "stranded") {
+        stateInfo = "🆘 淡水耗尽抛锚待援";
+      } else if (sh.state === "return") {
+        stateInfo = "顺流返航母港";
+      }
+      titleEl.textContent = `${shipIcon} ${_shipDisplayName(sh)}`;
       bodyEl.innerHTML = `
-        <div class="insp-row"><span>掌舵船长</span><b>${sh.sailor ? sh.sailor.name : "海贸船队"}</b></div>
-        <div class="insp-row"><span>航向 / 位置</span><b>${Math.round((sh.ang * 180) / Math.PI)}° · (${sh.x.toFixed(1)}, ${sh.y.toFixed(1)})</b></div>
-        <div class="insp-row"><span>舱载 / 补给</span><b>${sh.trade ? `${cargoNm} ×${sh.cargoAmt}` : `淡水干粮 ${Math.round(sh.prov || 0)}`}</b></div>
+        <div class="insp-row"><span>掌舵船长</span><b>${sh.sailor ? `<span class="insp-link" data-agent-jump="${sh.sailor.id}">${sh.sailor.name}</span>` : (sh.kind === "rescue" ? "港务救援队" : "海贸船队")}</b></div>
+        <div class="insp-row"><span>航行状态</span><b>${stateInfo}</b></div>
+        <div class="insp-row"><span>航向 / 位置</span><b>${Math.round(((sh.ang || 0) * 180) / Math.PI)}° · (${sh.x.toFixed(1)}, ${sh.y.toFixed(1)})</b></div>
+        <div class="insp-row"><span>舱载 / 补给</span><b>${holdInfo}</b></div>
+        <div class="insp-row"><span>海域洋流</span><b>🌊 ${cur.speed.toFixed(2)} m/s (${cur.deg}°)</b></div>
       `;
       return;
     }
@@ -647,10 +739,11 @@
       const c = selected.ref;
       const cm = CREATURE_META[c.type] || { name: c.type };
       const bless = cm.blessing || cm.aura || "";
+      const owner = c.ownerId ? agents.find(a => a.id === c.ownerId) : null;
       titleEl.textContent = `${cm.mythic ? "✨ 山海瑞兽 · " : "🐾 "}${cm.name}`;
       bodyEl.innerHTML = `
         <div class="insp-row"><span>生态分类</span><b>${cm.mythic ? "《山海经》祥瑞神兽" : cm.tamable ? "可结缘伙伴生灵" : "群岛原生生灵"}</b></div>
-        <div class="insp-row"><span>羁绊状态</span><b>${c.tamed ? "💛 已与居民结下灵犀羁绊" : "自由栖息"}</b></div>
+        <div class="insp-row"><span>羁绊状态</span><b>${c.tamed ? `💛 已结缘${owner ? ` (<span class="insp-link" data-agent-jump="${owner.id}">${owner.name}</span>)` : ""}` : "自由栖息"}</b></div>
         <div class="insp-row"><span>连续坐标</span><b>(${c.x.toFixed(1)}, ${c.y.toFixed(1)})</b></div>
         ${bless ? `<div style="margin-top:4px;color:var(--accent-cyan)">✨ ${bless}</div>` : ""}
         ${cm.lore ? `<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted)">${cm.lore}</div>` : ""}
@@ -663,11 +756,16 @@
       const elev = rawElevationAt(selected.x, selected.y);
       const moist = moistureAt(selected.x, selected.y);
       const sl = slopeAt(selected.x, selected.y);
+      const isSea = tk === "deep" || tk === "water";
+      const cur = (isSea && typeof oceanCurrentAt === "function") ? oceanCurrentAt(selected.x, selected.y) : null;
+      const inStorm = world.storm && Math.hypot(selected.x - world.storm.x, selected.y - world.storm.y) <= world.storm.r;
       titleEl.textContent = `🗺 ${TERRAIN_NAMES[tk] || tk}`;
       bodyEl.innerHTML = `
         <div class="insp-row"><span>连续世界坐标</span><b>(${selected.x.toFixed(2)}, ${selected.y.toFixed(2)})</b></div>
         <div class="insp-row"><span>标量高程 / 坡度梯度</span><b>${elev.toFixed(3)} · ∇=${sl.mag.toFixed(3)}</b></div>
         <div class="insp-row"><span>生态湿度场</span><b>${Math.round(moist * 100)}%</b></div>
+        ${cur ? `<div class="insp-row"><span>远洋环流流速</span><b>🌊 ${cur.speed.toFixed(2)} m/s · 流向 ${cur.deg}°</b></div>` : ""}
+        ${inStorm ? `<div class="insp-row"><span>海况气象</span><b style="color:#8cd4ff">🌀 热带台风圈过境</b></div>` : ""}
         <div class="insp-row"><span>通行性</span><b>${isWalkablePoint(selected.x, selected.y) ? "✅ 360° 自由可通行" : "🌊 水域或陡峭岩峰"}</b></div>
       `;
     }
@@ -685,8 +783,9 @@
       for (const a of live) {
         const jn = JOB_NAMES[a.job] || a.job;
         if (q && !a.name.toLowerCase().includes(q) && !jn.includes(q)) continue;
+        const heart = a.partnerId ? " 💞" : "";
         items.push({
-          title: `${a.name} <span class="roster-sub">· ${Math.floor(a.age)}岁</span>`,
+          title: `${a.name}${heart} <span class="roster-sub">· ${Math.floor(a.age)}岁</span>`,
           sub: `${jn} · ${STATE_LABELS[a.state] || a.state}`,
           sel: selected && selected.ref === a,
           onClick: () => selectTarget({ kind: "agent", ref: a }, true),
@@ -700,7 +799,7 @@
         const sk = ensureStock(s);
         items.push({
           title: `🏛 ${s.name} <span class="roster-sub">· ${lvNm}</span>`,
-          sub: `粮${Math.round(sk.food)} 木${Math.round(sk.wood)} 石${Math.round(sk.stone)} 饮${(sk.beer || 0) + (sk.juice || 0) + (sk.coffee || 0)}`,
+          sub: `粮${Math.round(sk.food)} 木${Math.round(sk.wood)} 石${Math.round(sk.stone)} 沙${Math.round(sk.sand || 0)} 饮${(sk.beer || 0) + (sk.juice || 0) + (sk.coffee || 0)}`,
           sel: false,
           onClick: () => selectTarget({ kind: "terrain", x: s.x, y: s.y }, true),
         });
@@ -777,12 +876,13 @@
 
   function renderAtlasModal() {
     const chart = document.getElementById("atlas-chart");
+    const jobsEl = document.getElementById("atlas-jobs");
     const body = document.getElementById("atlas-body");
     const g = chart.getContext("2d");
     const W = chart.width, H = chart.height;
     g.clearRect(0, 0, W, H);
 
-    // 绘制人口（暖金线）与总存粮（翡翠线）历史曲线
+    // 1. 绘制人口（暖金线）、总存粮（翡翠线）与平均心境（柔粉线）历史曲线
     const hist = world.history;
     if (hist.length >= 2) {
       let maxPop = 20, maxFood = 60;
@@ -791,17 +891,47 @@
         g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
         for (let i = 0; i < hist.length; i++) {
           const x = 16 + (i / (hist.length - 1)) * (W - 32);
-          const y = H - 18 - (hist[i][key] / maxV) * (H - 36);
+          const y = H - 18 - ((hist[i][key] || 0) / maxV) * (H - 36);
           if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
         }
         g.stroke();
       };
       drawCurve("food", maxFood, "#6be6a8");
+      drawCurve("mood", 100, "#f49ac0");
       drawCurve("pop", maxPop, "#f2cf78");
-      g.fillStyle = "#f2cf78"; g.font = "12px sans-serif";
-      g.fillText(`● 人口峰值 ${maxPop}`, 18, 18);
-      g.fillStyle = "#6be6a8";
-      g.fillText(`● 存粮峰值 ${maxFood}`, 132, 18);
+      g.font = "12px sans-serif";
+      g.fillStyle = "#f2cf78"; g.fillText(`● 人口峰值 ${maxPop}`, 18, 18);
+      g.fillStyle = "#6be6a8"; g.fillText(`● 存粮峰值 ${maxFood}`, 132, 18);
+      const lastMood = hist[hist.length - 1].mood || 85;
+      g.fillStyle = "#f49ac0"; g.fillText(`● 心境均值 ${lastMood}%`, 254, 18);
+    }
+
+    // 2. 百业职司分布条与良缘植林概览
+    if (jobsEl) {
+      const live = agents.filter(a => !a.dead);
+      const jColors = {
+        farmer: "#98cf58", woodcutter: "#52a868", miner: "#9aa8be",
+        builder: "#e8a852", fisher: "#5cc4e8", hunter: "#d67258", explorer: "#b984f0",
+      };
+      const counts = {};
+      for (const k in JOB_NAMES) counts[k] = 0;
+      for (const a of live) counts[a.job] = (counts[a.job] || 0) + 1;
+      const tot = Math.max(1, live.length);
+      const segs = [], legends = [];
+      for (const k in JOB_NAMES) {
+        const c = counts[k] || 0;
+        if (c <= 0) continue;
+        segs.push(`<i style="width:${((c / tot) * 100).toFixed(1)}%;background:${jColors[k] || "#ccc"};display:block;height:100%" title="${JOB_NAMES[k]} ${c}人"></i>`);
+        legends.push(`<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:8px;height:8px;border-radius:50%;background:${jColors[k]};display:inline-block"></i>${JOB_NAMES[k]} ${c}</span>`);
+      }
+      jobsEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);margin-bottom:4px">
+          <span>百业职司自治分布（在世 ${live.length} 人）</span>
+          <span>💞 良缘 ${world.marriageCount || 0} 对 · 🌱 植林 ${world.replantCount || 0} 株</span>
+        </div>
+        <div style="display:flex;height:7px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,0.08)">${segs.join("")}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:5px;font-size:11px;color:var(--text-muted)">${legends.join("")}</div>
+      `;
     }
 
     const cards = [];
@@ -811,6 +941,36 @@
         cards.push(`<div class="atlas-tile" data-jump="${ep.x},${ep.y}">
           <div style="font-weight:600;color:var(--gold-bright)">${ep.icon} ${ep.title}</div>
           <div class="roster-sub" style="margin-top:4px">第 ${yr} 年 · ${ep.desc}</div>
+        </div>`);
+      }
+    } else if (atlasTab === "fleet") {
+      cards.push(`<div class="atlas-tile">
+        <div style="font-weight:600;color:var(--gold-bright)">📦 城际双向海贸</div>
+        <div class="roster-sub" style="margin-top:4px">累计完成 ${world.tradeCount || 0} 航次六品类互通</div>
+      </div>`);
+      cards.push(`<div class="atlas-tile">
+        <div style="font-weight:600;color:var(--accent-cyan)">🛶 近海渔舟归舱</div>
+        <div class="roster-sub" style="margin-top:4px">累计满载归港 ${world.fishCatchCount || 0} 船次</div>
+      </div>`);
+      cards.push(`<div class="atlas-tile">
+        <div style="font-weight:600;color:#ff8b98">🛟 沧海孤帆驰援</div>
+        <div class="roster-sub" style="margin-top:4px">赤帆救援船累计接应 ${world.rescueCount || 0} 次</div>
+      </div>`);
+      cards.push(`<div class="atlas-tile">
+        <div style="font-weight:600;color:#98cf58">🏝 疏浚与填海造陆</div>
+        <div class="roster-sub" style="margin-top:4px">累计完成连续海床工程 ${world.earthworkCount || 0} 处</div>
+      </div>`);
+      for (const sh of world.ships) {
+        const sub = sh.trade
+          ? `运载 ${(ITEM_NAMES[sh.cargoItem] || sh.cargoItem)} ×${sh.cargoAmt}`
+          : sh.kind === "boat"
+          ? `${sh.state === "fishing" ? "撒网中" : "航行中"} · 渔获 ${sh.hold || 0}`
+          : sh.kind === "rescue"
+          ? `驰援航向 (${sh.x.toFixed(0)}, ${sh.y.toFixed(0)})`
+          : `${sh.state === "stranded" ? "🆘 抛锚待援" : `补给 ${Math.round(sh.prov || 0)}`} · ${sh.sailor ? sh.sailor.name : "水手"}`;
+        cards.push(`<div class="atlas-tile" data-jump="${sh.x},${sh.y}">
+          <div style="font-weight:600;color:var(--accent-cyan)">⛵ ${_shipDisplayName(sh)}</div>
+          <div class="roster-sub" style="margin-top:4px">${sub}（点击跳转）</div>
         </div>`);
       }
     } else if (atlasTab === "relics") {
@@ -823,14 +983,19 @@
       }
     } else if (atlasTab === "clans") {
       const clanCount = new Map();
+      const clanPairs = new Map();
       for (const a of agents) {
-        if (!a.dead) clanCount.set(a.surname, (clanCount.get(a.surname) || 0) + 1);
+        if (!a.dead) {
+          clanCount.set(a.surname, (clanCount.get(a.surname) || 0) + 1);
+          if (a.partnerId) clanPairs.set(a.surname, (clanPairs.get(a.surname) || 0) + 1);
+        }
       }
       const sorted = Array.from(clanCount.entries()).sort((a, b) => b[1] - a[1]);
       for (const [sur, cnt] of sorted) {
+        const wed = clanPairs.get(sur) || 0;
         cards.push(`<div class="atlas-tile">
           <div style="font-weight:600;color:var(--gold-bright)">🏮 ${sur}氏宗族</div>
-          <div class="roster-sub" style="margin-top:4px">现存族人 ${cnt} 人 · 绵延至第 ${world.maxGen} 代</div>
+          <div class="roster-sub" style="margin-top:4px">现存族人 ${cnt} 人 · 已婚 ${wed} 人 · 绵延至第 ${world.maxGen} 代</div>
         </div>`);
       }
     } else if (atlasTab === "mythic") {
@@ -872,7 +1037,8 @@
 
     const isNight = world.timeOfDay > SIM.NIGHT_START || world.timeOfDay < SIM.NIGHT_END;
     let skyTxt = isNight ? "🌙 星夜" : "☀️ 晴朗";
-    if (world.festival) skyTxt = "🏮 " + world.festival.name;
+    if (world.storm) skyTxt = "🌀 台风过境";
+    else if (world.festival) skyTxt = "🏮 " + world.festival.name;
     else if (world.aurora) skyTxt = "🌌 极光";
     else if (world.rainbow) skyTxt = "🌈 双彩虹";
     else if (world.mirage) skyTxt = "🏯 蜃楼";
@@ -896,6 +1062,11 @@
     const rawWallDt = (now - lastFrame) / 1000;
     lastFrame = now;
     const realDt = Math.min(0.08, Math.max(0.001, rawWallDt));
+
+    if (obituaryTimer > 0) {
+      obituaryTimer -= realDt;
+      if (obituaryTimer <= 0 && obitToast) obitToast.style.display = "none";
+    }
 
     // 键盘平滑移镜
     const panSpd = (14 / camera.zoom) * realDt;

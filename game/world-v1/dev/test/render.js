@@ -182,8 +182,16 @@ E.world.timeOfDay = 0.05;
 E.world.aurora = { t0: E.world.time, dur: 20 };
 E.world.meteor = { t0: E.world.time, dur: 3 };
 E.world.mirage = { t0: E.world.time, dur: 20 };
+E.world.storm = { x: st0.x + 8, y: st0.y - 6, vx: -0.6, vy: 0.4, r: 13.5, t0: E.world.time, dur: 30 };
 E.world.festival = { t0: E.world.time, dur: 20, kind: "summer", name: "河灯节", x: 0, y: 0 };
-E.renderWorld(mainG, 1360, 860, { forceSync: false });
+if (E.agents[0]) E.agents[0].loveVfxT = 4.0;
+E.world.tasks.push({ id: 9801, type: "PLANT", x: st0.x + 2.5, y: st0.y - 1.5, progress: 2, need: 4, done: false });
+E.world.ships.push(
+  { id: 9901, kind: "boat", boat: true, state: "fishing", x: st0.x + 12, y: st0.y + 8, ang: 0.4 },
+  { id: 9902, kind: "ship", state: "stranded", x: st0.x + 15, y: st0.y + 10, ang: 1.1 },
+  { id: 9903, kind: "rescue", rescue: true, state: "outbound", x: st0.x + 10, y: st0.y + 9, toX: st0.x + 15, toY: st0.y + 10, ang: 0.2 }
+);
+E.renderWorld(mainG, 1360, 860, { forceSync: false, selected: E.world.ships[E.world.ships.length - 1] });
 
 E.renderMinimap(miniCv, 1360, 860);
 

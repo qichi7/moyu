@@ -140,6 +140,8 @@
     overflow: hidden; margin-top: 2px;
   }
   .insp-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent-green); }
+  .insp-link { color: var(--accent-cyan); cursor: pointer; text-decoration: underline; }
+  .insp-link:hover { color: var(--gold-bright); }
 
   #log-card {
     flex: 1; min-height: 0; padding: 10px 12px;
@@ -316,6 +318,11 @@
     </section>
   </aside>
 
+  <div id="obituary-toast" class="hud-card" style="position:fixed;top:68px;left:50%;transform:translateX(-50%);padding:7px 16px;z-index:30;display:none;align-items:center;gap:10px;font-size:12.5px;border-color:rgba(244,154,192,0.55)">
+    <span id="obituary-text">🕯 斯人已逝</span>
+    <button class="btn" id="btn-obituary-close" style="padding:1px 7px;font-size:11px">知悉</button>
+  </div>
+
   <div id="tour-banner" class="hud-card">
     <span id="tour-text">🎬 正在巡礼：主城广场</span>
     <button class="btn" id="btn-tour-next" style="padding:2px 8px">下一景</button>
@@ -339,11 +346,13 @@
       <div class="tab-row" id="atlas-tabs">
         <span class="tab-chip active" data-atab="overview">人口与存粮曲线</span>
         <span class="tab-chip" data-atab="epics">文明史诗碑</span>
+        <span class="tab-chip" data-atab="fleet">四海船队</span>
         <span class="tab-chip" data-atab="relics">传世藏品阁</span>
         <span class="tab-chip" data-atab="clans">世家宗族谱</span>
         <span class="tab-chip" data-atab="mythic">山海瑞兽录</span>
       </div>
       <canvas id="atlas-chart" width="620" height="150"></canvas>
+      <div id="atlas-jobs" style="margin-top:9px"></div>
       <div id="atlas-body" class="atlas-grid"></div>
     </div>
   </div>
@@ -372,6 +381,10 @@
         <button class="btn" data-close="ver-modal">✕</button>
       </div>
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
+        <p><b>v1.2.0 山海百业 · 潮汐商帆 · 世家良缘（大规模自治玩法扩充）</b></p>
+        <p>1. <b>四海船队、远洋环流与沧海救援</b>：新增流函数旋度连续无散度远洋洋流场与夏秋螺旋热带台风；港口自主调度「远洋探索帆船」「近海撒网捕鱼轻舟」（偶获锦鲤与月光鱼）「六品类双向海贸商船」（粮/木/石/麦酒/果汁/咖啡互通并享市集回礼）以及驰援断粮受困船只的「赤帆沧海救援船」，跃波海豚破浪伴航。</p>
+        <p>2. <b>多邦自主城建、采石筛沙、植林与填海造陆</b>：每座跨海分城均可独立兴建水井、码头、凉亭、「山麓采石场」（持续产青石）、「河湾筛沙场」（持续筛细沙）、风车与市集；林木稀疏时自动培土植树造林，细沙充裕时运沙向浅礁填海筑滩，城邦时代落成「拱券斗兽场」供居民演武欢聚。</p>
+        <p>3. <b>世家良缘、百业调配、百工器具与远征行囊</b>：适龄居民朝夕相伴结为「终身伴侣」同居共筑爱巢并优先孕育家族后代；七大行当顺应资源紧缺度自治转职调配，佩戴本职「百工器具」（工效 +22% / 星罗盘扩视野），远途跋涉前装填干粮饮水行囊途中自给；图鉴新增心境曲线、百业分布条与四海船队页，检视器支持伴侣/挚友点击跳转与追思讣告提示。</p>
         <p><b>v1.1.1 沧海清音 · 立体声环境音景与东方多音色合成升级</b></p>
         <p>1. <b>程序化立体声卷积混响与五大器乐音色</b>：内置零外部资源 1.55s 暖木山谷卷积混响空间与镜头左右声像定位（StereoPanner），重构古筝/拇指琴拨弦、东方编钟/玉磬泛音、气息颤音竹笛/洞箫、双失谐暖铜远航号角及清泉水滴拟音。</p>
         <p>2. <b>镜头感知连续自然音景与市井微拟音</b>：实时采样镜头海陆比与缩放高度，平滑呼吸混音沧海潮汐浪涌、四时山林清风与甘霖细雨幕；白昼林鸟鸣啭、海鸥仙鹤清唳，夏秋星夜草甸虫鸣与荷塘水滴；近景观赏时可闻伐木笃笃、凿石叮当、骏马蹄声、篝火噼啪、游园八音盒与飞檐玉风铃。</p>
