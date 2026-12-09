@@ -105,14 +105,14 @@ function completeWorldTask(tk, worker) {
         recordEpic("first_spring", "♨️", "开辟山麓暖汤", `「${st.name}」引山泉成氤氲暖汤`, b.x, b.y);
       }
     }
-    emit("build");
+    emit("build", { x: b.x, y: b.y, bType });
   } else if (tk.type === "POLY_FARM") {
     const fm = createPolygonFarm(tk.x, tk.y, tk.meta.crop || "grain", st ? st.id : 1);
     if (fm && st) {
       connectFarmToRoad(fm, st);
       logThrottled(`农夫顺应地势等高线，在 (${Math.round(fm.cx)},${Math.round(fm.cy)}) 开辟出一片不规则有机${fm.crop === "coffee" ? "咖啡园" : "田畴"}。`, 22, "city");
     }
-    emit("farm");
+    emit("farm", { x: tk.x, y: tk.y });
   } else if (tk.type === "POLY_PASTURE") {
     const ps = createPolygonPasture(tk.x, tk.y, st ? st.id : 1);
     if (ps) {
@@ -136,6 +136,7 @@ function completeWorldTask(tk, worker) {
         added++;
       }
       logMsg(`「${st ? st.name : "聚落"}」顺坡围起多边形木栏牧场，牛羊可经牧门自由散养。`, "city");
+      emit("farm", { x: ps.cx, y: ps.cy });
     }
   } else if (tk.type === "DIG_POND") {
     const rx = 1.55 + hash2(tk.id, 11) * 0.45;
@@ -153,6 +154,7 @@ function completeWorldTask(tk, worker) {
       if (!f.irrigated) f.irrigated = hasFreshWaterNear(f.cx, f.cy, 8.5);
     }
     logThrottled("营造匠引泉凿池，一汪碧绿有机水塘润泽四方田畴。", 35, "city");
+    emit("pond-done", { x: tk.x, y: tk.y });
   } else if (tk.type === "CHOP" || tk.type === "MINE" || tk.type === "FORAGE" || tk.type === "FISH") {
     const pr = tk.meta.prop;
     if (pr && !pr.depleted) {
@@ -193,7 +195,7 @@ function completeWorldTask(tk, worker) {
         const newSt = foundSettlementOnIsland(tk.meta.islB, worker ? worker.name : "先驱工匠");
         if (newSt) connectSiteToRoadNetwork(br.x2, br.y2, newSt, 22);
       }
-      emit("build");
+      emit("bridge-done", { x: (br.x1 + br.x2) * 0.5, y: (br.y1 + br.y2) * 0.5 });
     }
   } else if (tk.type === "EARTHWORK") {
     const isShoal = tk.meta.mode === "shoal";
@@ -225,6 +227,7 @@ function completeWorldTask(tk, worker) {
         world.relics.push(rel);
         logMsg(`考古奇遇！${worker ? worker.name : "探险家"}在古迹秘境出土传世至宝「${rel.icon}${rel.name}」！`, "explore");
         recordEpic("relic_" + rel.catId, rel.icon, `出土${rel.name}`, rel.blessing, ruin.x, ruin.y);
+        emit("relic", { x: ruin.x, y: ruin.y });
       } else if (worker) {
         worker.skill = Math.min(1, worker.skill + 0.18);
         worker.mood = 100;
@@ -268,7 +271,7 @@ function foundSettlementOnIsland(isl, founderName) {
   }
   logMsg(`${founderName || "远航先驱"}登岸开辟新邦，将其命名为「${st.name}」！`, "explore");
   recordEpic("settle_" + st.id, "🏝", `开辟新邦「${st.name}」`, `${founderName || "远航先驱"}跨海拓土建立新聚落`, cx, cy);
-  emit("expand");
+  emit("expand", { x: cx, y: cy });
   return st;
 }
 
@@ -292,6 +295,7 @@ function launchExplorerShip(dock, sailor) {
   };
   world.ships.push(sh);
   logMsg(`航海家 ${sailor.name} 自码头扬帆入海，驶向无垠星渊！`, "explore");
+  emit("ship-launch", { x: sx, y: sy });
 }
 
 function tickShipsAndFleet(dt) {
@@ -323,7 +327,7 @@ function tickShipsAndFleet(dt) {
           sk[sh.cargoItem] = (sk[sh.cargoItem] || 0) + sh.cargoAmt;
           world.tradeCount++;
           logThrottled(`红白海贸商船抵达「${dstS.name}」港湾，卸下 ${sh.cargoAmt} 份物资。`, 35, "explore");
-          emit("trade-arrive");
+          emit("trade-arrive", { x: sh.x, y: sh.y });
         }
         sh.dead = true;
         world.ships.splice(i, 1);
@@ -346,7 +350,7 @@ function tickShipsAndFleet(dt) {
             const sk = ensureStock(dstS);
             sk[sh.cargoItem] = (sk[sh.cargoItem] || 0) + sh.cargoAmt;
             world.tradeCount++;
-            emit("trade-arrive");
+            emit("trade-arrive", { x: sh.x, y: sh.y });
           }
           sh.dead = true;
           world.ships.splice(i, 1);
@@ -477,6 +481,7 @@ function tickSkyAndFestivals(dt) {
   if (!world.meteor && isNight && hash2((t * 0.5) | 0, 7101) < 0.012 * dt * 2) {
     world.meteor = { t0: t, dur: 3.4 };
     logThrottled("一颗璀璨流星划破无垠夜空，仰望星河的居民心生喜悦。", 90, "eco");
+    emit("sky-wonder", { kind: "meteor" });
   }
 
   // 甘霖春雨 -> 雨霁双彩虹
@@ -486,6 +491,7 @@ function tickSkyAndFestivals(dt) {
       if (!isNight) {
         world.rainbow = { t0: t, dur: 24 };
         logThrottled("雨霁初晴！一道主虹与副霓相映的双彩虹横跨翡翠海湾。", 90, "eco");
+        emit("sky-wonder", { kind: "rainbow" });
       }
     }
   } else if (curSeason !== "winter" && hash2((t * 0.25) | 0, 7207) < 0.004 * dt * 4) {
@@ -501,6 +507,7 @@ function tickSkyAndFestivals(dt) {
     world.aurora = { t0: t, dur: 32 };
     logThrottled("凛冬晴夜，翡翠与紫罗兰交织的极光帷幕在群岛天际静静流淌。", 110, "eco");
     recordEpic("first_aurora", "🌌", "初见冬夜极光", "极光天幕首次照亮凛冬群岛", 0, 0);
+    emit("sky-wonder", { kind: "aurora" });
   }
 
   // 海市蜃楼
@@ -509,6 +516,7 @@ function tickSkyAndFestivals(dt) {
     world.mirage = { t0: t, dur: 28 };
     logThrottled("晴空海面热浪折光，远洋水天之际浮现缥缈的蓬莱海市蜃楼！", 120, "eco");
     recordEpic("first_mirage", "🏯", "海天蜃楼初现", "远洋水天交界首现蓬莱仙阙虚像", 0, 0);
+    emit("sky-wonder", { kind: "mirage" });
   }
 
   // 四时节俗盛景（正月春花朝 / 五月夏河灯 / 九月秋庙会 / 腊月冬围炉）
@@ -529,7 +537,7 @@ function tickSkyAndFestivals(dt) {
       const fm = fMap[monthIdx];
       world.festival = { t0: t, dur: 24, kind: fm.kind, name: fm.name, city: mainS.name, x: mainS.x, y: mainS.y };
       logThrottled(`岁时良辰！「${mainS.name}」隆重举行「${fm.name}」，万家欢腾！`, 75, "life");
-      emit("feast");
+      emit("feast", { x: mainS.x, y: mainS.y });
     }
   }
 }
@@ -794,7 +802,7 @@ function plannerTick() {
       ensureStock(mainS).food = Math.max(0, ensureStock(mainS).food - 4);
       assignHomesContinuous();
       logMsg(`新生命降临！${m.name} 与 ${f.name} 喜迎第 ${gen} 代孩童 ${child.name}（总人口 ${pop + 1}）。`, "life");
-      emit("birth");
+      emit("birth", { x: pt.x, y: pt.y });
     }
   }
 
@@ -816,7 +824,7 @@ function plannerTick() {
           }
         }
       }
-      emit("settlement-up");
+      emit("settlement-up", { x: s.x, y: s.y, level: lv });
     }
     if (s.level > maxLv) maxLv = s.level;
   }
@@ -828,7 +836,7 @@ function plannerTick() {
     const eName = ERAS[world.era].name;
     logMsg(`文明迈入新纪元——${eName}！`, "city");
     recordEpic("era_" + world.era, "👑", `迈入${eName}`, `群岛文明演进至${eName}（人口 ${pop}）`, mainS.x, mainS.y);
-    emit("era-up");
+    emit("era-up", { x: mainS.x, y: mainS.y, era: world.era });
   }
 
   // 感召五大山海神兽与仙禽奇珍依次降临
@@ -836,6 +844,7 @@ function plannerTick() {
     const qp = snapToWalkable(mainS.x + 3.8, mainS.y - 2.4, mainS.x, mainS.y) || { x: mainS.x, y: mainS.y };
     spawnCreature(qp.x, qp.y, "qilin");
     logMsg("瑞气东来！仁兽「麒麟」踏芳草降临群岛，护佑四方居民安康！", "eco");
+    emit("mythic", { x: qp.x, y: qp.y, type: "qilin" });
   }
   if (world.era >= 2 && !creatures.some(c => !c.dead && c.type === "azure_dragon")) {
     spawnCreature(mainS.x - 4.5, mainS.y - 3.5, "azure_dragon");
@@ -845,6 +854,7 @@ function plannerTick() {
     spawnCreature(kw.x, kw.y, "kunpeng");
     logMsg("山海灵境共鸣！「东海青龙」「青丘九尾灵狐」与「北冥鲲鹏」现身沧海云天！", "eco");
     recordEpic("mythic_descent", "🐉", "山海神兽降瑞", "青龙行云、鲲鹏护航、灵狐启智", mainS.x, mainS.y);
+    emit("mythic", { x: mainS.x, y: mainS.y, type: "azure_dragon" });
   }
   if (world.era >= 3 && !creatures.some(c => !c.dead && c.type === "xuanwu")) {
     const xw = _findSettlementHarborWater(mainS, mainS.x - 20, mainS.y + 18) || { x: mainS.x - 20, y: mainS.y + 18 };
@@ -853,6 +863,7 @@ function plannerTick() {
     const up = snapToWalkable(mainS.x - 3.2, mainS.y + 2.6, mainS.x, mainS.y) || { x: mainS.x, y: mainS.y };
     spawnCreature(up.x, up.y, "unicorn");
     logMsg("四海升平！「北海玄武」镇海丰渔，更有「三翎火凤」与「瑶光独角兽」翩然来仪！", "eco");
+    emit("mythic", { x: xw.x, y: xw.y, type: "xuanwu" });
   }
 }
 
@@ -983,7 +994,12 @@ function simInit(seed) {
 function simUpdate(dt) {
   if (dt <= 0) return;
   world.time += dt;
+  const prevTod = world.timeOfDay;
   world.timeOfDay = (world.timeOfDay + dt / SIM.DAY_LEN) % 1;
+  if (dt < SIM.DAY_LEN * 0.4) {
+    if (prevTod < SIM.NIGHT_END && world.timeOfDay >= SIM.NIGHT_END) emit("dawn");
+    else if (prevTod <= SIM.NIGHT_START && world.timeOfDay > SIM.NIGHT_START) emit("dusk");
+  }
   const curSn = seasonOf(world.time);
   if (world._prevSeason && world._prevSeason !== curSn) {
     world._prevSeason = curSn;

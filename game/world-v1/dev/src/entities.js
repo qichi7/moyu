@@ -413,6 +413,7 @@ class Agent {
           c.ownerId = this.id;
           this.mood = Math.min(100, this.mood + (cm.tameJoy || 18));
           logMsg(`${this.name} 温言抚慰，与一只${cm.name}结下灵犀羁绊！`, "eco");
+          emit("tame", { x: this.x, y: this.y, type: c.type });
         }
       }
     }

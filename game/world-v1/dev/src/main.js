@@ -8,11 +8,6 @@
   const ctx = cv.getContext("2d");
   const mcv = document.getElementById("minimap-cv");
 
-  // 桥接逻辑层短事件名至合成音效库
-  onEvent("build", () => sfx.play("build-done"));
-  onEvent("farm", () => sfx.play("farm-done"));
-  onEvent("discover", () => sfx.play("discovery"));
-
   let vw = window.innerWidth, vh = window.innerHeight;
   let simSpeed = 1;
   let prevSpeed = 1;
@@ -194,9 +189,11 @@
   function endPointer(e) {
     activeTouches.delete(e.pointerId);
     if (dragging && !dragMoved) {
-      sfx.play("click");
       const wpt = screenToWorld(e.clientX, e.clientY, vw, vh);
-      selectTarget(pickWorldAt(wpt.x, wpt.y), false);
+      const pick = pickWorldAt(wpt.x, wpt.y);
+      if (pick && pick.ref) sfx.play("select", pick.ref);
+      else sfx.play("click");
+      selectTarget(pick, false);
     }
     dragging = false;
   }
@@ -243,8 +240,16 @@
 
   // 键盘快捷键
   const keys = new Set();
+  function toggleMuteUi() {
+    unlockAudio();
+    const muted = sfx.toggle();
+    document.getElementById("btn-sfx").textContent = muted ? "🔇" : "🔊";
+    if (!muted) sfx.play("select");
+  }
+
   window.addEventListener("keydown", e => {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    unlockAudio();
     if (e.key === " ") {
       e.preventDefault();
       setSpeed(simSpeed === 0 ? (prevSpeed || 1) : 0);
@@ -253,6 +258,8 @@
     } else if (e.key === "3") { setSpeed(10);
     } else if (e.key === "4") { setSpeed(100);
     } else if (e.key === "5") { setSpeed(1000);
+    } else if (e.key === "m" || e.key === "M") {
+      toggleMuteUi();
     } else if (e.key === "z" || e.key === "Z") {
       document.body.classList.toggle("zen-mode");
     } else if (e.key === "Escape") {
@@ -270,6 +277,7 @@
   function setSpeed(spd) {
     if (spd > 0) prevSpeed = spd;
     simSpeed = spd;
+    sfx.setSimSpeed(spd);
     rateSimAcc = 0;
     rateWallAcc = 0;
     rateFirstSample = true;
@@ -285,18 +293,15 @@
 
   document.getElementById("btn-follow").addEventListener("click", () => {
     if (!selected || !selected.ref) return;
+    unlockAudio(); sfx.play("click");
     camera.follow = camera.follow === selected.ref ? null : selected.ref;
     document.getElementById("btn-follow").textContent = camera.follow ? "🎯 已跟随" : "🎯 跟随";
   });
 
-  document.getElementById("btn-zen").addEventListener("click", () => document.body.classList.add("zen-mode"));
-  document.getElementById("zen-exit").addEventListener("click", () => document.body.classList.remove("zen-mode"));
+  document.getElementById("btn-zen").addEventListener("click", () => { unlockAudio(); sfx.play("click"); document.body.classList.add("zen-mode"); });
+  document.getElementById("zen-exit").addEventListener("click", () => { unlockAudio(); sfx.play("click"); document.body.classList.remove("zen-mode"); });
 
-  document.getElementById("btn-sfx").addEventListener("click", () => {
-    unlockAudio();
-    const muted = sfx.toggle();
-    document.getElementById("btn-sfx").textContent = muted ? "🔇" : "🔊";
-  });
+  document.getElementById("btn-sfx").addEventListener("click", toggleMuteUi);
 
   document.getElementById("btn-seed").addEventListener("click", () => {
     unlockAudio(); sfx.play("click");
@@ -375,7 +380,7 @@
   document.getElementById("btn-tour-stop").addEventListener("click", stopTour);
 
   // 弹窗开关
-  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function openModal(id) { unlockAudio(); sfx.play("modal"); document.getElementById(id).classList.add("open"); }
   document.getElementById("btn-help").addEventListener("click", () => openModal("help-modal"));
   document.getElementById("btn-ver").addEventListener("click", () => openModal("ver-modal"));
   document.getElementById("btn-atlas").addEventListener("click", () => { renderAtlasModal(); openModal("atlas-modal"); });
@@ -939,6 +944,7 @@
       rateWallAcc = 0;
     }
 
+    sfx.tick(realDt);
     renderFlip = !renderFlip;
     if (simSpeed < 100 || renderFlip) {
       renderWorld(ctx, vw, vh, { selected: selected && selected.ref });

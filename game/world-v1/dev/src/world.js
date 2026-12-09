@@ -619,7 +619,7 @@ function revealLens(x, y, radius) {
       // 同步柔和拨开整座新岛的海岸云雾，避免岛体一半显露一半被黑雾齐腰切断
       _pushRawLens(isl.x, isl.y, isl.r * 1.32 + 3.2);
       logMsg(`探索视野拨开海雾，一座完整蜿蜒的翠绿新岛在 (${Math.round(isl.x)},${Math.round(isl.y)}) 显露真容！`, "explore");
-      emit("discover");
+      emit("discover", { x: isl.x, y: isl.y });
     }
   }
   return !skipPush || foundNew;
