@@ -1,9 +1,11 @@
 "use strict";
 // ============ 无格连续世界混合渲染引擎（连续标量地形分块缓存 + 矢量多边形田牧/渴望路径/跨海拱桥 + 精绘像素实体） ============
 
-const UNIT_PX = 16;         // zoom=1 时每连续世界单位（米）对应的屏幕像素
-const PATCH_UNITS = 16;     // 单个连续地形缓存块的边长（世界单位）
-const PATCH_PX = 192;       // 单个缓存块的离屏分辨率（12px/unit，平滑有机海岸与等高线阶地）
+const UNIT_PX = 16;            // zoom=1 时每连续世界单位（米）对应的屏幕像素
+const PATCH_UNITS = 16;        // 单个连续地形缓存块的边长（世界单位）
+const PATCH_PX = 192;          // 单个缓存块的离屏高清分辨率（12px/unit，平滑有机海岸与等高线阶地）
+const PATCH_PREVIEW_PX = 48;   // 超单帧配额时的即时无缝预览分辨率（绝不产生黑洞断层，后续帧自动升级高清）
+const MAX_PATCH_CACHE = 768;   // 真 LRU 容量（覆盖 2.5K/4K 屏 0.42x 极广角 ~380 块视口，零循环驱逐）
 
 const camera = {
   x: 0,
@@ -46,15 +48,42 @@ function rockPropSprite(isCave, v) {
   });
 }
 
-// ---- 2. 连续地形标量场分块离屏光栅缓存（LRU 240 块，视野平移 60fps 零卡顿） ----
+// ---- 2. 连续地形标量场分块离屏光栅缓存（脏区局部渐进刷新 + 1px 外扩无缝护边 + 真 LRU 768 块） ----
 const _patchCache = new Map();
-let _patchVer = -1;
+let _patchEpoch = -1;
 let _patchSeason = "";
 
 function invalidateTerrainPatches() {
   _patchCache.clear();
-  _patchVer = world.terrainVersion;
+  _patchEpoch = world.terrainEpoch || 0;
   _patchSeason = seasonOf(world.time);
+  if (world.dirtyRects) world.dirtyRects.length = 0;
+}
+
+function _markAllPatchesDirty() {
+  for (const entry of _patchCache.values()) {
+    entry.dirty = true;
+  }
+}
+
+function _consumeTerrainDirtyRects() {
+  const rects = world.dirtyRects;
+  if (!rects || !rects.length) return;
+  const pad = PATCH_UNITS / PATCH_PREVIEW_PX + 0.5;
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    const x0 = Math.floor((r.minX - pad) / PATCH_UNITS);
+    const x1 = Math.floor((r.maxX + pad) / PATCH_UNITS);
+    const y0 = Math.floor((r.minY - pad) / PATCH_UNITS);
+    const y1 = Math.floor((r.maxY + pad) / PATCH_UNITS);
+    for (let py = y0; py <= y1; py++) {
+      for (let px = x0; px <= x1; px++) {
+        const entry = _patchCache.get(px + "," + py);
+        if (entry) entry.dirty = true;
+      }
+    }
+  }
+  rects.length = 0;
 }
 
 function _lerpByte(a, b, t) {
@@ -87,7 +116,7 @@ function _evalBaseLandSeaRGB(wx, wy, e0, e, season) {
       const u = t / 0.24;
       return [_lerpByte(178, 214, u), _lerpByte(154, 188, u), _lerpByte(106, 134, u)];
     }
-    const grain = ((hash2((wx * 36) | 0, (wy * 36) | 0) - 0.5) * 14) | 0;
+    const grain = ((hash2(Math.floor(wx * 36), Math.floor(wy * 36)) - 0.5) * 14) | 0;
     return [
       Math.min(255, _lerpByte(216, 236, t) + grain),
       Math.min(255, _lerpByte(192, 214, t) + grain),
@@ -111,11 +140,11 @@ function _evalBaseLandSeaRGB(wx, wy, e0, e, season) {
     else if (season === "autumn") { r += 18; g -= 4; b -= 6; }
     else if (season === "winter") { r += 14; g += 10; b += 18; }
 
-    const fl = hash2((wx * 19) | 0, (wy * 19) | 0);
+    const fl = hash2(Math.floor(wx * 19), Math.floor(wy * 19));
     if (season === "spring" && fl > 0.986) return [246, 214, 118];
     if (season === "spring" && fl < 0.010) return [242, 152, 178];
 
-    const tex = ((hash2((wx * 29) | 0, (wy * 31) | 0) - 0.5) * 10) | 0;
+    const tex = ((hash2(Math.floor(wx * 29), Math.floor(wy * 31)) - 0.5) * 10) | 0;
     return [
       Math.max(0, Math.min(255, r + contourRim + tex)),
       Math.max(0, Math.min(255, g + contourRim + tex)),
@@ -159,7 +188,7 @@ function _evalBaseLandSeaRGB(wx, wy, e0, e, season) {
 
 function _evalTerrainPixelRGB(wx, wy, season) {
   const e0 = rawElevationAt(wx, wy);
-  const micro = (hash2((wx * 22) | 0, (wy * 22) | 0) - 0.5) * 0.012;
+  const micro = (hash2(Math.floor(wx * 22), Math.floor(wy * 22)) - 0.5) * 0.012;
   const e = e0 + micro;
   const base = _evalBaseLandSeaRGB(wx, wy, e0, e, season);
 
@@ -167,7 +196,7 @@ function _evalTerrainPixelRGB(wx, wy, season) {
   if (e0 >= ELEV.WATER_MAX - 0.018 && typeof riverFieldAt === "function") {
     const rf = riverFieldAt(wx, wy);
     if (rf) {
-      const bankJit = (hash2((wx * 26) | 0, (wy * 26) | 0) - 0.5) * 0.09;
+      const bankJit = (hash2(Math.floor(wx * 26), Math.floor(wy * 26)) - 0.5) * 0.09;
       const u = rf.u + bankJit;
       const seaFade = e0 < ELEV.WATER_MAX + 0.022
         ? Math.max(0, Math.min(1, (ELEV.WATER_MAX + 0.022 - e0) / 0.038)) : 0;
@@ -205,26 +234,31 @@ function _evalTerrainPixelRGB(wx, wy, season) {
   return base;
 }
 
-function _bakeTerrainPatch(pxIdx, pyIdx, season) {
+// 带 1-texel 跨块连续外扩护边（(res+2)×(res+2)）烘焙：线性插值采样跨分块边界完全无缝
+function _bakeTerrainPatch(pxIdx, pyIdx, season, res) {
+  const R = res || PATCH_PX;
+  const full = R + 2;
   const cv = document.createElement("canvas");
-  cv.width = PATCH_PX;
-  cv.height = PATCH_PX;
+  cv.width = full;
+  cv.height = full;
   const g = cv.getContext("2d");
   const wx0 = pxIdx * PATCH_UNITS;
   const wy0 = pyIdx * PATCH_UNITS;
-  const step = PATCH_UNITS / PATCH_PX;
+  const step = PATCH_UNITS / R;
 
   if (typeof g.createImageData === "function" && typeof g.putImageData === "function") {
-    const img = g.createImageData(PATCH_PX, PATCH_PX);
+    const img = g.createImageData(full, full);
     const data = img.data;
     let p = 0;
-    for (let py = 0; py < PATCH_PX; py++) {
+    for (let py = -1; py <= R; py++) {
       const wy = wy0 + (py + 0.5) * step;
-      for (let px = 0; px < PATCH_PX; px++) {
+      const gy = pyIdx * R + py;
+      for (let px = -1; px <= R; px++) {
         const wx = wx0 + (px + 0.5) * step;
         const rev = revealStrengthAt(wx, wy);
-        if (rev <= 0.01) {
-          const st = hash2(pxIdx * 313 + px, pyIdx * 577 + py);
+        if (rev <= 0.004) {
+          const gx = pxIdx * R + px;
+          const st = hash2(gx * 17, gy * 31);
           if (st > 0.9965) {
             data[p] = 175; data[p + 1] = 202; data[p + 2] = 240; data[p + 3] = 255;
           } else {
@@ -232,7 +266,7 @@ function _bakeTerrainPatch(pxIdx, pyIdx, season) {
           }
         } else {
           const rgb = _evalTerrainPixelRGB(wx, wy, season);
-          if (rev >= 0.995) {
+          if (rev >= 0.996) {
             data[p] = rgb[0]; data[p + 1] = rgb[1]; data[p + 2] = rgb[2]; data[p + 3] = 255;
           } else {
             data[p] = _lerpByte(8, rgb[0], rev);
@@ -246,14 +280,14 @@ function _bakeTerrainPatch(pxIdx, pyIdx, season) {
     }
     g.putImageData(img, 0, 0);
   } else {
-    // 兼容无 ImageData 的轻量无头测试桩：4×4 采样块绘制
+    // 兼容无 ImageData 的轻量无头测试桩：采样块绘制
     const cell = 4;
-    for (let py = 0; py < PATCH_PX; py += cell) {
-      const wy = wy0 + (py + cell * 0.5) * step;
-      for (let px = 0; px < PATCH_PX; px += cell) {
-        const wx = wx0 + (px + cell * 0.5) * step;
+    for (let py = 0; py < full; py += cell) {
+      const wy = wy0 + (py - 1 + cell * 0.5) * step;
+      for (let px = 0; px < full; px += cell) {
+        const wx = wx0 + (px - 1 + cell * 0.5) * step;
         const rev = revealStrengthAt(wx, wy);
-        if (rev <= 0.01) {
+        if (rev <= 0.004) {
           g.fillStyle = "#080f1c";
         } else {
           const rgb = _evalTerrainPixelRGB(wx, wy, season);
@@ -270,14 +304,37 @@ function _bakeTerrainPatch(pxIdx, pyIdx, season) {
 function _getTerrainPatch(pxIdx, pyIdx, season, budgetObj) {
   const key = pxIdx + "," + pyIdx;
   let entry = _patchCache.get(key);
-  if (entry) return entry;
-  if (budgetObj && budgetObj.left <= 0) return null;
-  if (budgetObj) budgetObj.left--;
-  if (_patchCache.size > 240) {
-    const firstKey = _patchCache.keys().next().value;
-    _patchCache.delete(firstKey);
+  if (entry) {
+    // 真 LRU 续命：命中移至尾部
+    _patchCache.delete(key);
+    if (!entry.dirty) {
+      _patchCache.set(key, entry);
+      return entry;
+    }
+    if (!budgetObj || budgetObj.left > 0) {
+      if (budgetObj) budgetObj.left--;
+      entry = { cv: _bakeTerrainPatch(pxIdx, pyIdx, season, PATCH_PX), res: PATCH_PX, dirty: false };
+    }
+    // Stale-While-Revalidate：若本帧高清配额已满，继续保留旧块画面，绝不返回空洞
+    _patchCache.set(key, entry);
+    return entry;
   }
-  entry = _bakeTerrainPatch(pxIdx, pyIdx, season);
+
+  let res = PATCH_PX;
+  let dirty = false;
+  if (budgetObj && budgetObj.left <= 0) {
+    // 超出单帧高清烘焙配额时，即时生成 48px 轻量连续预览块（开销仅 1/16），彻底消灭水平黑带切割
+    res = PATCH_PREVIEW_PX;
+    dirty = true;
+  } else if (budgetObj) {
+    budgetObj.left--;
+  }
+
+  while (_patchCache.size >= MAX_PATCH_CACHE) {
+    const oldestKey = _patchCache.keys().next().value;
+    _patchCache.delete(oldestKey);
+  }
+  entry = { cv: _bakeTerrainPatch(pxIdx, pyIdx, season, res), res, dirty };
   _patchCache.set(key, entry);
   return entry;
 }
@@ -1089,8 +1146,15 @@ function renderWorld(ctx, vw, vh, opts) {
     camera.y += (camera.follow.y - camera.y) * 0.18;
   }
 
-  if (_patchVer !== world.terrainVersion || _patchSeason !== season) {
+  const curEpoch = world.terrainEpoch || 0;
+  if (_patchEpoch !== curEpoch) {
     invalidateTerrainPatches();
+  } else {
+    if (_patchSeason !== season) {
+      _patchSeason = season;
+      _markAllPatchesDirty();
+    }
+    _consumeTerrainDirtyRects();
   }
 
   ctx.fillStyle = "#080f1c";
@@ -1100,21 +1164,25 @@ function renderWorld(ctx, vw, vh, opts) {
   const tl = screenToWorld(0, 0, vw, vh);
   const br = screenToWorld(vw, vh, vw, vh);
 
-  // 1) 铺绘连续无网格地形分块缓存（带平滑亚像素衔接）
+  // 1) 铺绘连续无网格地形分块缓存（1px 外扩护边裁剪 + 整数像素严丝合缝对齐，零接缝零黑块）
   const px0 = Math.floor(tl.x / PATCH_UNITS), px1 = Math.floor(br.x / PATCH_UNITS);
   const py0 = Math.floor(tl.y / PATCH_UNITS), py1 = Math.floor(br.y / PATCH_UNITS);
-  const budget = { left: forceSync ? 9999 : 14 };
+  const budget = { left: forceSync ? 9999 : 16 };
 
   const prevSmooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = true;
   for (let py = py0; py <= py1; py++) {
+    const sy0 = Math.round(worldToScreen(0, py * PATCH_UNITS, vw, vh).y);
+    const sy1 = Math.round(worldToScreen(0, (py + 1) * PATCH_UNITS, vw, vh).y);
+    const dh = sy1 - sy0;
+    if (dh <= 0) continue;
     for (let px = px0; px <= px1; px++) {
-      const patch = _getTerrainPatch(px, py, season, budget);
-      const scr = worldToScreen(px * PATCH_UNITS, py * PATCH_UNITS, vw, vh);
-      const sizePx = PATCH_UNITS * scale;
-      if (patch) {
-        ctx.drawImage(patch, scr.x, scr.y, sizePx + 0.6, sizePx + 0.6);
-      }
+      const sx0 = Math.round(worldToScreen(px * PATCH_UNITS, 0, vw, vh).x);
+      const sx1 = Math.round(worldToScreen((px + 1) * PATCH_UNITS, 0, vw, vh).x);
+      const dw = sx1 - sx0;
+      if (dw <= 0) continue;
+      const entry = _getTerrainPatch(px, py, season, budget);
+      ctx.drawImage(entry.cv, 1, 1, entry.res, entry.res, sx0, sy0, dw, dh);
     }
   }
 

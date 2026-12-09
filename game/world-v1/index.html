@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>小世界 · v1.0.2</title>
+<title>小世界 · v1.0.3</title>
 <style>
   :root {
     --glass-bg: rgba(13, 21, 35, 0.76);
@@ -230,7 +230,7 @@
   <header id="topbar" class="hud-card">
     <div class="brand-wrap">
       <span class="brand-title">🏝 小世界</span>
-      <span id="btn-ver" class="ver-badge" title="查看 v1.0.2 无格生境更新日志">v1.0.2</span>
+      <span id="btn-ver" class="ver-badge" title="查看 v1.0.3 无格生境更新日志">v1.0.3</span>
       <span class="gridless-tag">无格生境</span>
     </div>
 
@@ -368,10 +368,14 @@
   <div id="ver-modal" class="modal-mask">
     <div class="modal-box">
       <div class="modal-hd">
-        <h3>✨ 版本纪要 · v1.0.2「无格生境」</h3>
+        <h3>✨ 版本纪要 · v1.0.3「无格生境」</h3>
         <button class="btn" data-close="ver-modal">✕</button>
       </div>
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
+        <p><b>v1.0.3 全局连续地貌修复与无缝分块缓存（彻底消除地图刀切断层）</b></p>
+        <p>1. <b>高程场与迷雾场全局 C¹ 连续化</b>：消除岛屿浅滩外缘阶跃导致的环形切岛断崖、岛心极角各向异性裂口、土方平整核截断及迷雾透镜边缘硬跳变。</p>
+        <p>2. <b>远洋岛屿超前预生成与完整揭雾</b>：远航迷雾触及外海扇区前 42m 即确定性生成岛屿与入海河流，发现新岛时自动揭开全岛轮廓，杜绝半截黑雾切岛与已探索海面突变为陆地。</p>
+        <p>3. <b>局部脏区渐进刷新与 1px 外扩护边无缝拼接</b>：以局部脏区（Stale-While-Revalidate + 48px 即时预览兜底 + 768 块真 LRU）取代全量清缓存，消除迷雾扩展与广角缩放时的水平黑带切屏及分块接缝。</p>
         <p><b>v1.0.2 实时加速倍率监测与高倍速流畅调度</b></p>
         <p>1. <b>顶栏实测加速倍率（实际速率）</b>：实时统计真实物理秒内实际推进的模拟世界秒数并显示有效倍率（0×～1000×），补齐数字键 <code>1～5</code> 快捷切档。</p>
         <p>2. <b>高倍速帧预算与隔帧渲染优化</b>：解除旧版单帧步数上限对千倍速的钳制，引入 12ms 单帧模拟时间预算与百倍速以上隔帧渲染，兼顾千倍速真实吞吐率与丝滑移镜缩放。</p>
@@ -408,10 +412,10 @@ function emit(name, data) {
 
 
 "use strict";
-// ============ 小世界 v1.0.2 · 无格生境（纯连续空间无网格配置与核心类型表） ============
+// ============ 小世界 v1.0.3 · 无格生境（纯连续空间无网格配置与核心类型表） ============
 // 注意：v1.x 彻底废除 tile 方形网格——T 枚举仅作为 sprites.js 程序化像素精灵图集的造型标识符复用。
 
-const BUILD_ID = "v1.0.2";
+const BUILD_ID = "v1.0.3";
 
 const T = {
   VOID: 0, DEEP: 1, WATER: 2, SAND: 3, GRASS: 4, TREE: 5,
@@ -887,7 +891,7 @@ function catmullRomSpline(pts, subdiv) {
 
 
 "use strict";
-// ============ 连续标量场群岛世界引擎（零网格 · 连续高程场 + 样条河流 + 高斯造海 + 星形迷雾透镜） ============
+// ============ 连续标量场群岛世界引擎（零网格 · C¹连续高程场 + 样条河流 + 紧支集造海 + 星形迷雾透镜） ============
 
 const world = {
   seed: 42,
@@ -897,11 +901,13 @@ const world = {
   timeOfDay: 0.32,
   era: 0,
   terrainVersion: 1,
+  terrainEpoch: 1,
+  dirtyRects: [],
   nextId: 1,
 
   // 连续地理层
   islands: [],       // [{id, name, x, y, r, ph2, ph3, ph5, a2, a3, a5, settled, named, discovered}]
-  earthworks: [],    // [{x, y, r, dh}] 高斯土方改造核（填海筑滩 dh>0 / 疏浚深港 dh<0）
+  earthworks: [],    // [{x, y, r, dh}] 紧支集光滑土方改造核（填海筑滩 dh>0 / 疏浚深港 dh<0）
   rivers: [],        // [{id, islandId, pts:[{x,y,w}], spline:[{x,y,w}], minX, maxX, minY, maxY}]
   ponds: [],         // [{id, x, y, rx, ry, rot}] 人工引水椭球碧池
   lenses: [],        // [{x, y, r, phA, phB}] 已点亮有机极坐标视野透镜
@@ -943,6 +949,21 @@ const world = {
   earthworkCount: 0,
   usedNames: new Set(),
 };
+
+// 标记局部地形缓存脏矩形（精准刷新局部变更块，严禁全图清空导致黑边横切闪断）
+function markTerrainDirtyRect(minX, minY, maxX, maxY) {
+  world.terrainVersion++;
+  if (!world.dirtyRects) world.dirtyRects = [];
+  if (world.dirtyRects.length < 256) {
+    world.dirtyRects.push({ minX, minY, maxX, maxY });
+  } else {
+    const d0 = world.dirtyRects[0];
+    d0.minX = Math.min(d0.minX, minX);
+    d0.minY = Math.min(d0.minY, minY);
+    d0.maxX = Math.max(d0.maxX, maxX);
+    d0.maxY = Math.max(d0.maxY, maxY);
+  }
+}
 
 const _logThrottle = new Map();
 function logMsg(text, cat) {
@@ -993,7 +1014,7 @@ function uniquePersonName(surname, sex) {
   return { surname: s, name: full };
 }
 
-// ---- 1. 连续迷雾透镜（光滑极坐标星形域并集，无任何方形迷雾锯齿） ----
+// ---- 1. 连续迷雾透镜（C¹ 光滑极坐标星形域并集，边界处严格平滑归零无跳变） ----
 function _lensBucketKey(bx, by) { return ((bx + 16384) << 15) | ((by + 16384) & 0x7fff); }
 
 function _indexLens(ln) {
@@ -1023,10 +1044,11 @@ function revealStrengthAt(x, y) {
     const d = Math.hypot(dx, dy);
     const ang = Math.atan2(dy, dx);
     const effR = ln.r * (1 + 0.08 * Math.cos(3 * ang + ln.phA) + 0.05 * Math.sin(5 * ang + ln.phB));
-    if (d <= effR) {
-      const s = Math.min(1, (effR - d) / Math.max(1.4, effR * 0.14) + 0.15);
+    if (d < effR) {
+      const t = Math.min(1, (effR - d) / Math.max(2.4, effR * 0.18));
+      const s = t * t * (3 - 2 * t);
       if (s > best) best = s;
-      if (best >= 1) return 1;
+      if (best >= 0.999) return 1;
     }
   }
   return best;
@@ -1036,7 +1058,7 @@ function isRevealed(x, y) {
   return revealStrengthAt(x, y) > 0.05;
 }
 
-// ---- 2. 连续地形标量场：高程、湿度、河流与水池解析查询 ----
+// ---- 2. C¹ 连续地形标量场：高程、湿度、河流与水池解析查询（全域零断层零切线） ----
 function rawElevationAt(x, y) {
   if (!world.noise) return 0.18;
   const nLow = world.noise.fbm(x * 0.032 + 11.3, y * 0.032 - 7.9, 4);
@@ -1046,7 +1068,8 @@ function rawElevationAt(x, y) {
   for (let i = 0; i < isls.length; i++) {
     const isl = isls[i];
     const dx = x - isl.x, dy = y - isl.y;
-    const maxSpan = isl.r + 13;
+    // 严格覆盖最大极坐标谐波外扩半径 + 10m 浅海大陆架（确保在边界处 b 已平滑衰减至 0）
+    const maxSpan = isl.r * (1 + isl.a2 + isl.a3 + isl.a5) + 10.5;
     if (dx * dx + dy * dy > maxSpan * maxSpan) continue;
     const d = Math.hypot(dx, dy);
     const ang = Math.atan2(dy, dx);
@@ -1057,11 +1080,12 @@ function rawElevationAt(x, y) {
     if (d < effR) {
       const u = 1 - d / effR;
       b = 0.44 * Math.pow(u, 0.78) + 0.12;
-      // 岛心偏北侧自然隆起连绵山脉脊线
+      // 山峰隆起使用各向同性半径 isl.r * 0.54，消除岛心 (dx=0,dy=0) 极角奇点造成的折痕断崖
+      const peakR = isl.r * 0.54;
       const ridgeD = Math.hypot(dx - isl.rxOff, dy - isl.ryOff);
-      if (ridgeD < effR * 0.52) {
-        const ru = 1 - ridgeD / (effR * 0.52);
-        b += isl.peakBoost * ru * ru;
+      if (ridgeD < peakR) {
+        const ru = 1 - ridgeD / peakR;
+        b += isl.peakBoost * ru * ru * (3 - 2 * ru);
       }
     } else if (d < effR + 10) {
       const u = 1 - (d - effR) / 10;
@@ -1069,18 +1093,24 @@ function rawElevationAt(x, y) {
     }
     if (b > bump) bump = b;
   }
-  // 远洋天然星罗珊瑚浅滩
-  let elev = nLow * 0.46 + nDet * 0.07 + bump;
-  if (bump === 0 && nLow > 0.67) elev += (nLow - 0.67) * 0.42;
 
-  // 叠加人为高斯土方工程（填海造陆 / 疏浚深水航道）
+  // 远洋天然星罗珊瑚浅滩：随岛架隆起 bump 在 [0, 0.08] 内做 C¹ Hermite 平滑消隐（根治 bump===0 阶跃切岛 bug）
+  let elev = nLow * 0.46 + nDet * 0.07 + bump;
+  if (nLow > 0.67 && bump < 0.08) {
+    const sw = 1 - bump / 0.08;
+    elev += (nLow - 0.67) * 0.42 * sw * sw * (3 - 2 * sw);
+  }
+
+  // 叠加人为紧支集 C² 多项式土方工程核（在 d = 2r 处函数值与一阶二阶导数均精确为 0，零截断痕迹）
   const ews = world.earthworks;
   for (let i = 0; i < ews.length; i++) {
     const ew = ews[i];
     const dx = x - ew.x, dy = y - ew.y;
-    const r2 = ew.r * ew.r;
-    if (dx * dx + dy * dy > r2 * 2.6) continue;
-    elev += ew.dh * Math.exp(-(dx * dx + dy * dy) / r2);
+    const d2 = dx * dx + dy * dy;
+    const cut2 = ew.r * ew.r * 4.0;
+    if (d2 >= cut2) continue;
+    const t = 1 - d2 / cut2;
+    elev += ew.dh * t * t * t;
   }
   return elev;
 }
@@ -1111,7 +1141,7 @@ function rebuildRiverBuckets() {
   world.riverBuckets.clear();
   for (let i = 0; i < world.rivers.length; i++) _indexRiverSegs(world.rivers[i]);
 }
-// 连续平滑河流距离场查询（全局取最小归一化距离 u = dist / w(t)，彻底消除分段折线圆头毛毛虫节感）
+// 连续平滑河流距离场查询（全局取最小归一化距离 u = dist / w(t)）
 function riverFieldAt(x, y) {
   const arr = world.riverBuckets.get(_rbKey(Math.floor(x / 3), Math.floor(y / 3)));
   if (!arr) return null;
@@ -1224,7 +1254,6 @@ function hasFreshWaterNear(x, y, radius) {
     const b = world.buildings[i];
     if (b.type === "well" && Math.hypot(b.x - x, b.y - y) <= r) return true;
   }
-  // 紧邻海岸湿润地下水层或甘霖春雨天气
   if (world.rain) return true;
   for (let a = 0; a < 8; a++) {
     const ang = a * (Math.PI * 0.25);
@@ -1234,9 +1263,12 @@ function hasFreshWaterNear(x, y, radius) {
   return false;
 }
 
-// ---- 3. 连续样条河流刻蚀：从山麓泉眼沿负梯度 -∇elev 蜿蜒汇入大海 ----
+// ---- 3. 连续样条河流刻蚀：幂等防重，从山麓泉眼沿负梯度 -∇elev 蜿蜒直通大海 ----
 function carveContinuousRiver(isl) {
-  if (isl.r < 9.5) return;
+  if (!isl || isl.riverCarved || isl.r < 9.5) return;
+  isl.riverCarved = true;
+  if (world.rivers.some(rv => rv.islandId === isl.id)) return;
+
   let bestX = isl.x + isl.rxOff, bestY = isl.y + isl.ryOff, bestE = -1;
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
@@ -1247,37 +1279,48 @@ function carveContinuousRiver(isl) {
   }
   if (bestE < 0.50) return;
 
-  // 山涧源头自纤细清泉（0.21）起步，顺势蜿蜒汇流，至入海口自然展宽为喇叭形河口（0.92）
   const pts = [{ x: bestX, y: bestY, w: 0.21 }];
   let cx = bestX, cy = bestY;
   let dirX = Math.cos(isl.ph2), dirY = Math.sin(isl.ph2);
-  for (let step = 0; step < 34; step++) {
+  let reachedSea = false;
+  for (let step = 0; step < 56; step++) {
     const sl = slopeAt(cx, cy);
+    const outDx = cx - isl.x, outDy = cy - isl.y;
+    const outN = Math.hypot(outDx, outDy) || 1;
+    const ox = outDx / outN, oy = outDy / outN;
     let gx = -sl.gx, gy = -sl.gy;
     const gn = Math.hypot(gx, gy);
-    if (gn > 1e-4) { gx /= gn; gy /= gn; }
-    else {
-      const outN = Math.hypot(cx - isl.x, cy - isl.y) || 1;
-      gx = (cx - isl.x) / outN; gy = (cy - isl.y) / outN;
+    if (gn > 0.004) {
+      gx = (gx / gn) * 0.82 + ox * 0.18;
+      gy = (gy / gn) * 0.82 + oy * 0.18;
+      const nn = Math.hypot(gx, gy) || 1;
+      gx /= nn; gy /= nn;
+    } else {
+      gx = ox; gy = oy;
     }
-    // 柔和曲流摆动（山麓微曲、平原舒展蛇曲）
     const perpX = -gy, perpY = gx;
-    const meander = Math.sin(step * 0.62 + isl.ph3) * 0.36;
-    dirX = dirX * 0.42 + (gx + perpX * meander) * 0.58;
-    dirY = dirY * 0.42 + (gy + perpY * meander) * 0.58;
+    const meander = Math.sin(step * 0.62 + isl.ph3) * 0.34;
+    dirX = dirX * 0.40 + (gx + perpX * meander) * 0.60;
+    dirY = dirY * 0.40 + (gy + perpY * meander) * 0.60;
     const dn = Math.hypot(dirX, dirY) || 1;
     dirX /= dn; dirY /= dn;
 
-    cx += dirX * 1.28;
-    cy += dirY * 1.28;
+    cx += dirX * 1.25;
+    cy += dirY * 1.25;
     const e = rawElevationAt(cx, cy);
     const frac = Math.min(1, (step + 1) / 26);
     const estuaryBoost = e < ELEV.SAND_MAX ? Math.max(0, (ELEV.SAND_MAX - e) / 0.05) * 0.16 : 0;
     const w = 0.21 + 0.58 * Math.pow(frac, 1.22) + estuaryBoost;
     pts.push({ x: cx, y: cy, w });
-    if (e < ELEV.WATER_MAX - 0.024) break;
+    if (e < ELEV.WATER_MAX - 0.024) { reachedSea = true; break; }
   }
   if (pts.length < 5) return;
+  // 若内陆盆地极罕见未能入海，末端自然收束为溪潭（防内陆断头截断）
+  if (!reachedSea) {
+    const n = pts.length;
+    pts[n - 2].w *= 0.62;
+    pts[n - 1].w = 0.18;
+  }
   const spline = catmullRomSpline(pts, 6);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (let i = 0; i < spline.length; i++) {
@@ -1287,19 +1330,19 @@ function carveContinuousRiver(isl) {
   }
   const rvObj = {
     id: world.nextId++, islandId: isl.id, pts, spline,
-    minX: minX - 1.5, maxX: maxX + 1.5, minY: minY - 1.5, maxY: maxY + 1.5,
+    minX: minX - 1.6, maxX: maxX + 1.6, minY: minY - 1.6, maxY: maxY + 1.6,
   };
   world.rivers.push(rvObj);
   _indexRiverSegs(rvObj);
-  world.terrainVersion++;
+  markTerrainDirtyRect(rvObj.minX, rvObj.minY, rvObj.maxX, rvObj.maxY);
 }
 
 // ---- 4. 岛屿生态散布（蓝噪声 Poisson 采样：乔木林、果树、翠竹、浆果、奇花、山岩与近海鱼群） ----
 function addProp(kind, x, y, r, stock) {
   const p = {
     id: world.nextId++, kind, x, y, r: r || 0.52,
-    scale: 0.88 + hash2((x * 100) | 0, (y * 100) | 0) * 0.28,
-    variant: (hash2((x * 73) | 0, (y * 131) | 0) * 4) | 0,
+    scale: 0.88 + hash2(Math.floor(x * 100), Math.floor(y * 100)) * 0.28,
+    variant: (hash2(Math.floor(x * 73), Math.floor(y * 131)) * 4) | 0,
     stock: stock === undefined ? 3 : stock,
     maxStock: stock === undefined ? 3 : stock,
     regenT: 0,
@@ -1337,7 +1380,6 @@ function populateIslandEcology(isl) {
       continue;
     }
     if (tk !== "meadow") continue;
-    // 聚落主广场周围留出舒朗林间空地
     if (isl.id === 1 && Math.hypot(px - isl.x, py - isl.y) < 4.6) continue;
     const m = moistureAt(px, py);
     if (world.propHash.hasOverlap(px, py, 0.55, 0.35)) continue;
@@ -1349,7 +1391,6 @@ function populateIslandEcology(isl) {
     }
   }
 
-  // 远岛/高山伴生上古遗迹秘境
   if (isl.id > 1 && hash2(isl.id * 53, 881) < 0.72) {
     for (let tr = 0; tr < 24; tr++) {
       const a = hash2(isl.id * 17 + tr, 882) * Math.PI * 2;
@@ -1362,20 +1403,24 @@ function populateIslandEcology(isl) {
     }
   }
 
-  // 原生生灵栖息群落
   if (typeof spawnIslandWildlife === "function") spawnIslandWildlife(isl);
 }
 
 function createIslandRecord(x, y, r, seedSalt, settled) {
   const id = world.islands.length + 1;
-  const h = k => hash2(id * 131 + (seedSalt || 0), k);
+  // 谐波参数仅由纯空间盐值决定（或回退 id*131），不依赖远洋航线到达先后顺序
+  const salt = seedSalt !== undefined ? (seedSalt * 131 + (world.seed & 4095)) : (id * 131);
+  const h = k => hash2(salt, k);
+  const a2 = 0.07 + h(11) * 0.08;
+  const a3 = 0.05 + h(13) * 0.07;
+  const a5 = 0.03 + h(15) * 0.04;
   const isl = {
     id,
     name: settled ? uniqueCityName() : "",
     x, y, r,
-    a2: 0.07 + h(11) * 0.08, ph2: h(12) * Math.PI * 2,
-    a3: 0.05 + h(13) * 0.07, ph3: h(14) * Math.PI * 2,
-    a5: 0.03 + h(15) * 0.04, ph5: h(16) * Math.PI * 2,
+    a2, ph2: h(12) * Math.PI * 2,
+    a3, ph3: h(14) * Math.PI * 2,
+    a5, ph5: h(16) * Math.PI * 2,
     rxOff: (h(17) - 0.5) * r * 0.42,
     ryOff: (h(18) - 0.55) * r * 0.42,
     peakBoost: r >= 12 ? (0.14 + h(19) * 0.09) : (0.07 + h(19) * 0.07),
@@ -1383,15 +1428,62 @@ function createIslandRecord(x, y, r, seedSalt, settled) {
     named: !!settled,
     discovered: !!settled,
     populated: false,
+    riverCarved: false,
   };
   world.islands.push(isl);
-  world.terrainVersion++;
+  const span = r * (1 + a2 + a3 + a5) + 11;
+  markTerrainDirtyRect(x - span, y - span, x + span, y + span);
   return isl;
 }
 
-// 点亮连续有机视野透镜，并按远洋连续网格发现未知新岛（含点亮虚空保底成岛）
+// 远洋扇区确定性预生成：在视野迷雾揭开前（提前 r + 42m 缓冲区）先将周边扇区岛屿与河道定型，
+// 彻底杜绝「先渲染成空海、船走近后突兀冒出半截岛屿并产生分块拼接切痕」的不连贯问题
+function ensureFarSectorsNear(x, y, reach) {
+  const G = 36;
+  const span = (reach || 16) + 42;
+  const gx0 = Math.floor((x - span) / G), gx1 = Math.floor((x + span) / G);
+  const gy0 = Math.floor((y - span) / G), gy1 = Math.floor((y + span) / G);
+  for (let gy = gy0; gy <= gy1; gy++) {
+    for (let gx = gx0; gx <= gx1; gx++) {
+      if (Math.abs(gx) <= 1 && Math.abs(gy) <= 1) continue;
+      const gk = gx + "," + gy;
+      if (world.foundCells.has(gk)) continue;
+      world.foundCells.add(gk);
+      const roll = hash2(gx * 193 + (world.seed & 1023), gy * 389 + 17);
+      // 偶发保底扇区令任意远航方向皆有群岛可循，且完全由 (gx,gy,seed) 纯函数决定
+      const guaranteed = (((gx * 7 + gy * 13) & 3) === 0);
+      if (roll < 0.68 || guaranteed) {
+        const ix = (gx + 0.22 + hash2(gx, gy * 3 + 1) * 0.56) * G;
+        const iy = (gy + 0.22 + hash2(gx * 5 + 2, gy) * 0.56) * G;
+        const ir = 8.5 + hash2(gx * 11, gy * 13) * 6.5;
+        if (!world.islands.some(o => Math.hypot(o.x - ix, o.y - iy) < o.r + ir + 7)) {
+          const nisl = createIslandRecord(ix, iy, ir, gx * 977 + gy * 613, false);
+          carveContinuousRiver(nisl);
+        }
+      }
+    }
+  }
+}
+
+function _pushRawLens(x, y, r) {
+  const idx = world.lenses.length + 1;
+  const ln = {
+    x, y, r,
+    phA: hash2(idx * 41 + Math.floor(x), 501) * Math.PI * 2,
+    phB: hash2(idx * 67 + Math.floor(y), 502) * Math.PI * 2,
+  };
+  world.lenses.push(ln);
+  _indexLens(ln);
+  const pad = r * 1.20;
+  markTerrainDirtyRect(x - pad, y - pad, x + pad, y + pad);
+  return ln;
+}
+
+// 点亮连续有机视野透镜，并在触及新岛时自然舒展点亮整座岛屿轮廓（防止新岛被迷雾生硬劈成半截）
 function revealLens(x, y, radius) {
   const r = Math.max(4, radius || 14);
+  ensureFarSectorsNear(x, y, r);
+
   const bArr = world.lensBuckets.get(_lensBucketKey(Math.floor(x / 32), Math.floor(y / 32)));
   if (bArr) {
     for (let i = 0; i < bArr.length; i++) {
@@ -1399,68 +1491,30 @@ function revealLens(x, y, radius) {
       if (Math.hypot(ln.x - x, ln.y - y) < Math.max(3.8, r * 0.42) && ln.r >= r * 0.90) return false;
     }
   }
-  const idx = world.lenses.length + 1;
-  const ln = {
-    x, y, r,
-    phA: hash2(idx * 41 + (x | 0), 501) * Math.PI * 2,
-    phB: hash2(idx * 67 + (y | 0), 502) * Math.PI * 2,
-  };
-  world.lenses.push(ln);
-  _indexLens(ln);
-  world.terrainVersion++;
+  _pushRawLens(x, y, r);
 
-  // 检查是否揭示既有环岛或远洋新岛
-  let touchedIsland = false;
   for (let i = 0; i < world.islands.length; i++) {
     const isl = world.islands[i];
-    if (Math.hypot(isl.x - x, isl.y - y) <= r + isl.r * 0.75) {
-      touchedIsland = true;
-      if (!isl.discovered) {
-        isl.discovered = true;
-        carveContinuousRiver(isl);
-        populateIslandEcology(isl);
-        logMsg(`探索船队拨开海雾，一片蜿蜒起伏的未知新岛在 (${Math.round(isl.x)},${Math.round(isl.y)}) 显露真容！`, "explore");
-        emit("discover");
-      }
-    }
-  }
-
-  // 远洋 36×36 连续扇区成岛 + 开阔远洋保底成岛
-  const G = 36;
-  const gx0 = Math.floor((x - r) / G), gx1 = Math.floor((x + r) / G);
-  const gy0 = Math.floor((y - r) / G), gy1 = Math.floor((y + r) / G);
-  for (let gy = gy0; gy <= gy1; gy++) {
-    for (let gx = gx0; gx <= gx1; gx++) {
-      if (Math.abs(gx) <= 1 && Math.abs(gy) <= 1) continue;
-      const gk = gx + "," + gy;
-      if (world.foundCells.has(gk)) continue;
-      const roll = hash2(gx * 193 + (world.seed & 1023), gy * 389 + 17);
-      const ix = (gx + 0.22 + hash2(gx, gy * 3 + 1) * 0.56) * G;
-      const iy = (gy + 0.22 + hash2(gx * 5 + 2, gy) * 0.56) * G;
-      if (Math.hypot(ix - x, iy - y) > r + 6) continue;
-      world.foundCells.add(gk);
-      if (roll < 0.68 || (!touchedIsland && Math.hypot(x, y) > 48)) {
-        const ir = 8.5 + hash2(gx * 11, gy * 13) * 6.5;
-        if (!world.islands.some(o => Math.hypot(o.x - ix, o.y - iy) < o.r + ir + 7)) {
-          const nisl = createIslandRecord(ix, iy, ir, gx * 31 + gy * 17, false);
-          nisl.discovered = true;
-          carveContinuousRiver(nisl);
-          populateIslandEcology(nisl);
-          touchedIsland = true;
-          logMsg(`远航视野尽头浮现翠绿新岛（坐标 ${Math.round(ix)},${Math.round(iy)}），静待先民登岸命名！`, "explore");
-          emit("discover");
-        }
-      }
+    if (!isl.discovered && Math.hypot(isl.x - x, isl.y - y) <= r + isl.r * 0.82) {
+      isl.discovered = true;
+      carveContinuousRiver(isl);
+      populateIslandEcology(isl);
+      // 同步柔和拨开整座新岛的海岸云雾，避免岛体一半显露一半被黑雾齐腰切断
+      _pushRawLens(isl.x, isl.y, isl.r * 1.32 + 3.2);
+      logMsg(`探索视野拨开海雾，一座完整蜿蜒的翠绿新岛在 (${Math.round(isl.x)},${Math.round(isl.y)}) 显露真容！`, "explore");
+      emit("discover");
     }
   }
   return true;
 }
 
-// 施加高斯连续土方核（dh > 0 填海造滩；dh < 0 疏浚深水良港）
+// 施加紧支集连续土方核（dh > 0 填海造滩；dh < 0 疏浚深水良港）
 function addEarthwork(x, y, r, dh) {
-  world.earthworks.push({ x, y, r: r || 2.8, dh });
+  const rad = r || 2.8;
+  world.earthworks.push({ x, y, r: rad, dh });
   world.earthworkCount = (world.earthworkCount || 0) + 1;
-  world.terrainVersion++;
+  const pad = rad * 2.1;
+  markTerrainDirtyRect(x - pad, y - pad, x + pad, y + pad);
 }
 
 function addBuilding(type, x, y, extra) {
@@ -1474,13 +1528,12 @@ function addBuilding(type, x, y, extra) {
     floors: 1,
     stone: false,
     granary: type === "granary",
-    variant: (hash2((x * 100) | 0, (y * 100) | 0) * 4) | 0,
+    variant: (hash2(Math.floor(x * 100), Math.floor(y * 100)) * 4) | 0,
     settlementId: world.settlements[0] ? world.settlements[0].id : 1,
     builtAt: world.time,
   }, extra || {});
   world.buildings.push(b);
   world.bldgHash.insert(b);
-  // 落成时自动清理脚下重叠灌木野树
   const hitProps = world.propHash.queryRadius(x, y, b.r + 0.55);
   for (let i = 0; i < hitProps.length; i++) {
     const p = hitProps[i];
@@ -3190,14 +3243,16 @@ function completeWorldTask(tk, worker) {
       logMsg(`「${st ? st.name : "聚落"}」顺坡围起多边形木栏牧场，牛羊可经牧门自由散养。`, "city");
     }
   } else if (tk.type === "DIG_POND") {
+    const rx = 1.55 + hash2(tk.id, 11) * 0.45;
+    const ry = 1.25 + hash2(tk.id, 13) * 0.40;
     world.ponds.push({
       id: world.nextId++,
       x: tk.x, y: tk.y,
-      rx: 1.55 + hash2(tk.id, 11) * 0.45,
-      ry: 1.25 + hash2(tk.id, 13) * 0.40,
+      rx, ry,
       rot: hash2(tk.id, 17) * Math.PI,
     });
-    world.terrainVersion++;
+    const pad = Math.max(rx, ry) + 0.6;
+    markTerrainDirtyRect(tk.x - pad, tk.y - pad, tk.x + pad, tk.y + pad);
     for (let i = 0; i < world.farms.length; i++) {
       const f = world.farms[i];
       if (!f.irrigated) f.irrigated = hasFreshWaterNear(f.cx, f.cy, 8.5);
@@ -3827,6 +3882,8 @@ function simInit(seed) {
   world.timeOfDay = 0.32;
   world.era = 0;
   world.terrainVersion = 1;
+  world.terrainEpoch = (world.terrainEpoch || 0) + 1;
+  world.dirtyRects = [];
   world.nextId = 1;
 
   world.islands = [];
@@ -4131,6 +4188,8 @@ function saveDeserialize(jsonStr) {
   world.earthworkCount = d.earthworkCount || 0;
   world.logSeq = d.logSeq || 0;
   world.terrainVersion = (world.terrainVersion || 1) + 1;
+  world.terrainEpoch = (world.terrainEpoch || 0) + 1;
+  world.dirtyRects = [];
 
   world.foundCells = new Set(d.foundCells || []);
   world.usedNames = new Set(d.usedNames || []);
@@ -7952,9 +8011,11 @@ function floraPropSprite(tile, v, stock) {
 "use strict";
 // ============ 无格连续世界混合渲染引擎（连续标量地形分块缓存 + 矢量多边形田牧/渴望路径/跨海拱桥 + 精绘像素实体） ============
 
-const UNIT_PX = 16;         // zoom=1 时每连续世界单位（米）对应的屏幕像素
-const PATCH_UNITS = 16;     // 单个连续地形缓存块的边长（世界单位）
-const PATCH_PX = 192;       // 单个缓存块的离屏分辨率（12px/unit，平滑有机海岸与等高线阶地）
+const UNIT_PX = 16;            // zoom=1 时每连续世界单位（米）对应的屏幕像素
+const PATCH_UNITS = 16;        // 单个连续地形缓存块的边长（世界单位）
+const PATCH_PX = 192;          // 单个缓存块的离屏高清分辨率（12px/unit，平滑有机海岸与等高线阶地）
+const PATCH_PREVIEW_PX = 48;   // 超单帧配额时的即时无缝预览分辨率（绝不产生黑洞断层，后续帧自动升级高清）
+const MAX_PATCH_CACHE = 768;   // 真 LRU 容量（覆盖 2.5K/4K 屏 0.42x 极广角 ~380 块视口，零循环驱逐）
 
 const camera = {
   x: 0,
@@ -7997,15 +8058,42 @@ function rockPropSprite(isCave, v) {
   });
 }
 
-// ---- 2. 连续地形标量场分块离屏光栅缓存（LRU 240 块，视野平移 60fps 零卡顿） ----
+// ---- 2. 连续地形标量场分块离屏光栅缓存（脏区局部渐进刷新 + 1px 外扩无缝护边 + 真 LRU 768 块） ----
 const _patchCache = new Map();
-let _patchVer = -1;
+let _patchEpoch = -1;
 let _patchSeason = "";
 
 function invalidateTerrainPatches() {
   _patchCache.clear();
-  _patchVer = world.terrainVersion;
+  _patchEpoch = world.terrainEpoch || 0;
   _patchSeason = seasonOf(world.time);
+  if (world.dirtyRects) world.dirtyRects.length = 0;
+}
+
+function _markAllPatchesDirty() {
+  for (const entry of _patchCache.values()) {
+    entry.dirty = true;
+  }
+}
+
+function _consumeTerrainDirtyRects() {
+  const rects = world.dirtyRects;
+  if (!rects || !rects.length) return;
+  const pad = PATCH_UNITS / PATCH_PREVIEW_PX + 0.5;
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    const x0 = Math.floor((r.minX - pad) / PATCH_UNITS);
+    const x1 = Math.floor((r.maxX + pad) / PATCH_UNITS);
+    const y0 = Math.floor((r.minY - pad) / PATCH_UNITS);
+    const y1 = Math.floor((r.maxY + pad) / PATCH_UNITS);
+    for (let py = y0; py <= y1; py++) {
+      for (let px = x0; px <= x1; px++) {
+        const entry = _patchCache.get(px + "," + py);
+        if (entry) entry.dirty = true;
+      }
+    }
+  }
+  rects.length = 0;
 }
 
 function _lerpByte(a, b, t) {
@@ -8038,7 +8126,7 @@ function _evalBaseLandSeaRGB(wx, wy, e0, e, season) {
       const u = t / 0.24;
       return [_lerpByte(178, 214, u), _lerpByte(154, 188, u), _lerpByte(106, 134, u)];
     }
-    const grain = ((hash2((wx * 36) | 0, (wy * 36) | 0) - 0.5) * 14) | 0;
+    const grain = ((hash2(Math.floor(wx * 36), Math.floor(wy * 36)) - 0.5) * 14) | 0;
     return [
       Math.min(255, _lerpByte(216, 236, t) + grain),
       Math.min(255, _lerpByte(192, 214, t) + grain),
@@ -8062,11 +8150,11 @@ function _evalBaseLandSeaRGB(wx, wy, e0, e, season) {
     else if (season === "autumn") { r += 18; g -= 4; b -= 6; }
     else if (season === "winter") { r += 14; g += 10; b += 18; }
 
-    const fl = hash2((wx * 19) | 0, (wy * 19) | 0);
+    const fl = hash2(Math.floor(wx * 19), Math.floor(wy * 19));
     if (season === "spring" && fl > 0.986) return [246, 214, 118];
     if (season === "spring" && fl < 0.010) return [242, 152, 178];
 
-    const tex = ((hash2((wx * 29) | 0, (wy * 31) | 0) - 0.5) * 10) | 0;
+    const tex = ((hash2(Math.floor(wx * 29), Math.floor(wy * 31)) - 0.5) * 10) | 0;
     return [
       Math.max(0, Math.min(255, r + contourRim + tex)),
       Math.max(0, Math.min(255, g + contourRim + tex)),
@@ -8110,7 +8198,7 @@ function _evalBaseLandSeaRGB(wx, wy, e0, e, season) {
 
 function _evalTerrainPixelRGB(wx, wy, season) {
   const e0 = rawElevationAt(wx, wy);
-  const micro = (hash2((wx * 22) | 0, (wy * 22) | 0) - 0.5) * 0.012;
+  const micro = (hash2(Math.floor(wx * 22), Math.floor(wy * 22)) - 0.5) * 0.012;
   const e = e0 + micro;
   const base = _evalBaseLandSeaRGB(wx, wy, e0, e, season);
 
@@ -8118,7 +8206,7 @@ function _evalTerrainPixelRGB(wx, wy, season) {
   if (e0 >= ELEV.WATER_MAX - 0.018 && typeof riverFieldAt === "function") {
     const rf = riverFieldAt(wx, wy);
     if (rf) {
-      const bankJit = (hash2((wx * 26) | 0, (wy * 26) | 0) - 0.5) * 0.09;
+      const bankJit = (hash2(Math.floor(wx * 26), Math.floor(wy * 26)) - 0.5) * 0.09;
       const u = rf.u + bankJit;
       const seaFade = e0 < ELEV.WATER_MAX + 0.022
         ? Math.max(0, Math.min(1, (ELEV.WATER_MAX + 0.022 - e0) / 0.038)) : 0;
@@ -8156,26 +8244,31 @@ function _evalTerrainPixelRGB(wx, wy, season) {
   return base;
 }
 
-function _bakeTerrainPatch(pxIdx, pyIdx, season) {
+// 带 1-texel 跨块连续外扩护边（(res+2)×(res+2)）烘焙：线性插值采样跨分块边界完全无缝
+function _bakeTerrainPatch(pxIdx, pyIdx, season, res) {
+  const R = res || PATCH_PX;
+  const full = R + 2;
   const cv = document.createElement("canvas");
-  cv.width = PATCH_PX;
-  cv.height = PATCH_PX;
+  cv.width = full;
+  cv.height = full;
   const g = cv.getContext("2d");
   const wx0 = pxIdx * PATCH_UNITS;
   const wy0 = pyIdx * PATCH_UNITS;
-  const step = PATCH_UNITS / PATCH_PX;
+  const step = PATCH_UNITS / R;
 
   if (typeof g.createImageData === "function" && typeof g.putImageData === "function") {
-    const img = g.createImageData(PATCH_PX, PATCH_PX);
+    const img = g.createImageData(full, full);
     const data = img.data;
     let p = 0;
-    for (let py = 0; py < PATCH_PX; py++) {
+    for (let py = -1; py <= R; py++) {
       const wy = wy0 + (py + 0.5) * step;
-      for (let px = 0; px < PATCH_PX; px++) {
+      const gy = pyIdx * R + py;
+      for (let px = -1; px <= R; px++) {
         const wx = wx0 + (px + 0.5) * step;
         const rev = revealStrengthAt(wx, wy);
-        if (rev <= 0.01) {
-          const st = hash2(pxIdx * 313 + px, pyIdx * 577 + py);
+        if (rev <= 0.004) {
+          const gx = pxIdx * R + px;
+          const st = hash2(gx * 17, gy * 31);
           if (st > 0.9965) {
             data[p] = 175; data[p + 1] = 202; data[p + 2] = 240; data[p + 3] = 255;
           } else {
@@ -8183,7 +8276,7 @@ function _bakeTerrainPatch(pxIdx, pyIdx, season) {
           }
         } else {
           const rgb = _evalTerrainPixelRGB(wx, wy, season);
-          if (rev >= 0.995) {
+          if (rev >= 0.996) {
             data[p] = rgb[0]; data[p + 1] = rgb[1]; data[p + 2] = rgb[2]; data[p + 3] = 255;
           } else {
             data[p] = _lerpByte(8, rgb[0], rev);
@@ -8197,14 +8290,14 @@ function _bakeTerrainPatch(pxIdx, pyIdx, season) {
     }
     g.putImageData(img, 0, 0);
   } else {
-    // 兼容无 ImageData 的轻量无头测试桩：4×4 采样块绘制
+    // 兼容无 ImageData 的轻量无头测试桩：采样块绘制
     const cell = 4;
-    for (let py = 0; py < PATCH_PX; py += cell) {
-      const wy = wy0 + (py + cell * 0.5) * step;
-      for (let px = 0; px < PATCH_PX; px += cell) {
-        const wx = wx0 + (px + cell * 0.5) * step;
+    for (let py = 0; py < full; py += cell) {
+      const wy = wy0 + (py - 1 + cell * 0.5) * step;
+      for (let px = 0; px < full; px += cell) {
+        const wx = wx0 + (px - 1 + cell * 0.5) * step;
         const rev = revealStrengthAt(wx, wy);
-        if (rev <= 0.01) {
+        if (rev <= 0.004) {
           g.fillStyle = "#080f1c";
         } else {
           const rgb = _evalTerrainPixelRGB(wx, wy, season);
@@ -8221,14 +8314,37 @@ function _bakeTerrainPatch(pxIdx, pyIdx, season) {
 function _getTerrainPatch(pxIdx, pyIdx, season, budgetObj) {
   const key = pxIdx + "," + pyIdx;
   let entry = _patchCache.get(key);
-  if (entry) return entry;
-  if (budgetObj && budgetObj.left <= 0) return null;
-  if (budgetObj) budgetObj.left--;
-  if (_patchCache.size > 240) {
-    const firstKey = _patchCache.keys().next().value;
-    _patchCache.delete(firstKey);
+  if (entry) {
+    // 真 LRU 续命：命中移至尾部
+    _patchCache.delete(key);
+    if (!entry.dirty) {
+      _patchCache.set(key, entry);
+      return entry;
+    }
+    if (!budgetObj || budgetObj.left > 0) {
+      if (budgetObj) budgetObj.left--;
+      entry = { cv: _bakeTerrainPatch(pxIdx, pyIdx, season, PATCH_PX), res: PATCH_PX, dirty: false };
+    }
+    // Stale-While-Revalidate：若本帧高清配额已满，继续保留旧块画面，绝不返回空洞
+    _patchCache.set(key, entry);
+    return entry;
   }
-  entry = _bakeTerrainPatch(pxIdx, pyIdx, season);
+
+  let res = PATCH_PX;
+  let dirty = false;
+  if (budgetObj && budgetObj.left <= 0) {
+    // 超出单帧高清烘焙配额时，即时生成 48px 轻量连续预览块（开销仅 1/16），彻底消灭水平黑带切割
+    res = PATCH_PREVIEW_PX;
+    dirty = true;
+  } else if (budgetObj) {
+    budgetObj.left--;
+  }
+
+  while (_patchCache.size >= MAX_PATCH_CACHE) {
+    const oldestKey = _patchCache.keys().next().value;
+    _patchCache.delete(oldestKey);
+  }
+  entry = { cv: _bakeTerrainPatch(pxIdx, pyIdx, season, res), res, dirty };
   _patchCache.set(key, entry);
   return entry;
 }
@@ -9040,8 +9156,15 @@ function renderWorld(ctx, vw, vh, opts) {
     camera.y += (camera.follow.y - camera.y) * 0.18;
   }
 
-  if (_patchVer !== world.terrainVersion || _patchSeason !== season) {
+  const curEpoch = world.terrainEpoch || 0;
+  if (_patchEpoch !== curEpoch) {
     invalidateTerrainPatches();
+  } else {
+    if (_patchSeason !== season) {
+      _patchSeason = season;
+      _markAllPatchesDirty();
+    }
+    _consumeTerrainDirtyRects();
   }
 
   ctx.fillStyle = "#080f1c";
@@ -9051,21 +9174,25 @@ function renderWorld(ctx, vw, vh, opts) {
   const tl = screenToWorld(0, 0, vw, vh);
   const br = screenToWorld(vw, vh, vw, vh);
 
-  // 1) 铺绘连续无网格地形分块缓存（带平滑亚像素衔接）
+  // 1) 铺绘连续无网格地形分块缓存（1px 外扩护边裁剪 + 整数像素严丝合缝对齐，零接缝零黑块）
   const px0 = Math.floor(tl.x / PATCH_UNITS), px1 = Math.floor(br.x / PATCH_UNITS);
   const py0 = Math.floor(tl.y / PATCH_UNITS), py1 = Math.floor(br.y / PATCH_UNITS);
-  const budget = { left: forceSync ? 9999 : 14 };
+  const budget = { left: forceSync ? 9999 : 16 };
 
   const prevSmooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = true;
   for (let py = py0; py <= py1; py++) {
+    const sy0 = Math.round(worldToScreen(0, py * PATCH_UNITS, vw, vh).y);
+    const sy1 = Math.round(worldToScreen(0, (py + 1) * PATCH_UNITS, vw, vh).y);
+    const dh = sy1 - sy0;
+    if (dh <= 0) continue;
     for (let px = px0; px <= px1; px++) {
-      const patch = _getTerrainPatch(px, py, season, budget);
-      const scr = worldToScreen(px * PATCH_UNITS, py * PATCH_UNITS, vw, vh);
-      const sizePx = PATCH_UNITS * scale;
-      if (patch) {
-        ctx.drawImage(patch, scr.x, scr.y, sizePx + 0.6, sizePx + 0.6);
-      }
+      const sx0 = Math.round(worldToScreen(px * PATCH_UNITS, 0, vw, vh).x);
+      const sx1 = Math.round(worldToScreen((px + 1) * PATCH_UNITS, 0, vw, vh).x);
+      const dw = sx1 - sx0;
+      if (dw <= 0) continue;
+      const entry = _getTerrainPatch(px, py, season, budget);
+      ctx.drawImage(entry.cv, 1, 1, entry.res, entry.res, sx0, sy0, dw, dh);
     }
   }
 

@@ -139,6 +139,8 @@ function saveDeserialize(jsonStr) {
   world.earthworkCount = d.earthworkCount || 0;
   world.logSeq = d.logSeq || 0;
   world.terrainVersion = (world.terrainVersion || 1) + 1;
+  world.terrainEpoch = (world.terrainEpoch || 0) + 1;
+  world.dirtyRects = [];
 
   world.foundCells = new Set(d.foundCells || []);
   world.usedNames = new Set(d.usedNames || []);

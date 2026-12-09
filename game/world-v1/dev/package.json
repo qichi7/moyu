@@ -1,8 +1,8 @@
 {
   "name": "tiny-world-v1",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
-  "description": "小世界 v1.0.2 · 无格生境（纯连续空间有机群岛文明模拟沙盘，零干预观察者）",
+  "description": "小世界 v1.0.3 · 无格生境（纯连续空间有机群岛文明模拟沙盘，零干预观察者）",
   "scripts": {
     "build": "node build.js",
     "test": "node test/smoke.js && node test/entry.js && node test/render.js && node test/save.js"

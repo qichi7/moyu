@@ -1,5 +1,5 @@
 "use strict";
-// ============ 连续标量场群岛世界引擎（零网格 · 连续高程场 + 样条河流 + 高斯造海 + 星形迷雾透镜） ============
+// ============ 连续标量场群岛世界引擎（零网格 · C¹连续高程场 + 样条河流 + 紧支集造海 + 星形迷雾透镜） ============
 
 const world = {
   seed: 42,
@@ -9,11 +9,13 @@ const world = {
   timeOfDay: 0.32,
   era: 0,
   terrainVersion: 1,
+  terrainEpoch: 1,
+  dirtyRects: [],
   nextId: 1,
 
   // 连续地理层
   islands: [],       // [{id, name, x, y, r, ph2, ph3, ph5, a2, a3, a5, settled, named, discovered}]
-  earthworks: [],    // [{x, y, r, dh}] 高斯土方改造核（填海筑滩 dh>0 / 疏浚深港 dh<0）
+  earthworks: [],    // [{x, y, r, dh}] 紧支集光滑土方改造核（填海筑滩 dh>0 / 疏浚深港 dh<0）
   rivers: [],        // [{id, islandId, pts:[{x,y,w}], spline:[{x,y,w}], minX, maxX, minY, maxY}]
   ponds: [],         // [{id, x, y, rx, ry, rot}] 人工引水椭球碧池
   lenses: [],        // [{x, y, r, phA, phB}] 已点亮有机极坐标视野透镜
@@ -55,6 +57,21 @@ const world = {
   earthworkCount: 0,
   usedNames: new Set(),
 };
+
+// 标记局部地形缓存脏矩形（精准刷新局部变更块，严禁全图清空导致黑边横切闪断）
+function markTerrainDirtyRect(minX, minY, maxX, maxY) {
+  world.terrainVersion++;
+  if (!world.dirtyRects) world.dirtyRects = [];
+  if (world.dirtyRects.length < 256) {
+    world.dirtyRects.push({ minX, minY, maxX, maxY });
+  } else {
+    const d0 = world.dirtyRects[0];
+    d0.minX = Math.min(d0.minX, minX);
+    d0.minY = Math.min(d0.minY, minY);
+    d0.maxX = Math.max(d0.maxX, maxX);
+    d0.maxY = Math.max(d0.maxY, maxY);
+  }
+}
 
 const _logThrottle = new Map();
 function logMsg(text, cat) {
@@ -105,7 +122,7 @@ function uniquePersonName(surname, sex) {
   return { surname: s, name: full };
 }
 
-// ---- 1. 连续迷雾透镜（光滑极坐标星形域并集，无任何方形迷雾锯齿） ----
+// ---- 1. 连续迷雾透镜（C¹ 光滑极坐标星形域并集，边界处严格平滑归零无跳变） ----
 function _lensBucketKey(bx, by) { return ((bx + 16384) << 15) | ((by + 16384) & 0x7fff); }
 
 function _indexLens(ln) {
@@ -135,10 +152,11 @@ function revealStrengthAt(x, y) {
     const d = Math.hypot(dx, dy);
     const ang = Math.atan2(dy, dx);
     const effR = ln.r * (1 + 0.08 * Math.cos(3 * ang + ln.phA) + 0.05 * Math.sin(5 * ang + ln.phB));
-    if (d <= effR) {
-      const s = Math.min(1, (effR - d) / Math.max(1.4, effR * 0.14) + 0.15);
+    if (d < effR) {
+      const t = Math.min(1, (effR - d) / Math.max(2.4, effR * 0.18));
+      const s = t * t * (3 - 2 * t);
       if (s > best) best = s;
-      if (best >= 1) return 1;
+      if (best >= 0.999) return 1;
     }
   }
   return best;
@@ -148,7 +166,7 @@ function isRevealed(x, y) {
   return revealStrengthAt(x, y) > 0.05;
 }
 
-// ---- 2. 连续地形标量场：高程、湿度、河流与水池解析查询 ----
+// ---- 2. C¹ 连续地形标量场：高程、湿度、河流与水池解析查询（全域零断层零切线） ----
 function rawElevationAt(x, y) {
   if (!world.noise) return 0.18;
   const nLow = world.noise.fbm(x * 0.032 + 11.3, y * 0.032 - 7.9, 4);
@@ -158,7 +176,8 @@ function rawElevationAt(x, y) {
   for (let i = 0; i < isls.length; i++) {
     const isl = isls[i];
     const dx = x - isl.x, dy = y - isl.y;
-    const maxSpan = isl.r + 13;
+    // 严格覆盖最大极坐标谐波外扩半径 + 10m 浅海大陆架（确保在边界处 b 已平滑衰减至 0）
+    const maxSpan = isl.r * (1 + isl.a2 + isl.a3 + isl.a5) + 10.5;
     if (dx * dx + dy * dy > maxSpan * maxSpan) continue;
     const d = Math.hypot(dx, dy);
     const ang = Math.atan2(dy, dx);
@@ -169,11 +188,12 @@ function rawElevationAt(x, y) {
     if (d < effR) {
       const u = 1 - d / effR;
       b = 0.44 * Math.pow(u, 0.78) + 0.12;
-      // 岛心偏北侧自然隆起连绵山脉脊线
+      // 山峰隆起使用各向同性半径 isl.r * 0.54，消除岛心 (dx=0,dy=0) 极角奇点造成的折痕断崖
+      const peakR = isl.r * 0.54;
       const ridgeD = Math.hypot(dx - isl.rxOff, dy - isl.ryOff);
-      if (ridgeD < effR * 0.52) {
-        const ru = 1 - ridgeD / (effR * 0.52);
-        b += isl.peakBoost * ru * ru;
+      if (ridgeD < peakR) {
+        const ru = 1 - ridgeD / peakR;
+        b += isl.peakBoost * ru * ru * (3 - 2 * ru);
       }
     } else if (d < effR + 10) {
       const u = 1 - (d - effR) / 10;
@@ -181,18 +201,24 @@ function rawElevationAt(x, y) {
     }
     if (b > bump) bump = b;
   }
-  // 远洋天然星罗珊瑚浅滩
-  let elev = nLow * 0.46 + nDet * 0.07 + bump;
-  if (bump === 0 && nLow > 0.67) elev += (nLow - 0.67) * 0.42;
 
-  // 叠加人为高斯土方工程（填海造陆 / 疏浚深水航道）
+  // 远洋天然星罗珊瑚浅滩：随岛架隆起 bump 在 [0, 0.08] 内做 C¹ Hermite 平滑消隐（根治 bump===0 阶跃切岛 bug）
+  let elev = nLow * 0.46 + nDet * 0.07 + bump;
+  if (nLow > 0.67 && bump < 0.08) {
+    const sw = 1 - bump / 0.08;
+    elev += (nLow - 0.67) * 0.42 * sw * sw * (3 - 2 * sw);
+  }
+
+  // 叠加人为紧支集 C² 多项式土方工程核（在 d = 2r 处函数值与一阶二阶导数均精确为 0，零截断痕迹）
   const ews = world.earthworks;
   for (let i = 0; i < ews.length; i++) {
     const ew = ews[i];
     const dx = x - ew.x, dy = y - ew.y;
-    const r2 = ew.r * ew.r;
-    if (dx * dx + dy * dy > r2 * 2.6) continue;
-    elev += ew.dh * Math.exp(-(dx * dx + dy * dy) / r2);
+    const d2 = dx * dx + dy * dy;
+    const cut2 = ew.r * ew.r * 4.0;
+    if (d2 >= cut2) continue;
+    const t = 1 - d2 / cut2;
+    elev += ew.dh * t * t * t;
   }
   return elev;
 }
@@ -223,7 +249,7 @@ function rebuildRiverBuckets() {
   world.riverBuckets.clear();
   for (let i = 0; i < world.rivers.length; i++) _indexRiverSegs(world.rivers[i]);
 }
-// 连续平滑河流距离场查询（全局取最小归一化距离 u = dist / w(t)，彻底消除分段折线圆头毛毛虫节感）
+// 连续平滑河流距离场查询（全局取最小归一化距离 u = dist / w(t)）
 function riverFieldAt(x, y) {
   const arr = world.riverBuckets.get(_rbKey(Math.floor(x / 3), Math.floor(y / 3)));
   if (!arr) return null;
@@ -336,7 +362,6 @@ function hasFreshWaterNear(x, y, radius) {
     const b = world.buildings[i];
     if (b.type === "well" && Math.hypot(b.x - x, b.y - y) <= r) return true;
   }
-  // 紧邻海岸湿润地下水层或甘霖春雨天气
   if (world.rain) return true;
   for (let a = 0; a < 8; a++) {
     const ang = a * (Math.PI * 0.25);
@@ -346,9 +371,12 @@ function hasFreshWaterNear(x, y, radius) {
   return false;
 }
 
-// ---- 3. 连续样条河流刻蚀：从山麓泉眼沿负梯度 -∇elev 蜿蜒汇入大海 ----
+// ---- 3. 连续样条河流刻蚀：幂等防重，从山麓泉眼沿负梯度 -∇elev 蜿蜒直通大海 ----
 function carveContinuousRiver(isl) {
-  if (isl.r < 9.5) return;
+  if (!isl || isl.riverCarved || isl.r < 9.5) return;
+  isl.riverCarved = true;
+  if (world.rivers.some(rv => rv.islandId === isl.id)) return;
+
   let bestX = isl.x + isl.rxOff, bestY = isl.y + isl.ryOff, bestE = -1;
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
@@ -359,37 +387,48 @@ function carveContinuousRiver(isl) {
   }
   if (bestE < 0.50) return;
 
-  // 山涧源头自纤细清泉（0.21）起步，顺势蜿蜒汇流，至入海口自然展宽为喇叭形河口（0.92）
   const pts = [{ x: bestX, y: bestY, w: 0.21 }];
   let cx = bestX, cy = bestY;
   let dirX = Math.cos(isl.ph2), dirY = Math.sin(isl.ph2);
-  for (let step = 0; step < 34; step++) {
+  let reachedSea = false;
+  for (let step = 0; step < 56; step++) {
     const sl = slopeAt(cx, cy);
+    const outDx = cx - isl.x, outDy = cy - isl.y;
+    const outN = Math.hypot(outDx, outDy) || 1;
+    const ox = outDx / outN, oy = outDy / outN;
     let gx = -sl.gx, gy = -sl.gy;
     const gn = Math.hypot(gx, gy);
-    if (gn > 1e-4) { gx /= gn; gy /= gn; }
-    else {
-      const outN = Math.hypot(cx - isl.x, cy - isl.y) || 1;
-      gx = (cx - isl.x) / outN; gy = (cy - isl.y) / outN;
+    if (gn > 0.004) {
+      gx = (gx / gn) * 0.82 + ox * 0.18;
+      gy = (gy / gn) * 0.82 + oy * 0.18;
+      const nn = Math.hypot(gx, gy) || 1;
+      gx /= nn; gy /= nn;
+    } else {
+      gx = ox; gy = oy;
     }
-    // 柔和曲流摆动（山麓微曲、平原舒展蛇曲）
     const perpX = -gy, perpY = gx;
-    const meander = Math.sin(step * 0.62 + isl.ph3) * 0.36;
-    dirX = dirX * 0.42 + (gx + perpX * meander) * 0.58;
-    dirY = dirY * 0.42 + (gy + perpY * meander) * 0.58;
+    const meander = Math.sin(step * 0.62 + isl.ph3) * 0.34;
+    dirX = dirX * 0.40 + (gx + perpX * meander) * 0.60;
+    dirY = dirY * 0.40 + (gy + perpY * meander) * 0.60;
     const dn = Math.hypot(dirX, dirY) || 1;
     dirX /= dn; dirY /= dn;
 
-    cx += dirX * 1.28;
-    cy += dirY * 1.28;
+    cx += dirX * 1.25;
+    cy += dirY * 1.25;
     const e = rawElevationAt(cx, cy);
     const frac = Math.min(1, (step + 1) / 26);
     const estuaryBoost = e < ELEV.SAND_MAX ? Math.max(0, (ELEV.SAND_MAX - e) / 0.05) * 0.16 : 0;
     const w = 0.21 + 0.58 * Math.pow(frac, 1.22) + estuaryBoost;
     pts.push({ x: cx, y: cy, w });
-    if (e < ELEV.WATER_MAX - 0.024) break;
+    if (e < ELEV.WATER_MAX - 0.024) { reachedSea = true; break; }
   }
   if (pts.length < 5) return;
+  // 若内陆盆地极罕见未能入海，末端自然收束为溪潭（防内陆断头截断）
+  if (!reachedSea) {
+    const n = pts.length;
+    pts[n - 2].w *= 0.62;
+    pts[n - 1].w = 0.18;
+  }
   const spline = catmullRomSpline(pts, 6);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (let i = 0; i < spline.length; i++) {
@@ -399,19 +438,19 @@ function carveContinuousRiver(isl) {
   }
   const rvObj = {
     id: world.nextId++, islandId: isl.id, pts, spline,
-    minX: minX - 1.5, maxX: maxX + 1.5, minY: minY - 1.5, maxY: maxY + 1.5,
+    minX: minX - 1.6, maxX: maxX + 1.6, minY: minY - 1.6, maxY: maxY + 1.6,
   };
   world.rivers.push(rvObj);
   _indexRiverSegs(rvObj);
-  world.terrainVersion++;
+  markTerrainDirtyRect(rvObj.minX, rvObj.minY, rvObj.maxX, rvObj.maxY);
 }
 
 // ---- 4. 岛屿生态散布（蓝噪声 Poisson 采样：乔木林、果树、翠竹、浆果、奇花、山岩与近海鱼群） ----
 function addProp(kind, x, y, r, stock) {
   const p = {
     id: world.nextId++, kind, x, y, r: r || 0.52,
-    scale: 0.88 + hash2((x * 100) | 0, (y * 100) | 0) * 0.28,
-    variant: (hash2((x * 73) | 0, (y * 131) | 0) * 4) | 0,
+    scale: 0.88 + hash2(Math.floor(x * 100), Math.floor(y * 100)) * 0.28,
+    variant: (hash2(Math.floor(x * 73), Math.floor(y * 131)) * 4) | 0,
     stock: stock === undefined ? 3 : stock,
     maxStock: stock === undefined ? 3 : stock,
     regenT: 0,
@@ -449,7 +488,6 @@ function populateIslandEcology(isl) {
       continue;
     }
     if (tk !== "meadow") continue;
-    // 聚落主广场周围留出舒朗林间空地
     if (isl.id === 1 && Math.hypot(px - isl.x, py - isl.y) < 4.6) continue;
     const m = moistureAt(px, py);
     if (world.propHash.hasOverlap(px, py, 0.55, 0.35)) continue;
@@ -461,7 +499,6 @@ function populateIslandEcology(isl) {
     }
   }
 
-  // 远岛/高山伴生上古遗迹秘境
   if (isl.id > 1 && hash2(isl.id * 53, 881) < 0.72) {
     for (let tr = 0; tr < 24; tr++) {
       const a = hash2(isl.id * 17 + tr, 882) * Math.PI * 2;
@@ -474,20 +511,24 @@ function populateIslandEcology(isl) {
     }
   }
 
-  // 原生生灵栖息群落
   if (typeof spawnIslandWildlife === "function") spawnIslandWildlife(isl);
 }
 
 function createIslandRecord(x, y, r, seedSalt, settled) {
   const id = world.islands.length + 1;
-  const h = k => hash2(id * 131 + (seedSalt || 0), k);
+  // 谐波参数仅由纯空间盐值决定（或回退 id*131），不依赖远洋航线到达先后顺序
+  const salt = seedSalt !== undefined ? (seedSalt * 131 + (world.seed & 4095)) : (id * 131);
+  const h = k => hash2(salt, k);
+  const a2 = 0.07 + h(11) * 0.08;
+  const a3 = 0.05 + h(13) * 0.07;
+  const a5 = 0.03 + h(15) * 0.04;
   const isl = {
     id,
     name: settled ? uniqueCityName() : "",
     x, y, r,
-    a2: 0.07 + h(11) * 0.08, ph2: h(12) * Math.PI * 2,
-    a3: 0.05 + h(13) * 0.07, ph3: h(14) * Math.PI * 2,
-    a5: 0.03 + h(15) * 0.04, ph5: h(16) * Math.PI * 2,
+    a2, ph2: h(12) * Math.PI * 2,
+    a3, ph3: h(14) * Math.PI * 2,
+    a5, ph5: h(16) * Math.PI * 2,
     rxOff: (h(17) - 0.5) * r * 0.42,
     ryOff: (h(18) - 0.55) * r * 0.42,
     peakBoost: r >= 12 ? (0.14 + h(19) * 0.09) : (0.07 + h(19) * 0.07),
@@ -495,15 +536,62 @@ function createIslandRecord(x, y, r, seedSalt, settled) {
     named: !!settled,
     discovered: !!settled,
     populated: false,
+    riverCarved: false,
   };
   world.islands.push(isl);
-  world.terrainVersion++;
+  const span = r * (1 + a2 + a3 + a5) + 11;
+  markTerrainDirtyRect(x - span, y - span, x + span, y + span);
   return isl;
 }
 
-// 点亮连续有机视野透镜，并按远洋连续网格发现未知新岛（含点亮虚空保底成岛）
+// 远洋扇区确定性预生成：在视野迷雾揭开前（提前 r + 42m 缓冲区）先将周边扇区岛屿与河道定型，
+// 彻底杜绝「先渲染成空海、船走近后突兀冒出半截岛屿并产生分块拼接切痕」的不连贯问题
+function ensureFarSectorsNear(x, y, reach) {
+  const G = 36;
+  const span = (reach || 16) + 42;
+  const gx0 = Math.floor((x - span) / G), gx1 = Math.floor((x + span) / G);
+  const gy0 = Math.floor((y - span) / G), gy1 = Math.floor((y + span) / G);
+  for (let gy = gy0; gy <= gy1; gy++) {
+    for (let gx = gx0; gx <= gx1; gx++) {
+      if (Math.abs(gx) <= 1 && Math.abs(gy) <= 1) continue;
+      const gk = gx + "," + gy;
+      if (world.foundCells.has(gk)) continue;
+      world.foundCells.add(gk);
+      const roll = hash2(gx * 193 + (world.seed & 1023), gy * 389 + 17);
+      // 偶发保底扇区令任意远航方向皆有群岛可循，且完全由 (gx,gy,seed) 纯函数决定
+      const guaranteed = (((gx * 7 + gy * 13) & 3) === 0);
+      if (roll < 0.68 || guaranteed) {
+        const ix = (gx + 0.22 + hash2(gx, gy * 3 + 1) * 0.56) * G;
+        const iy = (gy + 0.22 + hash2(gx * 5 + 2, gy) * 0.56) * G;
+        const ir = 8.5 + hash2(gx * 11, gy * 13) * 6.5;
+        if (!world.islands.some(o => Math.hypot(o.x - ix, o.y - iy) < o.r + ir + 7)) {
+          const nisl = createIslandRecord(ix, iy, ir, gx * 977 + gy * 613, false);
+          carveContinuousRiver(nisl);
+        }
+      }
+    }
+  }
+}
+
+function _pushRawLens(x, y, r) {
+  const idx = world.lenses.length + 1;
+  const ln = {
+    x, y, r,
+    phA: hash2(idx * 41 + Math.floor(x), 501) * Math.PI * 2,
+    phB: hash2(idx * 67 + Math.floor(y), 502) * Math.PI * 2,
+  };
+  world.lenses.push(ln);
+  _indexLens(ln);
+  const pad = r * 1.20;
+  markTerrainDirtyRect(x - pad, y - pad, x + pad, y + pad);
+  return ln;
+}
+
+// 点亮连续有机视野透镜，并在触及新岛时自然舒展点亮整座岛屿轮廓（防止新岛被迷雾生硬劈成半截）
 function revealLens(x, y, radius) {
   const r = Math.max(4, radius || 14);
+  ensureFarSectorsNear(x, y, r);
+
   const bArr = world.lensBuckets.get(_lensBucketKey(Math.floor(x / 32), Math.floor(y / 32)));
   if (bArr) {
     for (let i = 0; i < bArr.length; i++) {
@@ -511,68 +599,30 @@ function revealLens(x, y, radius) {
       if (Math.hypot(ln.x - x, ln.y - y) < Math.max(3.8, r * 0.42) && ln.r >= r * 0.90) return false;
     }
   }
-  const idx = world.lenses.length + 1;
-  const ln = {
-    x, y, r,
-    phA: hash2(idx * 41 + (x | 0), 501) * Math.PI * 2,
-    phB: hash2(idx * 67 + (y | 0), 502) * Math.PI * 2,
-  };
-  world.lenses.push(ln);
-  _indexLens(ln);
-  world.terrainVersion++;
+  _pushRawLens(x, y, r);
 
-  // 检查是否揭示既有环岛或远洋新岛
-  let touchedIsland = false;
   for (let i = 0; i < world.islands.length; i++) {
     const isl = world.islands[i];
-    if (Math.hypot(isl.x - x, isl.y - y) <= r + isl.r * 0.75) {
-      touchedIsland = true;
-      if (!isl.discovered) {
-        isl.discovered = true;
-        carveContinuousRiver(isl);
-        populateIslandEcology(isl);
-        logMsg(`探索船队拨开海雾，一片蜿蜒起伏的未知新岛在 (${Math.round(isl.x)},${Math.round(isl.y)}) 显露真容！`, "explore");
-        emit("discover");
-      }
-    }
-  }
-
-  // 远洋 36×36 连续扇区成岛 + 开阔远洋保底成岛
-  const G = 36;
-  const gx0 = Math.floor((x - r) / G), gx1 = Math.floor((x + r) / G);
-  const gy0 = Math.floor((y - r) / G), gy1 = Math.floor((y + r) / G);
-  for (let gy = gy0; gy <= gy1; gy++) {
-    for (let gx = gx0; gx <= gx1; gx++) {
-      if (Math.abs(gx) <= 1 && Math.abs(gy) <= 1) continue;
-      const gk = gx + "," + gy;
-      if (world.foundCells.has(gk)) continue;
-      const roll = hash2(gx * 193 + (world.seed & 1023), gy * 389 + 17);
-      const ix = (gx + 0.22 + hash2(gx, gy * 3 + 1) * 0.56) * G;
-      const iy = (gy + 0.22 + hash2(gx * 5 + 2, gy) * 0.56) * G;
-      if (Math.hypot(ix - x, iy - y) > r + 6) continue;
-      world.foundCells.add(gk);
-      if (roll < 0.68 || (!touchedIsland && Math.hypot(x, y) > 48)) {
-        const ir = 8.5 + hash2(gx * 11, gy * 13) * 6.5;
-        if (!world.islands.some(o => Math.hypot(o.x - ix, o.y - iy) < o.r + ir + 7)) {
-          const nisl = createIslandRecord(ix, iy, ir, gx * 31 + gy * 17, false);
-          nisl.discovered = true;
-          carveContinuousRiver(nisl);
-          populateIslandEcology(nisl);
-          touchedIsland = true;
-          logMsg(`远航视野尽头浮现翠绿新岛（坐标 ${Math.round(ix)},${Math.round(iy)}），静待先民登岸命名！`, "explore");
-          emit("discover");
-        }
-      }
+    if (!isl.discovered && Math.hypot(isl.x - x, isl.y - y) <= r + isl.r * 0.82) {
+      isl.discovered = true;
+      carveContinuousRiver(isl);
+      populateIslandEcology(isl);
+      // 同步柔和拨开整座新岛的海岸云雾，避免岛体一半显露一半被黑雾齐腰切断
+      _pushRawLens(isl.x, isl.y, isl.r * 1.32 + 3.2);
+      logMsg(`探索视野拨开海雾，一座完整蜿蜒的翠绿新岛在 (${Math.round(isl.x)},${Math.round(isl.y)}) 显露真容！`, "explore");
+      emit("discover");
     }
   }
   return true;
 }
 
-// 施加高斯连续土方核（dh > 0 填海造滩；dh < 0 疏浚深水良港）
+// 施加紧支集连续土方核（dh > 0 填海造滩；dh < 0 疏浚深水良港）
 function addEarthwork(x, y, r, dh) {
-  world.earthworks.push({ x, y, r: r || 2.8, dh });
+  const rad = r || 2.8;
+  world.earthworks.push({ x, y, r: rad, dh });
   world.earthworkCount = (world.earthworkCount || 0) + 1;
-  world.terrainVersion++;
+  const pad = rad * 2.1;
+  markTerrainDirtyRect(x - pad, y - pad, x + pad, y + pad);
 }
 
 function addBuilding(type, x, y, extra) {
@@ -586,13 +636,12 @@ function addBuilding(type, x, y, extra) {
     floors: 1,
     stone: false,
     granary: type === "granary",
-    variant: (hash2((x * 100) | 0, (y * 100) | 0) * 4) | 0,
+    variant: (hash2(Math.floor(x * 100), Math.floor(y * 100)) * 4) | 0,
     settlementId: world.settlements[0] ? world.settlements[0].id : 1,
     builtAt: world.time,
   }, extra || {});
   world.buildings.push(b);
   world.bldgHash.insert(b);
-  // 落成时自动清理脚下重叠灌木野树
   const hitProps = world.propHash.queryRadius(x, y, b.r + 0.55);
   for (let i = 0; i < hitProps.length; i++) {
     const p = hitProps[i];

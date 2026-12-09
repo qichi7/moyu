@@ -135,14 +135,16 @@ function completeWorldTask(tk, worker) {
       logMsg(`「${st ? st.name : "聚落"}」顺坡围起多边形木栏牧场，牛羊可经牧门自由散养。`, "city");
     }
   } else if (tk.type === "DIG_POND") {
+    const rx = 1.55 + hash2(tk.id, 11) * 0.45;
+    const ry = 1.25 + hash2(tk.id, 13) * 0.40;
     world.ponds.push({
       id: world.nextId++,
       x: tk.x, y: tk.y,
-      rx: 1.55 + hash2(tk.id, 11) * 0.45,
-      ry: 1.25 + hash2(tk.id, 13) * 0.40,
+      rx, ry,
       rot: hash2(tk.id, 17) * Math.PI,
     });
-    world.terrainVersion++;
+    const pad = Math.max(rx, ry) + 0.6;
+    markTerrainDirtyRect(tk.x - pad, tk.y - pad, tk.x + pad, tk.y + pad);
     for (let i = 0; i < world.farms.length; i++) {
       const f = world.farms[i];
       if (!f.irrigated) f.irrigated = hasFreshWaterNear(f.cx, f.cy, 8.5);
@@ -772,6 +774,8 @@ function simInit(seed) {
   world.timeOfDay = 0.32;
   world.era = 0;
   world.terrainVersion = 1;
+  world.terrainEpoch = (world.terrainEpoch || 0) + 1;
+  world.dirtyRects = [];
   world.nextId = 1;
 
   world.islands = [];
