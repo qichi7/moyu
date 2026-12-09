@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>小世界 · v0.19.1</title>
+<title>小世界 · v0.19.2</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #07090e; overscroll-behavior: none; }
@@ -527,7 +527,7 @@
       </span>
     </span>
     <span class="grp">
-      <button id="sfx-toggle">音效:开</button>
+      <button id="sfx-toggle" title="切换东方田园空间音景与音效（快捷键 S）">音效:开</button>
     </span>
     <span class="grp">
       <button id="save-btn" title="导出当前世界（PNG 存档）">存档</button>
@@ -634,7 +634,7 @@
       <div class="help-sec">进阶</div>
       <div class="help-grid">
         <span>机制演示</span><span>顶栏「▶ 演示」：逐机制动画讲解（会暂停主世界），可倍速播放</span>
-        <span>音效</span><span>顶栏「音效:开/关」；首次点击页面后生效（浏览器策略）</span>
+        <span>音效</span><span>顶栏「音效:开/关」或 S 键；首次点击页面后启动立体声空间音景（浏览器策略）</span>
         <span>热刷新</span><span>http:// 打开时改动文件自动刷新；file:// 双击打开无此限制</span>
       </div>
     </div>
@@ -695,6 +695,7 @@
       <div class="cl-line"><b>v0.18.0 万象精绘 · 全套早期建筑动物生态重绘、动态游乐园彩灯、开放施工脚手架与高倍速引擎提速</b>——全面重绘全部早期遗留像素精灵：五大工坊与游乐园建筑升级高画幅立体构图（红砖铜釜烘焙坊、童话双塔游乐园大门、28px 钢架八彩吊舱摩天轮与动态旋转彩灯、金顶红白华盖旋转木马与跑马灯串、木桁架双轨红金列车过山车）；全 21 种经典陆海空动物、骏马鞍辔披风骑士及三朝向正背面特征（牛羊弯角、梅花鹿斑与分叉茸角、野猪獠牙、银胸苍狼、赤金铃铛柴犬、白额栗马、雪兔、赤狐、棕熊、墨绿纹海龟、沟纹蓝鲸、海豚、灰白鲨、帝企鹅、金钳海蟹、三色锦鲤、冰蓝月光鱼与海燕）彻底重绘，根治早期三足缺腿与色块生硬问题；重绘地基工地、分轨栅栏门、青苜蓿水槽牧场、筛沙场、四竿竹丛、苔木双菌、冰蓝月光莲、红果白花咖啡园与全 9 种行囊背袋，并将工地不透明遮挡框升级为随进度攀升的开放式杉木脚手架；修复聚落升级繁荣度漏计藏品阁与市集问题，补齐小地图与自动巡礼的遗迹/藏品阁/市集/山海神兽导览，并消除住房分配与迁居 O(N²) 热路径开销</div>
       <div class="cl-line"><b>v0.19.0 曲水流觞 · 去方块化有机圆弧海岸河湾、八向蜿蜒石板路、错落自然林海与 360° 任意角度平滑行走</b>——全面消除棋盘方块锯齿感（方案 A）：引入 Marching-Squares 有机地形转角圆弧贴片，将岛屿海岸线、深浅海礁架、沙草交界、内陆池塘与蜿蜒河湾全部柔化为自然圆润的新月海湾与圆角岬角；将整格方砖道路升级为露出绿茵草肩、90° 拐角圆弧平滑、支持 45° 斜向贯通与十字圆广场拓宽的八向蜿蜒卵石小径；森林、果林、竹丛、浆果、苔木双菌与月光莲脱离整格网格，升级为亚格自由微偏移与自然尺度起伏的错落林海；寻路引擎新增严格无切角超覆盖视线拉直（Theta* / Supercover String-Pulling），居民彻底告别 90° 直角折线行走，沿任意 360° 斜线顺畅穿梭于草甸与街巷之间（地面足迹引导同步呈现平滑斜线轨迹）</div>
       <div class="cl-line"><b>v0.19.1 方寸澄明 · 小地形经典像素方格回归与十大山海神兽精绘同步</b>——响应美术风格调优：农田、咖啡园、河流、内陆池塘、石板道路、牧场与沙草抖动过渡回归利落规整的经典像素方块构图（单格小礁与细碎沙洲同步保持方正边界），仅对 ≥2×2 宏大外海海岸线与浅湾礁架保留温润圆弧过渡，植被偏移收敛以绝不侵入田垄河岸与街巷；同步回迁 v1 重绘升级的东海青龙（40×24 修长双 S 盘龙、金腹鳞甲、四爪捧雷珠与分叉金鹿角）、三翎火凤、北冥鲲鹏、仁兽麒麟、青丘九尾灵狐、北海玄武、独角兽、鲛人人鱼、云间丹顶鹤与四翼小仙龙全套三朝向精绘形象</div>
+      <div class="cl-line"><b>v0.19.2 沧海清音 · 程序化立体声混响、东方田园五音器乐与网格空间音景升级</b>——全面同步 v1.1.1 零资源程序化声学合成引擎：新增 1.55 秒暖木山谷立体声卷积混响（ConvolverNode）、动态防削波压缩与镜头空间声像定位（StereoPanner 左右方位与距离衰减）；重制古筝/拇指琴拨弦、东方编钟/玉磬泛音、竹笛/洞箫气息颤音、远航铜角与清泉水滴五大程序化器乐音色；新增随视野网格海陆森林比与台风过境实时呼吸起伏的海浪潮汐、四时山林清风与甘霖雨幕三轨连续音景，搭配白昼林鸟鹤唳海鸥、星夜虫鸣池塘水滴、近景伐木匠作马蹄篝火游园风铃拟音及留白式五声雅韵小品；补齐全建筑竣工、跨海大桥合龙、水塘开凿、驯兽认主、帆船出港、神兽降世与流星划空事件接线，支持 S 键快捷静音与 100×/1000× 高倍速智能静默防噪</div>
     </div>
   </div>
 </div>
@@ -782,7 +783,7 @@
   <div id="logs"></div>
 </div>
 
-<div id="hint">拖拽平移 · 滚轮缩放 · 空格暂停 · 1~5 变速 · G 图鉴 · T 巡礼 · V 沉浸 · F 跟随 · M 微缩图 · H 回原点</div>
+<div id="hint">拖拽平移 · 滚轮缩放 · 空格暂停 · 1~5 变速 · S 音效 · G 图鉴 · T 巡礼 · V 沉浸 · F 跟随 · M 微缩图 · H 回原点</div>
 
 <div id="roster-panel">
   <div class="roster-title" id="roster-title">▾ 居民名册</div>
@@ -839,7 +840,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.19.1";
+const BUILD_ID = "v0.19.2";
 
 // tile 类型
 const T = {
@@ -3437,7 +3438,7 @@ function syncBridgeProgress(bridgeKey, reachedEnd) {
     br.builtAt = br.builtAt || world.time;
     logMsg(`长虹卧波！「${br.fromName || "此岸"}」与「${br.toName || "彼岸"}」跨海大桥全线合龙贯通，两岛自此陆路相连！`);
     if (typeof recordEpic === "function") recordEpic("first_bridge", "🌉", "首座跨海大桥合龙", `「${br.fromName || "此岸"}」与「${br.toName || "彼岸"}」飞桥贯通沧海。`, br.fromX, br.fromY);
-    emit("build-done");
+    emit("bridge-done", { x: br.fromX, y: br.fromY });
   }
 }
 
@@ -3542,7 +3543,7 @@ function tasksFinish(t, agent, was) {
       const floors = t.floors || (s ? (s.level >= 3 ? 3 : s.level >= 2 ? 2 : 1) : 1);
       world.houses.push({ x: t.x, y: t.y, floors });
       logMsg(`新居落成（${world.houses.length} 座房屋）。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y });
       break;
     }
     case "FARM": {
@@ -3550,7 +3551,7 @@ function tasksFinish(t, agent, was) {
       // crop 透传（"coffee"|undefined，undefined=普通粮田——消费方须容错缺省）
       world.farms.push({ x: t.x, y: t.y, grow: randRange(0, SIM.FARM_MATURITY * 0.5), crop: t.crop });
       logMsg(`开垦新农田（共 ${world.farms.length} 块）。`);
-      emit("farm-done");
+      emit("farm-done", { x: t.x, y: t.y });
       break;
     }
     case "DIG": {
@@ -3673,60 +3674,71 @@ function tasksFinish(t, agent, was) {
       }
       world.pastures.push({ x: t.x, y: t.y });
       logMsg(`新的牧场建成了，围栏圈地留了道门——牲畜偶尔会自己出门溜达。`);
+      emit("farm-done", { x: t.x, y: t.y });
       break;
     }
     case "QUARRY": {
       setTile(t.x, t.y, T.QUARRY);
       world.quarries.push({ x: t.x, y: t.y });
       logMsg(`采石场在洞穴旁建成，石材将源源不断。`);
+      emit("build-done", { x: t.x, y: t.y });
       break;
     }
     case "SANDPIT": {
       setTile(t.x, t.y, T.SANDPIT);
       world.sandpits.push({ x: t.x, y: t.y });
       logMsg(`河滩沙场开工，沙土供给稳定了。`);
+      emit("build-done", { x: t.x, y: t.y });
       break;
     }
     case "DOCK": {
       setTile(t.x, t.y, T.DOCK);
       world.docks.push({ x: t.x, y: t.y });
       logMsg(`码头建成，航海家们开始筹划远航。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "WELL": {
       // 水井落成（tile 常量由 config 契约提供，falsy 容错防集成期半成品崩溃）
       if (T.WELL !== undefined) setTile(t.x, t.y, T.WELL);
       logMsg(`水井落成，清冽的井水近在眼前。`);
+      emit("build-done", { x: t.x, y: t.y });
       break;
     }
     case "BREWERY": {
       if (T.BREWERY !== undefined) setTile(t.x, t.y, T.BREWERY);
       logMsg(`酒坊落成，粮谷将在这里酿成醉人的麦酒。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "PRESS": {
       if (T.PRESS !== undefined) setTile(t.x, t.y, T.PRESS);
       logMsg(`压榨坊落成，鲜果将在这里榨成清甜的果汁。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "ROASTERY": {
       if (T.ROASTERY !== undefined) setTile(t.x, t.y, T.ROASTERY);
       logMsg(`烘焙坊落成，咖啡豆的焦香将唤醒小镇的清晨。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "GAZEBO": {
       setTile(t.x, t.y, T.PAVILION);
       logMsg(`凉亭落成，路过的居民可以在此歇脚乘凉。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "THEATER": {
       setTile(t.x, t.y, T.THEATER);
       logMsg(`戏台搭好了，锣鼓一响全城都热闹。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "ARENA": {
       setTile(t.x, t.y, T.ARENA);
       logMsg(`斗兽场建成，勇者们有了展示胆识的舞台。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "PARK": {
@@ -3741,43 +3753,46 @@ function tasksFinish(t, agent, was) {
       setTile(t.gx, t.gy, T.PARK_GATE);
       world.parks.push({ x: t.gx, y: t.gy, x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, water: !!t.water });
       logMsg(`游乐园开园了！摩天轮与旋转木马即将立起，全城都盼着开玩。`);
-      emit("build-done");
+      emit("build-done", { x: t.gx, y: t.gy, wonder: true });
       break;
     }
     case "FERRIS": {
       setTile(t.x, t.y, T.FERRIS);
       logMsg(`摩天轮立起来了，坐在最高格能看到整片群岛。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "CAROUSEL": {
       setTile(t.x, t.y, T.CAROUSEL);
       logThrottled(`旋转木马转起来了，音乐盒的旋律飘出很远。`, 30);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "COASTER": {
       setTile(t.x, t.y, T.COASTER);
       logThrottled(`过山车铺完了最后一截轨道，尖叫声即将响彻园区。`, 30);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "BONFIRE": {
       setTile(t.x, t.y, T.BONFIRE);
       if (!world.bonfires.some(b => b.x === t.x && b.y === t.y)) world.bonfires.push({ x: t.x, y: t.y });
       logMsg(`篝火广场燃起温暖的火光，夜晚归来的居民有了围炉夜话的去处。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "LIGHTHOUSE": {
       setTile(t.x, t.y, T.LIGHTHOUSE);
       if (!world.lighthouses.some(b => b.x === t.x && b.y === t.y)) world.lighthouses.push({ x: t.x, y: t.y });
       logMsg(`海岸灯塔高耸入云，旋转的光束为近海船队照亮航道！`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "WINDMILL": {
       setTile(t.x, t.y, T.WINDMILL);
       if (!world.windmills.some(b => b.x === t.x && b.y === t.y)) world.windmills.push({ x: t.x, y: t.y });
       logMsg(`风车磨坊迎风转动，周边的农田灌溉与碾谷效率大幅提升。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "OBSERVATORY": {
@@ -3785,7 +3800,7 @@ function tasksFinish(t, agent, was) {
       if (!world.observatories.some(b => b.x === t.x && b.y === t.y)) world.observatories.push({ x: t.x, y: t.y });
       logMsg(`奇观「星象台」落成！居民仰望群星，探险视野与观星喜悦迈入新境界。`);
       if (typeof recordEpic === "function") recordEpic("first_obs", "🔭", "奇观星象台落成", "群岛仰望星空，探险视野与天象感悟迈入新境。", t.x, t.y);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "ACADEMY": {
@@ -3793,7 +3808,7 @@ function tasksFinish(t, agent, was) {
       if (!world.academies.some(b => b.x === t.x && b.y === t.y)) world.academies.push({ x: t.x, y: t.y });
       const sc = ownerSettle(t.x, t.y);
       logMsg(`书声琅琅！「${sc ? sc.name : "城邦"}」建成学堂，百工技艺与少年启蒙皆获传承。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "MONUMENT": {
@@ -3809,7 +3824,7 @@ function tasksFinish(t, agent, was) {
         world.monuments.push({ x: t.x, y: t.y, city: cname, title, builtAt: world.time });
       }
       logMsg(`${title}巍然耸立，铭刻先民筚路蓝缕之功！`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "MARKET": {
@@ -3822,7 +3837,7 @@ function tasksFinish(t, agent, was) {
       }
       logMsg(`市列珠玑！「${cname}」建成四海奇珍市集，商贾云集、百货互通有无！`);
       if (typeof recordEpic === "function") recordEpic("first_market", "🏮", "四海奇珍市集开市", `「${cname}」建立首座奇珍市集，城际商贸愈发繁盛。`, t.x, t.y);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "MUSEUM": {
@@ -3841,7 +3856,7 @@ function tasksFinish(t, agent, was) {
         ? `鎏金飞檐！「${cname}」建成文明藏品阁，先期出土的 ${newlyHoused} 件上古奇珍正式入阁奉藏，福祉泽被全境！`
         : `鎏金飞檐！「${cname}」落成文明藏品阁，静候探险家自远洋与深山迎回上古遗珍。`);
       if (typeof recordEpic === "function") recordEpic("first_museum", "🏛", "文明藏品阁落成", `「${cname}」立起鎏金重檐藏品阁，奉藏千古遗珍。`, t.x, t.y);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "SURVEY": {
@@ -3917,6 +3932,7 @@ function tasksFinish(t, agent, was) {
           if (sp && liveM < capM) {
             spawnCreature(sp.x, sp.y, mk);
             logMsg(`考古奇遇！「${ruin.name}」古祭坛霞光共鸣，引来瑞兽${CREATURE_META[mk] ? CREATURE_META[mk].name : mk}降临秘境！`);
+            emit("mythic", { x: sp.x, y: sp.y, type: mk });
           } else {
             if (agent) { agent.mood = 100; agent.skill = Math.min(1, (agent.skill || 0) + 0.16); }
             logMsg(`考古奇遇！${aname} 拓印「${ruin.name}」残卷星图，满怀喜悦而归。`);
@@ -3931,7 +3947,7 @@ function tasksFinish(t, agent, was) {
       if (!world.hotsprings.some(b => b.x === t.x && b.y === t.y)) world.hotsprings.push({ x: t.x, y: t.y });
       const sc = ownerSettle(t.x, t.y);
       logMsg(`汤泉氤氲！「${sc ? sc.name : "山麓"}」开辟出山麓露天温泉，居民疲乏与冬寒自此有处消解。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "FETCH_WATER": {
@@ -3961,6 +3977,7 @@ function tasksFinish(t, agent, was) {
       world.ponds.add(t.x + "," + t.y);
       _lastPond = { x: t.x, y: t.y };   // 连击记忆：下一个塘默认贴着这个挖
       logThrottled("居民挖出了新的水塘，水波在塘里荡开。", 30);
+      emit("pond-done", { x: t.x, y: t.y });
       break;
     }
     case "SHOAL": {
@@ -4377,6 +4394,7 @@ class Creature {
           // 驯化的喜悦（v0.5.0）：驯服者心情大涨（独角兽 25 / 狗 15，meta.tameJoy 定义）
           tamer.mood = Math.min(100, (tamer.mood || 0) + (CREATURE_META[this.type].tameJoy || SIM.MOOD_TAME_BONUS || 15));
           logThrottled(`${tamer.name} 驯服了一条${CREATURE_META[this.type].name}，它认定他为主人。`, 15);
+          emit("tame", { x: this.x, y: this.y, type: this.type });
         }
       }
       return;
@@ -4750,6 +4768,7 @@ function mythicEcologyTick() {
       const ref = world.settlements[(sec / 150 | 0) % Math.max(1, world.settlements.length)] || world.store;
       spawnCreature(ref.x + 6, ref.y - 6, "azure_dragon");
       logMsg("祥云缭绕，东海青龙凌空掠过群岛天际，行云布雨泽被田畴！");
+      emit("mythic", { x: ref.x + 6, y: ref.y - 6, type: "azure_dragon" });
     } else if (countOf("kunpeng") < capOf("kunpeng") && roll < 0.68) {
       for (let tr = 0; tr < 40; tr++) {
         const ang = hash2(sec + tr, 4513) * Math.PI * 2;
@@ -4759,6 +4778,7 @@ function mythicEcologyTick() {
         if (tileAt(tx, ty) === T.DEEP) {
           spawnCreature(tx, ty, "kunpeng");
           logMsg("远洋波涌如星海，北冥神兽鲲鹏浮现深海，翼展激起万里顺风！");
+          emit("mythic", { x: tx, y: ty, type: "kunpeng" });
           break;
         }
       }
@@ -4768,6 +4788,7 @@ function mythicEcologyTick() {
       if (s) {
         spawnCreature(s.x, s.y, "qilin");
         logMsg("紫气东来，瑞兽麒麟降临草甸，所行之处百草生辉、民心安宁！");
+        emit("mythic", { x: s.x, y: s.y, type: "qilin" });
       }
     }
   }
@@ -6223,6 +6244,7 @@ class Agent {
     this.voyaging = true;
     this.task = null;
     logMsg(`${this.name} 驾着小渔船出海捕鱼了。`);
+    emit("ship-launch", { x: water.x, y: water.y });
     return true;
   }
 
@@ -6267,6 +6289,7 @@ class Agent {
     this.voyaging = true;
     this.task = null;
     logMsg(`航海家 ${this.name} 从码头扬帆出海，驶向未知的海域。`);
+    emit("ship-launch", { x: water.x, y: water.y });
   }
 
   // 探索延伸一腿：从小人当前位置贴身向前点亮（斑块最小内切半径必覆盖脚下格），然后走向点亮区
@@ -7759,7 +7782,7 @@ function plannerTick() {
       });
       baby.age = 0;   // 新生儿从 0 岁长大（1 游戏年 = 1 岁）
       logThrottled(`新生命降临${mother ? `（${mother.name}${father ? " 与 " + father.name + " 之家" : "家"} · 第 ${babyGen} 代）` : ""}，人口达到 ${pop + 1}。`, 8);
-      emit("birth");
+      emit("birth", { x: baby.x, y: baby.y });
     }
   }
 
@@ -7873,7 +7896,7 @@ function plannerTick() {
       s.level = lv;
       const title = ["定居点", "村庄", "城镇", "城市"][lv];
       logMsg(`「${s.name}」繁荣兴盛，升级为${title}。`);
-      emit("settlement-up");
+      emit("settlement-up", { x: s.x, y: s.y, level: lv });
       if (lv >= 2) {
         // 城邦时代：划定功能区（农业区/居住区/市中心），后续选址向对应分区倾斜
         const a = rand() * Math.PI * 2;
@@ -7933,7 +7956,7 @@ function eraCheck(pop) {
     world.era = target;
     logMsg(`文明迈入新的纪元——${ERAS[target].name}！`);
     if (typeof recordEpic === "function") recordEpic("era_" + target, "👑", `迈入${ERAS[target].name}`, `群岛聚落欣欣向荣，正式跨入${ERAS[target].name}。`, world.store.x, world.store.y);
-    emit("era-up");
+    emit("era-up", { x: world.store.x, y: world.store.y, era: target });
   }
 }
 // 城内筑路：聚落辖区内的房/田沿直线铺路到粮仓（每格消耗 1 石材，石材不足则停工）
@@ -8071,6 +8094,7 @@ function weatherTick(dt) {
     // 纪事播报：三文案 hash 轮换（不耗 rand 流；约每 2~4 游戏夜一颗，一年 3~6 条不刷屏）
     const _meteorMsgs = ["一颗流星划过夜空。", "流星拖着长尾坠向海平线。", "有人对着流星许了愿。"];
     logMsg(_meteorMsgs[(hash2(world.meteor.t0, 911) * 3) | 0]);
+    emit("meteor-start");
   }
   // 台风：偶起于主仓 40~90 格外的深海格（方向随机单位向量，寿命 60~120 秒）
   if (!world.storm && rand() < SIM.TYPHOON_CHANCE) {
@@ -9289,173 +9313,884 @@ function saveImport(data) {
 }
 
 "use strict";
-// ============ 音效：Web Audio 程序化合成（零资源文件，file:// 可用） ============
-// AudioContext 必须在用户手势后初始化（浏览器自动播放策略）
-// 订阅逻辑层事件播放；节流防止刷屏音（如连续竣工）；动态压缩防多和弦叠加削波破音
+// ============ 音效与动态环境音景引擎（v0.19.2：零资源程序化多音色东方田园声学合成） ============
+// 架构亮点：
+//   1. 立体声卷积混响空间（程序化合成 1.55s 暖木山谷脉冲响应）+ 动态压缩防削波 + 镜头空间声像定位（StereoPanner）
+//   2. 五大程序化器乐音色：古筝/拇指琴拨弦（pluck）、编钟/玉磬泛音（chime）、洞箫/竹笛气息（flute）、远航铜角（horn）、拟音打击与水滴（burst/droplet）
+//   3. 网格镜头感知连续环境音景：随视野海陆比与台风呼吸起伏的海浪潮汐、四时山林清风、甘霖细雨幕、昼夜林鸟海鸥/星夜虫鸣荷塘、近景劳作马蹄篝火游园风铃拟音
+//   4. 留白式五声雅韵生成小品（宫商角徵羽随四季昼夜流转）+ 高倍速（100×/1000×）智能静默防噪保护
 
 const sfx = (() => {
-  let ctx = null, master = null;
+  let ctx = null, master = null, dryBus = null, reverbSend = null;
+  let whiteBuf = null, pinkBuf = null;
+  let ambNodes = null; // { surfGain, surfFilter, breezeGain, breezeFilter, rainGain }
   let muted = false;
+  let simSpeed = 1;
   const _lastPlay = {};
+
+  let _ambAcc = 0;
+  let _ecoTimer = 1.8;
+  let _foleyTimer = 1.4;
+  let _motifTimer = 12.0;
+  let _motifStep = 0;
+
+  const PENTA_DAY = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+  const PENTA_NIGHT = [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
+  const PENTA_SPRING = [349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00, 1046.50];
+
+  function _buildNoiseBuffers() {
+    const sr = ctx.sampleRate || 44100;
+    const len = Math.floor(sr * 2.8);
+    whiteBuf = ctx.createBuffer(1, len, sr);
+    pinkBuf = ctx.createBuffer(1, len, sr);
+    const wd = whiteBuf.getChannelData(0);
+    const pd = pinkBuf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      wd[i] = w;
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.96900 * b2 + w * 0.1538520;
+      b3 = 0.86650 * b3 + w * 0.3104856;
+      b4 = 0.55000 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.0168980;
+      pd[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+      b6 = w * 0.115926;
+    }
+    const fade = Math.min(64, len >> 3);
+    for (let i = 0; i < fade; i++) {
+      const k = i / fade;
+      pd[i] = pd[i] * k + pd[len - fade + i] * (1 - k);
+      wd[i] = wd[i] * k + wd[len - fade + i] * (1 - k);
+    }
+  }
+
+  function _buildReverbImpulse() {
+    if (typeof ctx.createConvolver !== "function") return null;
+    const sr = ctx.sampleRate || 44100;
+    const dur = 1.55;
+    const len = Math.floor(sr * dur);
+    const ir = ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        const env = Math.pow(1 - t, 2.7) * (i < 180 ? (i / 180) : 1);
+        const raw = (Math.random() * 2 - 1) * env;
+        const damp = 0.36 - t * 0.22;
+        lp = lp + damp * (raw - lp);
+        d[i] = lp * 0.82;
+      }
+    }
+    const conv = ctx.createConvolver();
+    conv.buffer = ir;
+    return conv;
+  }
+
+  function _startAmbientLoops() {
+    if (ambNodes || !pinkBuf) return;
+    const now = ctx.currentTime;
+    const makeLoop = () => {
+      const src = ctx.createBufferSource();
+      src.buffer = pinkBuf;
+      src.loop = true;
+      return src;
+    };
+
+    // 1) 沧海潮汐层：粉红噪声 + 低通滤波 + 0.13Hz 潮涌 LFO 呼吸调制
+    const surfSrc = makeLoop();
+    const surfFilter = ctx.createBiquadFilter();
+    surfFilter.type = "lowpass";
+    surfFilter.frequency.setValueAtTime(255, now);
+    surfFilter.Q.value = 0.85;
+    const surfGain = ctx.createGain();
+    surfGain.gain.setValueAtTime(0.0001, now);
+
+    const surfLfo = ctx.createOscillator();
+    const surfLfoFreqGain = ctx.createGain();
+    surfLfo.type = "sine";
+    surfLfo.frequency.setValueAtTime(0.13, now);
+    surfLfoFreqGain.gain.setValueAtTime(105, now);
+    surfLfo.connect(surfLfoFreqGain);
+    surfLfoFreqGain.connect(surfFilter.frequency);
+
+    surfSrc.connect(surfFilter);
+    surfFilter.connect(surfGain);
+    surfGain.connect(dryBus);
+    surfSrc.start(now);
+    surfLfo.start(now);
+
+    // 2) 山林清风层：柔和带通气流声
+    const breezeSrc = makeLoop();
+    const breezeFilter = ctx.createBiquadFilter();
+    breezeFilter.type = "bandpass";
+    breezeFilter.frequency.setValueAtTime(520, now);
+    breezeFilter.Q.value = 1.65;
+    const breezeGain = ctx.createGain();
+    breezeGain.gain.setValueAtTime(0.0001, now);
+    breezeSrc.connect(breezeFilter);
+    breezeFilter.connect(breezeGain);
+    breezeGain.connect(dryBus);
+    breezeSrc.start(now);
+
+    // 3) 甘霖细雨幕：温润中高频雨声（仅雨天平滑淡入）
+    const rainSrc = makeLoop();
+    const rainFilter = ctx.createBiquadFilter();
+    rainFilter.type = "bandpass";
+    rainFilter.frequency.setValueAtTime(1280, now);
+    rainFilter.Q.value = 0.85;
+    const rainLp = ctx.createBiquadFilter();
+    rainLp.type = "lowpass";
+    rainLp.frequency.setValueAtTime(2900, now);
+    const rainGain = ctx.createGain();
+    rainGain.gain.setValueAtTime(0.0001, now);
+    rainSrc.connect(rainFilter);
+    rainFilter.connect(rainLp);
+    rainLp.connect(rainGain);
+    rainGain.connect(dryBus);
+    rainSrc.start(now);
+
+    ambNodes = { surfGain, surfFilter, breezeGain, breezeFilter, rainGain };
+  }
 
   function init() {
     if (ctx) return;
     try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const AC = (typeof window !== "undefined") && (window.AudioContext || window.webkitAudioContext);
+      if (!AC) return;
+      ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.34;
+      master.gain.value = muted ? 0.0001 : 0.42;
+
+      dryBus = ctx.createGain();
+      dryBus.gain.value = 1.0;
+      dryBus.connect(master);
+
+      const conv = _buildReverbImpulse();
+      if (conv) {
+        reverbSend = ctx.createGain();
+        reverbSend.gain.value = 0.28;
+        const revOut = ctx.createGain();
+        revOut.gain.value = 0.85;
+        reverbSend.connect(conv);
+        conv.connect(revOut);
+        revOut.connect(master);
+      }
+
       if (typeof ctx.createDynamicsCompressor === "function") {
         const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -14;
+        comp.threshold.value = -15;
         comp.knee.value = 18;
-        comp.ratio.value = 4;
-        comp.attack.value = 0.003;
-        comp.release.value = 0.18;
+        comp.ratio.value = 3.8;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.20;
         master.connect(comp);
         comp.connect(ctx.destination);
       } else {
         master.connect(ctx.destination);
       }
-    } catch (e) { /* 无音频环境则静默 */ }
+
+      _buildNoiseBuffers();
+      _startAmbientLoops();
+
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", () => {
+          if (!ctx || !master) return;
+          const target = (document.hidden || muted) ? 0.0001 : 0.42;
+          master.gain.setTargetAtTime(target, ctx.currentTime, 0.08);
+        });
+      }
+    } catch (e) { /* 无音频环境静默降级 */ }
   }
 
-  // 单音：振荡器 + 平滑音量包络（可选滑音）
-  function tone({ freq = 440, dur = 0.15, type = "sine", vol = 0.4, delay = 0, slide = 0 }) {
+  function _spatialOf(pos) {
+    if (!pos || pos.x === undefined || typeof camera === "undefined") {
+      return { pan: 0, atten: 1.0 };
+    }
+    const dx = pos.x - camera.x;
+    const dy = (pos.y !== undefined ? pos.y : camera.y) - camera.y;
+    const dist = Math.hypot(dx, dy);
+    const viewSpan = 24 / Math.max(0.35, camera.zoom || 1.5);
+    const pan = Math.max(-0.68, Math.min(0.68, dx / Math.max(8, viewSpan)));
+    const atten = dist <= viewSpan * 0.85
+      ? 1.0
+      : Math.max(0.32, 1.0 - (dist - viewSpan * 0.85) / (viewSpan * 2.8));
+    return { pan, atten };
+  }
+
+  function _routeOut(node, pos, wetAmt) {
+    const sp = _spatialOf(pos);
+    let tail = node;
+    if (sp.pan !== 0 && typeof ctx.createStereoPanner === "function") {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(sp.pan, ctx.currentTime);
+      node.connect(panner);
+      tail = panner;
+    }
+    tail.connect(dryBus);
+    if (reverbSend && wetAmt > 0) {
+      const wg = ctx.createGain();
+      wg.gain.value = wetAmt;
+      tail.connect(wg);
+      wg.connect(reverbSend);
+    }
+  }
+
+  // ---- 器乐音色 1：古筝 / 拇指琴温润拨弦 ----
+  function pluck({ freq = 440, dur = 0.42, vol = 0.24, delay = 0, pos = null, bright = 4.2, wet = 0.36 }) {
+    if (!ctx) return;
+    const sp = _spatialOf(pos);
+    const v = vol * sp.atten;
+    if (v < 0.004) return;
+    const t0 = ctx.currentTime + delay;
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = "lowpass";
+    filt.frequency.setValueAtTime(Math.min(7200, freq * bright), t0);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(180, freq * 1.45), t0 + dur);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(v, t0 + 0.007);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    const o1 = ctx.createOscillator();
+    o1.type = "triangle";
+    o1.frequency.setValueAtTime(freq, t0);
+
+    const o2 = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    o2.type = "sine";
+    o2.frequency.setValueAtTime(freq * 2, t0);
+    g2.gain.setValueAtTime(0.28, t0);
+    g2.gain.exponentialRampToValueAtTime(0.01, t0 + dur * 0.45);
+
+    o1.connect(filt);
+    o2.connect(g2);
+    g2.connect(filt);
+
+    if (pinkBuf) {
+      const ns = ctx.createBufferSource();
+      ns.buffer = pinkBuf;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(v * 0.22, t0);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.022);
+      ns.connect(ng);
+      ng.connect(filt);
+      ns.start(t0, Math.random() * 1.8);
+      ns.stop(t0 + 0.026);
+    }
+
+    filt.connect(g);
+    _routeOut(g, pos, wet);
+    o1.start(t0); o1.stop(t0 + dur + 0.04);
+    o2.start(t0); o2.stop(t0 + dur * 0.5 + 0.04);
+  }
+
+  // ---- 器乐音色 2：东方编钟 / 玉磬 / 琉璃风铃 ----
+  function chime({ freq = 784, dur = 0.68, vol = 0.20, delay = 0, pos = null, ratio = 2.756, wet = 0.52 }) {
+    if (!ctx) return;
+    const sp = _spatialOf(pos);
+    const v = vol * sp.atten;
+    if (v < 0.004) return;
+    const t0 = ctx.currentTime + delay;
+
+    const mix = ctx.createGain();
+    const o1 = ctx.createOscillator();
+    const g1 = ctx.createGain();
+    o1.type = "sine";
+    o1.frequency.setValueAtTime(freq, t0);
+    g1.gain.setValueAtTime(0.0001, t0);
+    g1.gain.linearRampToValueAtTime(v, t0 + 0.005);
+    g1.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    const o2 = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    o2.type = "sine";
+    o2.frequency.setValueAtTime(Math.min(9500, freq * ratio), t0);
+    g2.gain.setValueAtTime(0.0001, t0);
+    g2.gain.linearRampToValueAtTime(v * 0.34, t0 + 0.003);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.38);
+
+    o1.connect(g1); g1.connect(mix);
+    o2.connect(g2); g2.connect(mix);
+    _routeOut(mix, pos, wet);
+
+    o1.start(t0); o1.stop(t0 + dur + 0.04);
+    o2.start(t0); o2.stop(t0 + dur * 0.42 + 0.04);
+  }
+
+  // ---- 器乐音色 3：竹笛 / 洞箫气息柔音 ----
+  function flute({ freq = 523.25, dur = 0.75, vol = 0.16, delay = 0, pos = null, slide = 0, wet = 0.48 }) {
+    if (!ctx) return;
+    const sp = _spatialOf(pos);
+    const v = vol * sp.atten;
+    if (v < 0.004) return;
+    const t0 = ctx.currentTime + delay;
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = "lowpass";
+    filt.frequency.setValueAtTime(freq * 2.8, t0);
+
+    const g = ctx.createGain();
+    const atk = Math.min(0.11, dur * 0.25);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(v, t0 + atk);
+    g.gain.setValueAtTime(v * 0.88, t0 + Math.max(atk, dur * 0.65));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    const o = ctx.createOscillator();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(freq, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t0 + dur);
+
+    const vib = ctx.createOscillator();
+    const vibG = ctx.createGain();
+    vib.type = "sine";
+    vib.frequency.setValueAtTime(5.1, t0);
+    vibG.gain.setValueAtTime(freq * 0.009, t0);
+    vib.connect(vibG);
+    vibG.connect(o.frequency);
+
+    if (pinkBuf) {
+      const ns = ctx.createBufferSource();
+      ns.buffer = pinkBuf;
+      const bf = ctx.createBiquadFilter();
+      bf.type = "bandpass";
+      bf.frequency.setValueAtTime(freq * 2.1, t0);
+      bf.Q.value = 3.2;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, t0);
+      ng.gain.linearRampToValueAtTime(v * 0.14, t0 + atk);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      ns.connect(bf); bf.connect(ng); ng.connect(filt);
+      ns.start(t0, Math.random() * 1.4);
+      ns.stop(t0 + dur + 0.04);
+    }
+
+    o.connect(filt);
+    filt.connect(g);
+    _routeOut(g, pos, wet);
+    o.start(t0); o.stop(t0 + dur + 0.04);
+    vib.start(t0); vib.stop(t0 + dur + 0.04);
+  }
+
+  // ---- 器乐音色 4：远航铜角 / 庄严和鸣 ----
+  function horn({ freq = 196, dur = 0.72, vol = 0.15, delay = 0, pos = null, wet = 0.44 }) {
+    if (!ctx) return;
+    const sp = _spatialOf(pos);
+    const v = vol * sp.atten;
+    if (v < 0.004) return;
+    const t0 = ctx.currentTime + delay;
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = "lowpass";
+    filt.frequency.setValueAtTime(freq * 1.6, t0);
+    filt.frequency.exponentialRampToValueAtTime(Math.min(2200, freq * 4.5), t0 + dur * 0.35);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(140, freq * 1.8), t0 + dur);
+    filt.Q.value = 1.1;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(v, t0 + Math.min(0.09, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    for (const det of [0.9965, 1.0035]) {
+      const o = ctx.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(freq * det, t0);
+      o.connect(filt);
+      o.start(t0);
+      o.stop(t0 + dur + 0.04);
+    }
+    filt.connect(g);
+    _routeOut(g, pos, wet);
+  }
+
+  // ---- 器乐音色 5：纯音滑音 / 清泉水滴 / 过滤噪声拟音 ----
+  function tone({ freq = 440, dur = 0.16, type = "sine", vol = 0.22, delay = 0, slide = 0, atk = 0.008, pos = null, wet = 0.20 }) {
+    if (!ctx) return;
+    const sp = _spatialOf(pos);
+    const v = vol * sp.atten;
+    if (v < 0.003) return;
     const t0 = ctx.currentTime + delay;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type;
     o.frequency.setValueAtTime(freq, t0);
-    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(28, freq + slide), t0 + dur);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+    g.gain.linearRampToValueAtTime(v, t0 + atk);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(master);
-    o.start(t0); o.stop(t0 + dur + 0.04);
+    o.connect(g);
+    _routeOut(g, pos, wet);
+    o.start(t0);
+    o.stop(t0 + dur + 0.04);
   }
 
-  // 噪声：白噪声 + 带通 + 衰减包络（风声/水声/隆隆声）
-  function noise({ dur = 0.4, vol = 0.25, freq = 700, q = 1, delay = 0 }) {
+  function droplet({ freq = 520, vol = 0.14, delay = 0, pos = null }) {
+    tone({ freq, dur: 0.065, type: "sine", vol, delay, slide: freq * 1.45, atk: 0.004, pos, wet: 0.42 });
+  }
+
+  function burst({ dur = 0.18, vol = 0.14, freq = 800, q = 1.4, type = "bandpass", pink = true, delay = 0, pos = null, wet = 0.14 }) {
+    if (!ctx) return;
+    const buf = pink ? pinkBuf : whiteBuf;
+    if (!buf) return;
+    const sp = _spatialOf(pos);
+    const v = vol * sp.atten;
+    if (v < 0.003) return;
     const t0 = ctx.currentTime + delay;
-    const len = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const f = ctx.createBiquadFilter();
-    f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
+    f.type = type;
+    f.frequency.setValueAtTime(freq, t0);
+    f.Q.value = q;
     const g = ctx.createGain();
-    g.gain.value = vol;
-    src.connect(f); f.connect(g); g.connect(master);
-    src.start(t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(v, t0 + Math.min(0.015, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f);
+    f.connect(g);
+    _routeOut(g, pos, wet);
+    src.start(t0, Math.random() * 1.8);
+    src.stop(t0 + dur + 0.03);
   }
 
-  // 音色库
+  function _playBirdTweet(pos) {
+    const base = 1950 + Math.random() * 850;
+    const notes = 2 + ((Math.random() * 3) | 0);
+    for (let i = 0; i < notes; i++) {
+      const f = base * (1 + ((i & 1) ? 0.18 : -0.06));
+      const dl = i * (0.075 + Math.random() * 0.03);
+      tone({ freq: f, dur: 0.065, type: "sine", vol: 0.055, delay: dl, slide: (i & 1) ? 380 : -240, atk: 0.006, pos, wet: 0.38 });
+    }
+  }
+
+  function _playSeagullOrCrane(pos, isCrane) {
+    if (isCrane) {
+      flute({ freq: 880, dur: 0.32, vol: 0.065, slide: 180, pos, wet: 0.55 });
+      flute({ freq: 1046.5, dur: 0.42, vol: 0.055, delay: 0.24, slide: -220, pos, wet: 0.55 });
+    } else {
+      tone({ freq: 1320, dur: 0.22, type: "triangle", vol: 0.045, slide: -420, atk: 0.025, pos, wet: 0.45 });
+      tone({ freq: 1180, dur: 0.26, type: "triangle", vol: 0.038, delay: 0.24, slide: -460, atk: 0.025, pos, wet: 0.45 });
+    }
+  }
+
+  function _playNightCricket(pos) {
+    const f = 3850 + Math.random() * 350;
+    for (let i = 0; i < 4; i++) {
+      tone({ freq: f, dur: 0.026, type: "sine", vol: 0.024, delay: i * 0.038, atk: 0.004, pos, wet: 0.18 });
+    }
+  }
+
+  // ---- 事件音色库 ----
   const bank = {
-    // UI：温润木琴短触音，替代刺耳方波
-    click: () => tone({ freq: 680, dur: 0.045, type: "triangle", vol: 0.14, slide: -140 }),
-    // 世界事件
-    "build-done": () => {   // 竣工：大三和弦上行
-      tone({ freq: 523, dur: 0.12, type: "triangle", vol: 0.34 });
-      tone({ freq: 659, dur: 0.12, type: "triangle", vol: 0.34, delay: 0.09 });
-      tone({ freq: 784, dur: 0.28, type: "triangle", vol: 0.38, delay: 0.18 });
+    click: () => pluck({ freq: 660, dur: 0.075, vol: 0.11, bright: 3.0, wet: 0.12 }),
+    select: (m) => {
+      pluck({ freq: 587.33, dur: 0.16, vol: 0.12, pos: m, bright: 3.6, wet: 0.25 });
+      chime({ freq: 880.0, dur: 0.24, vol: 0.08, delay: 0.045, pos: m, ratio: 2.0, wet: 0.30 });
     },
-    "farm-done": () => {    // 开荒：轻快双音
-      tone({ freq: 587, dur: 0.1, type: "triangle", vol: 0.28 });
-      tone({ freq: 880, dur: 0.18, type: "triangle", vol: 0.28, delay: 0.08 });
+    modal: () => {
+      burst({ dur: 0.08, vol: 0.05, freq: 1400, q: 1.8, wet: 0.10 });
+      pluck({ freq: 523.25, dur: 0.18, vol: 0.09, delay: 0.02, bright: 2.8, wet: 0.22 });
     },
-    birth: () => {          // 新生命：清脆上扬
-      tone({ freq: 880, dur: 0.1, type: "sine", vol: 0.28 });
-      tone({ freq: 1175, dur: 0.22, type: "sine", vol: 0.28, delay: 0.1 });
+
+    "build-done": (m) => {
+      const isWonder = !!(m && m.wonder);
+      burst({ dur: 0.05, vol: 0.09, freq: 920, q: 2.2, pos: m });
+      const notes = isWonder ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99];
+      notes.forEach((f, i) => pluck({ freq: f, dur: 0.36 + i * 0.06, vol: 0.18, delay: i * 0.075, pos: m }));
+      if (isWonder) chime({ freq: 1046.5, dur: 0.72, vol: 0.13, delay: 0.24, pos: m });
     },
-    expand: () => {         // 开疆：低音号角
-      tone({ freq: 196, dur: 0.4, type: "sawtooth", vol: 0.17 });
-      tone({ freq: 262, dur: 0.5, type: "sawtooth", vol: 0.17, delay: 0.16 });
-      tone({ freq: 392, dur: 0.6, type: "triangle", vol: 0.24, delay: 0.32 });
-      noise({ dur: 0.8, vol: 0.08, freq: 400, q: 0.6, delay: 0.1 });
+    "bridge-done": (m) => {
+      [392.0, 440.0, 523.25, 587.33, 783.99, 1046.5].forEach((f, i) =>
+        pluck({ freq: f, dur: 0.52, vol: 0.17, delay: i * 0.065, pos: m, wet: 0.48 }));
+      chime({ freq: 783.99, dur: 0.95, vol: 0.16, delay: 0.36, pos: m });
     },
-    feast: () => {          // 宴席：琶音欢庆
-      [523, 659, 784, 1047].forEach((f, i) =>
-        tone({ freq: f, dur: 0.3, type: "triangle", vol: 0.28, delay: i * 0.09 }));
+    "farm-done": (m) => {
+      burst({ dur: 0.09, vol: 0.06, freq: 620, q: 1.4, pos: m });
+      pluck({ freq: 587.33, dur: 0.22, vol: 0.15, pos: m });
+      pluck({ freq: 880.00, dur: 0.32, vol: 0.15, delay: 0.08, pos: m });
     },
-    famine: () => {         // 饥荒：下沉警示
-      tone({ freq: 220, dur: 0.55, type: "sawtooth", vol: 0.15, slide: -90 });
+    "pond-done": (m) => {
+      droplet({ freq: 480, vol: 0.14, pos: m });
+      droplet({ freq: 640, vol: 0.13, delay: 0.09, pos: m });
+      chime({ freq: 783.99, dur: 0.45, vol: 0.11, delay: 0.14, pos: m, ratio: 2.0 });
     },
-    dusk: () => tone({ freq: 392, dur: 0.5, type: "sine", vol: 0.13, slide: -110 }),
+
+    birth: (m) => {
+      [783.99, 880.0, 1046.5].forEach((f, i) =>
+        chime({ freq: f, dur: 0.42, vol: 0.15, delay: i * 0.085, pos: m, ratio: 2.0 }));
+    },
+    tame: (m) => {
+      pluck({ freq: 698.46, dur: 0.28, vol: 0.15, pos: m });
+      pluck({ freq: 880.00, dur: 0.34, vol: 0.15, delay: 0.08, pos: m });
+      chime({ freq: 1046.50, dur: 0.50, vol: 0.12, delay: 0.16, pos: m, ratio: 2.0 });
+    },
+    feast: (m) => {
+      burst({ dur: 0.09, vol: 0.08, freq: 210, q: 2.4, type: "lowpass", pos: m });
+      [523.25, 587.33, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        pluck({ freq: f, dur: 0.42, vol: 0.17, delay: i * 0.08, pos: m });
+        if (i >= 3) chime({ freq: f, dur: 0.55, vol: 0.11, delay: i * 0.08, pos: m });
+      });
+    },
+    festival: (m) => bank.feast(m),
+    famine: () => {
+      horn({ freq: 220, dur: 0.65, vol: 0.12 });
+      horn({ freq: 196, dur: 0.75, vol: 0.12, delay: 0.22 });
+    },
+
+    "ship-launch": (m) => {
+      burst({ dur: 0.38, vol: 0.07, freq: 520, q: 1.1, pos: m, wet: 0.30 });
+      chime({ freq: 783.99, dur: 0.48, vol: 0.13, delay: 0.06, pos: m });
+    },
+    "trade-arrive": (m) => {
+      chime({ freq: 783.99, dur: 0.38, vol: 0.14, pos: m });
+      chime({ freq: 1046.50, dur: 0.55, vol: 0.15, delay: 0.11, pos: m });
+      pluck({ freq: 523.25, dur: 0.26, vol: 0.11, delay: 0.06, pos: m });
+    },
+    discovery: (m) => {
+      flute({ freq: 392.0, dur: 0.62, vol: 0.12, pos: m });
+      [392.0, 440.0, 523.25, 587.33, 783.99].forEach((f, i) =>
+        pluck({ freq: f, dur: 0.48, vol: 0.14, delay: 0.08 + i * 0.085, pos: m, wet: 0.52 }));
+    },
+    expand: (m) => {
+      horn({ freq: 196.0, dur: 0.62, vol: 0.14, pos: m });
+      horn({ freq: 261.63, dur: 0.68, vol: 0.15, delay: 0.18, pos: m });
+      horn({ freq: 392.0, dur: 0.88, vol: 0.17, delay: 0.36, pos: m });
+      chime({ freq: 783.99, dur: 0.92, vol: 0.13, delay: 0.38, pos: m });
+    },
+
+    "settlement-up": (m) => {
+      [261.63, 392.0, 523.25, 659.25, 783.99].forEach((f, i) => {
+        pluck({ freq: f, dur: 0.62, vol: 0.16, delay: i * 0.10, pos: m });
+        if (i >= 1) chime({ freq: f, dur: 0.78, vol: 0.11, delay: i * 0.10, pos: m });
+      });
+    },
+    "era-up": (m) => {
+      horn({ freq: 261.63, dur: 0.85, vol: 0.15, pos: m });
+      horn({ freq: 392.00, dur: 0.95, vol: 0.15, delay: 0.18, pos: m });
+      [261.63, 329.63, 392.00, 523.25, 659.25, 783.99].forEach((f, i) => {
+        pluck({ freq: f, dur: 0.75, vol: 0.17, delay: 0.12 + i * 0.11, pos: m, wet: 0.55 });
+        chime({ freq: f * 2, dur: 0.85, vol: 0.09, delay: 0.14 + i * 0.11, pos: m });
+      });
+    },
+    relic: (m) => {
+      const pos = m && m.ruinX !== undefined ? { x: m.ruinX, y: m.ruinY } : m;
+      chime({ freq: 587.33, dur: 0.95, vol: 0.16, pos, ratio: 2.0 });
+      chime({ freq: 880.00, dur: 1.05, vol: 0.15, delay: 0.12, pos, ratio: 2.0 });
+      chime({ freq: 1174.66, dur: 1.15, vol: 0.13, delay: 0.26, pos });
+    },
+    mythic: (m) => {
+      chime({ freq: 293.66, dur: 1.35, vol: 0.18, pos: m, ratio: 2.0, wet: 0.65 });
+      flute({ freq: 587.33, dur: 1.05, vol: 0.14, delay: 0.12, slide: 74, pos: m, wet: 0.62 });
+      [880.0, 1174.66, 1318.5, 1760.0].forEach((f, i) =>
+        chime({ freq: f, dur: 0.75, vol: 0.09, delay: 0.22 + i * 0.10, pos: m, ratio: 2.0, wet: 0.65 }));
+    },
+
     dawn: () => {
-      tone({ freq: 523, dur: 0.3, type: "sine", vol: 0.12 });
-      tone({ freq: 784, dur: 0.4, type: "sine", vol: 0.1, delay: 0.16 });
+      flute({ freq: 523.25, dur: 0.48, vol: 0.09, wet: 0.50 });
+      flute({ freq: 659.25, dur: 0.62, vol: 0.10, delay: 0.22, wet: 0.52 });
+      _playBirdTweet(null);
     },
-    "settlement-up": () => {  // 聚落升级：庄严和弦
-      [262, 330, 392, 523].forEach((f, i) =>
-        tone({ freq: f, dur: 0.55, type: "triangle", vol: 0.26, delay: i * 0.12 }));
+    dusk: () => {
+      chime({ freq: 392.00, dur: 1.10, vol: 0.11, ratio: 2.0, wet: 0.58 });
+      flute({ freq: 329.63, dur: 0.72, vol: 0.08, delay: 0.16, wet: 0.52 });
     },
-    discovery: () => {        // 发现新大陆：神秘上扬琶音
-      [392, 494, 587, 784].forEach((f, i) =>
-        tone({ freq: f, dur: 0.35, type: "sine", vol: 0.22, delay: i * 0.1 }));
+    "season-change": () => {
+      [659.25, 783.99, 987.77, 1174.66].forEach((f, i) =>
+        chime({ freq: f, dur: 0.45, vol: 0.09, delay: i * 0.10, ratio: 2.0, wet: 0.50 }));
     },
-    "era-up": () => {         // 时代演进：恢弘五音上行
-      [262, 330, 392, 523, 659].forEach((f, i) =>
-        tone({ freq: f, dur: 0.6, type: "triangle", vol: 0.25, delay: i * 0.13 }));
+    "rain-start": () => {
+      burst({ dur: 0.55, vol: 0.055, freq: 1180, q: 1.1, wet: 0.35 });
+      [783.99, 659.25, 523.25].forEach((f, i) =>
+        droplet({ freq: f * 0.75, vol: 0.09, delay: 0.08 + i * 0.11 }));
     },
-    "trade-arrive": () => {   // 商船抵港卸货：温润港钟与金铃双音
-      tone({ freq: 784, dur: 0.16, type: "triangle", vol: 0.22 });
-      tone({ freq: 1047, dur: 0.28, type: "sine", vol: 0.2, delay: 0.1 });
-    },
-    "season-change": () => {  // 四季更迭：轻灵风铃泛音
-      [659, 784, 988].forEach((f, i) =>
-        tone({ freq: f, dur: 0.26, type: "sine", vol: 0.13, delay: i * 0.11 }));
-    },
-    "rain-start": () => {     // 甘霖初落：柔和雨帘水滴琶音
-      noise({ dur: 0.55, vol: 0.05, freq: 1100, q: 1.4 });
-      [784, 659, 587].forEach((f, i) =>
-        tone({ freq: f, dur: 0.22, type: "sine", vol: 0.12, delay: 0.06 + i * 0.11 }));
-    },
-    festival: () => {         // 岁时灯会：喜庆五声编钟上行
-      [523, 587, 659, 784, 1047].forEach((f, i) =>
-        tone({ freq: f, dur: 0.34, type: "triangle", vol: 0.22, delay: i * 0.09 }));
+    "sky-wonder": (m) => {
+      const isMeteor = m && m.kind === "meteor";
+      const seq = isMeteor ? [1567.98, 1318.51, 1046.50, 783.99] : [523.25, 659.25, 783.99, 1046.50, 1318.51];
+      seq.forEach((f, i) =>
+        chime({ freq: f, dur: 0.55, vol: isMeteor ? 0.07 : 0.09, delay: i * 0.075, ratio: 2.0, wet: 0.62 }));
     },
   };
 
-  // 同名音效最小间隔（秒）
   const THROTTLE = {
-    click: 0.04, "build-done": 0.5, "farm-done": 0.5, birth: 1,
-    expand: 2, feast: 2, famine: 30, dusk: 5, dawn: 5, "settlement-up": 1, discovery: 2, "era-up": 2,
-    "trade-arrive": 2, "season-change": 5, "rain-start": 8, festival: 6,
+    click: 0.035, select: 0.08, modal: 0.12,
+    "build-done": 0.45, "bridge-done": 1.2, "farm-done": 0.65, "pond-done": 0.9,
+    birth: 1.1, tame: 1.2, feast: 2.5, festival: 3.0, famine: 25,
+    "ship-launch": 1.8, "trade-arrive": 2.2, discovery: 1.8, expand: 2.0,
+    "settlement-up": 1.4, "era-up": 2.0, relic: 1.8, mythic: 2.5,
+    dawn: 8, dusk: 8, "season-change": 5, "rain-start": 8, "sky-wonder": 5,
   };
 
-  function play(name) {
+  const FAST_SKIP = new Set([
+    "farm-done", "pond-done", "dawn", "dusk", "season-change",
+    "rain-start", "sky-wonder", "ship-launch", "trade-arrive", "birth", "build-done",
+  ]);
+
+  function play(name, meta) {
     if (!ctx || muted || !bank[name]) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const isUi = name === "click" || name === "select" || name === "modal";
+    if (!isUi && simSpeed >= 50 && FAST_SKIP.has(name)) return;
+
     const now = ctx.currentTime;
-    const gap = THROTTLE[name] || 0.5;
+    const speedMul = (!isUi && simSpeed >= 10) ? (simSpeed >= 100 ? 2.6 : 1.5) : 1.0;
+    const gap = (THROTTLE[name] || 0.5) * speedMul;
     if (_lastPlay[name] && now - _lastPlay[name] < gap) return;
     _lastPlay[name] = now;
-    bank[name]();
+    bank[name](meta);
+  }
+
+  function _playAmbientPentatonicMotif(isNight, season) {
+    const scale = isNight ? PENTA_NIGHT : (season === "spring" ? PENTA_SPRING : PENTA_DAY);
+    const len = 3 + ((_motifStep++) % 3);
+    let idx = Math.floor(Math.random() * (scale.length - 3)) + 1;
+    let tOff = 0;
+    for (let i = 0; i < len; i++) {
+      const step = i === 0 ? 0 : (Math.random() < 0.65 ? (Math.random() < 0.55 ? 1 : -1) : 2);
+      idx = Math.max(0, Math.min(scale.length - 1, idx + step));
+      const f = scale[idx];
+      if (isNight || season === "winter") {
+        chime({ freq: f * (isNight ? 1 : 2), dur: 1.05, vol: 0.052, delay: tOff, ratio: 2.0, wet: 0.68 });
+      } else if (season === "autumn" && i === len - 1) {
+        flute({ freq: f, dur: 1.10, vol: 0.058, delay: tOff, wet: 0.62 });
+      } else {
+        pluck({ freq: f, dur: 0.85, vol: 0.068, delay: tOff, bright: 3.1, wet: 0.58 });
+        if (i === len - 1 && Math.random() < 0.55) {
+          flute({ freq: f, dur: 0.95, vol: 0.045, delay: tOff + 0.14, wet: 0.62 });
+        }
+      }
+      tOff += 0.34 + Math.random() * 0.32;
+    }
+  }
+
+  // ---- v0 网格近景市井烟火与地标拟音采样 ----
+  function _sampleCloseUpFoley(cx, cy, isNight) {
+    if (typeof world === "undefined" || typeof agents === "undefined") return;
+    const scanR = 14;
+    const nearWork = [];
+
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (a.dead || a.state === "voyage") continue;
+      if (Math.abs(a.x - cx) > scanR || Math.abs(a.y - cy) > scanR) continue;
+      if (a.mount && a.state === "walk") {
+        nearWork.push({ kind: "gallop", pos: a });
+      } else if (a.state === "work" && a.task) {
+        const tp = a.task.type;
+        if (tp === "DIG" && a.task.res !== "stone") nearWork.push({ kind: "chop", pos: a });
+        else if (tp === "FISH" || tp === "FETCH_WATER") nearWork.push({ kind: "water", pos: a });
+        else if (tp === "FARM" || tp === "FILL" || tp === "SHOAL" || tp === "EXCAV" || tp === "SANDPIT" || tp === "PASTURE" || tp === "PLANT" || tp === "PLANT_BERRY") {
+          nearWork.push({ kind: "earth", pos: a });
+        } else {
+          nearWork.push({ kind: "craft", pos: a });
+        }
+      } else if (a.state === "play" && a.hotspringNear) {
+        nearWork.push({ kind: "water", pos: a });
+      }
+    }
+
+    const pushNear = (arr, kind) => {
+      if (!arr) return;
+      for (let i = 0; i < arr.length; i++) {
+        const b = arr[i];
+        if (Math.abs(b.x - cx) <= scanR && Math.abs(b.y - cy) <= scanR) nearWork.push({ kind, pos: b });
+      }
+    };
+    pushNear(world.bonfires, "bonfire");
+    pushNear(world.parks, "fairground");
+    pushNear(world.hotsprings, "water");
+    pushNear(world.academies, "windchime");
+    pushNear(world.museums, "windchime");
+
+    if (!nearWork.length) return;
+    const pick = nearWork[(Math.random() * nearWork.length) | 0];
+    const p = pick.pos;
+    switch (pick.kind) {
+      case "chop":
+        burst({ dur: 0.045, vol: 0.065, freq: 520, q: 3.2, pos: p });
+        tone({ freq: 185, dur: 0.055, type: "triangle", vol: 0.07, slide: -55, pos: p });
+        break;
+      case "craft":
+        chime({ freq: 1480 + Math.random() * 240, dur: 0.16, vol: 0.048, pos: p, ratio: 2.42, wet: 0.25 });
+        burst({ dur: 0.035, vol: 0.04, freq: 1900, q: 2.5, pos: p });
+        break;
+      case "earth":
+        burst({ dur: 0.09, vol: 0.048, freq: 680, q: 1.5, pos: p });
+        break;
+      case "water":
+        droplet({ freq: 440 + Math.random() * 180, vol: 0.065, pos: p });
+        break;
+      case "gallop":
+        burst({ dur: 0.04, vol: 0.052, freq: 340, q: 2.6, pos: p });
+        burst({ dur: 0.04, vol: 0.046, freq: 410, q: 2.6, delay: 0.11, pos: p });
+        break;
+      case "bonfire":
+        burst({ dur: 0.03, vol: 0.045, freq: 2400, q: 2.2, pink: false, pos: p, wet: 0.08 });
+        if (isNight && Math.random() < 0.6) {
+          burst({ dur: 0.025, vol: 0.038, freq: 1850, q: 2.0, pink: false, delay: 0.09, pos: p, wet: 0.08 });
+        }
+        break;
+      case "fairground": {
+        const waltz = [1046.5, 1318.5, 1567.98];
+        for (let k = 0; k < 3; k++) {
+          chime({ freq: waltz[k], dur: 0.28, vol: 0.038, delay: k * 0.16, pos: p, ratio: 2.0, wet: 0.45 });
+        }
+        break;
+      }
+      case "windchime":
+        chime({ freq: 1318.5 + Math.random() * 440, dur: 0.45, vol: 0.036, pos: p, ratio: 2.0, wet: 0.55 });
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ---- 每帧驱动网格镜头环境音景与自然生态声场 ----
+  function tick(realDt) {
+    if (!ctx || muted || ctx.state !== "running" || !ambNodes) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (typeof world === "undefined" || typeof camera === "undefined") return;
+
+    _ambAcc += realDt;
+    if (_ambAcc >= 0.16) {
+      _ambAcc = 0;
+      const now = ctx.currentTime;
+      const cx = Math.round(camera.x || 0), cy = Math.round(camera.y || 0);
+      const zm = camera.zoom || 1.5;
+
+      let waterHits = 0, treeHits = 0;
+      const step = Math.max(2, Math.round(7 / Math.max(0.4, zm)));
+      const offsets = [[0, 0], [step, 0], [-step, 0], [0, step], [0, -step], [step, step], [-step, -step], [step, -step], [-step, step]];
+      if (typeof tileAt === "function" && typeof T !== "undefined") {
+        for (let i = 0; i < offsets.length; i++) {
+          const tt = tileAt(cx + offsets[i][0], cy + offsets[i][1]);
+          if (tt === T.DEEP || tt === T.WATER || tt === T.SAND) waterHits++;
+          else if (tt === T.TREE || tt === T.BAMBOO || tt === T.FRUIT) treeHits++;
+        }
+      }
+
+      const seaRatio = waterHits / offsets.length;
+      const treeRatio = treeHits / offsets.length;
+      const wideView = Math.max(0, Math.min(1, (1.6 - zm) / 1.1));
+      const pauseMul = simSpeed === 0 ? 0.55 : 1.0;
+      const inStorm = world.storm && Math.hypot(world.storm.x - cx, world.storm.y - cy) <= (world.storm.r || 24) + 14;
+      const stormBoost = (inStorm && simSpeed > 0) ? 0.032 : 0;
+
+      const targetSurf = Math.max(0.008, (0.014 + seaRatio * 0.048 + wideView * 0.020 + stormBoost) * pauseMul);
+      const targetBreeze = Math.max(0.004, (0.009 + treeRatio * 0.024 + wideView * 0.012 + stormBoost * 0.7) * pauseMul);
+      const targetRain = ((world.rain || inStorm) && simSpeed > 0) ? 0.055 : 0.0001;
+
+      ambNodes.surfGain.gain.setTargetAtTime(targetSurf, now, 0.28);
+      ambNodes.breezeGain.gain.setTargetAtTime(targetBreeze, now, 0.28);
+      ambNodes.rainGain.gain.setTargetAtTime(targetRain, now, 0.35);
+
+      const sn = typeof seasonOf === "function" ? seasonOf(world.time) : "spring";
+      const breezeHz = inStorm ? 760 : (sn === "winter" ? 680 : sn === "autumn" ? 590 : 490);
+      ambNodes.breezeFilter.frequency.setTargetAtTime(breezeHz, now, 0.4);
+    }
+
+    if (simSpeed <= 0) return;
+
+    const isNight = typeof isDaytime === "function" ? !isDaytime() : (world.timeOfDay > 0.8 || world.timeOfDay < 0.2);
+    const sn = typeof seasonOf === "function" ? seasonOf(world.time) : "spring";
+
+    if (simSpeed <= 20) {
+      _ecoTimer -= realDt;
+      if (_ecoTimer <= 0) {
+        _ecoTimer = 2.2 + Math.random() * 3.6;
+        const cx = camera.x || 0, cy = camera.y || 0;
+        if (world.rain) {
+          droplet({ freq: 540 + Math.random() * 280, vol: 0.055 });
+        } else if (!isNight) {
+          const flier = (typeof creatures !== "undefined") && creatures.find(c =>
+            !c.dead && (c.type === "crane" || c.type === "bird") && Math.hypot(c.x - cx, c.y - cy) < 18);
+          if (flier && Math.random() < 0.45) {
+            _playSeagullOrCrane(flier, flier.type === "crane");
+          } else if (typeof tileAt === "function" && typeof T !== "undefined") {
+            const jx = Math.round(cx + (Math.random() - 0.5) * 14);
+            const jy = Math.round(cy + (Math.random() - 0.5) * 12);
+            const tt = tileAt(jx, jy);
+            if (tt === T.TREE || tt === T.FRUIT || tt === T.BAMBOO || tt === T.GRASS) {
+              _playBirdTweet({ x: jx, y: jy });
+            }
+          }
+        } else if (sn !== "winter") {
+          const px = Math.round(cx + (Math.random() - 0.5) * 10);
+          const py = Math.round(cy + (Math.random() - 0.5) * 10);
+          if (world.ponds && world.ponds.has(px + "," + py) && Math.random() < 0.5) {
+            droplet({ freq: 390 + Math.random() * 140, vol: 0.06, pos: { x: px, y: py } });
+          } else {
+            _playNightCricket({ x: px, y: py });
+          }
+        }
+      }
+    }
+
+    if (simSpeed <= 10 && (camera.zoom || 1) >= 1.15) {
+      _foleyTimer -= realDt;
+      if (_foleyTimer <= 0) {
+        _foleyTimer = 1.25 + Math.random() * 1.85;
+        _sampleCloseUpFoley(camera.x || 0, camera.y || 0, isNight);
+      }
+    }
+
+    if (simSpeed <= 20) {
+      _motifTimer -= realDt;
+      if (_motifTimer <= 0) {
+        _motifTimer = 24 + Math.random() * 15;
+        _playAmbientPentatonicMotif(isNight, sn);
+      }
+    }
+  }
+
+  function setMuted(m) {
+    muted = !!m;
+    if (ctx && master) {
+      master.gain.setTargetAtTime(muted ? 0.0001 : 0.42, ctx.currentTime, 0.06);
+    }
+    return muted;
   }
 
   return {
     init,
     resume() { if (ctx && ctx.state === "suspended") ctx.resume(); },
     play,
-    toggle() { muted = !muted; return muted; },
+    tick,
+    setSimSpeed(spd) { simSpeed = Number(spd) || 0; },
+    toggle() { return setMuted(!muted); },
+    setMuted,
     isMuted: () => muted,
   };
 })();
 
-// 订阅逻辑层世界事件
-onEvent("build-done", () => sfx.play("build-done"));
-onEvent("farm-done", () => sfx.play("farm-done"));
-onEvent("birth", () => sfx.play("birth"));
-onEvent("expand", () => sfx.play("expand"));
-onEvent("feast", () => sfx.play("feast"));
-onEvent("famine", () => sfx.play("famine"));
-onEvent("settlement-up", () => sfx.play("settlement-up"));
-onEvent("discovery", () => sfx.play("discovery"));
-onEvent("era-up", () => sfx.play("era-up"));
-onEvent("trade-arrive", () => sfx.play("trade-arrive"));
+// 统一订阅逻辑层全部世界事件（含空间坐标透传）
+onEvent("build-done", m => sfx.play("build-done", m));
+onEvent("bridge-done", m => sfx.play("bridge-done", m));
+onEvent("farm-done", m => sfx.play("farm-done", m));
+onEvent("pond-done", m => sfx.play("pond-done", m));
+onEvent("birth", m => sfx.play("birth", m));
+onEvent("tame", m => sfx.play("tame", m));
+onEvent("ship-launch", m => sfx.play("ship-launch", m));
+onEvent("expand", m => sfx.play("expand", m));
+onEvent("feast", m => sfx.play("feast", m));
+onEvent("festival", m => sfx.play("festival", m));
+onEvent("famine", m => sfx.play("famine", m));
+onEvent("settlement-up", m => sfx.play("settlement-up", m));
+onEvent("discovery", m => sfx.play("discovery", m));
+onEvent("era-up", m => sfx.play("era-up", m));
+onEvent("trade-arrive", m => sfx.play("trade-arrive", m));
+onEvent("relic-found", m => sfx.play("relic", m));
+onEvent("mythic", m => sfx.play("mythic", m));
 onEvent("season-change", () => sfx.play("season-change"));
 onEvent("rain-start", () => sfx.play("rain-start"));
-onEvent("festival", () => sfx.play("festival"));
+onEvent("rainbow-start", () => sfx.play("sky-wonder", { kind: "rainbow" }));
+onEvent("aurora-start", () => sfx.play("sky-wonder", { kind: "aurora" }));
+onEvent("mirage-start", () => sfx.play("sky-wonder", { kind: "mirage" }));
+onEvent("meteor-start", () => sfx.play("sky-wonder", { kind: "meteor" }));
 
 
 "use strict";
@@ -16481,6 +17216,7 @@ function demoWelcome() {
   const speedBtns = {};
   function setSpeed(v) {
     speed = v;
+    if (typeof sfx.setSimSpeed === "function") sfx.setSimSpeed(v);
     for (const k in speedBtns) speedBtns[k].classList.toggle("active", +k === v);
   }
   ["pause", "s1", "s2", "s10", "s100", "s1000"].forEach(id => {
@@ -16512,12 +17248,14 @@ function demoWelcome() {
   if (goHomeBtn) goHomeBtn.addEventListener("click", flyHome);
 
   const sfxBtn = el("sfx-toggle");
+  function toggleSfxUi() {
+    ensureAudio();
+    const m = sfx.toggle();
+    if (sfxBtn) sfxBtn.textContent = m ? "音效:关" : "音效:开";
+    if (!m) sfx.play("select");
+  }
   if (sfxBtn) {
-    sfxBtn.addEventListener("click", () => {
-      const m = sfx.toggle();
-      sfxBtn.textContent = m ? "音效:关" : "音效:开";
-      if (!m) sfx.play("click");
-    });
+    sfxBtn.addEventListener("click", toggleSfxUi);
   }
 
   // ---- 启动模拟（每次开局随机生成一张新地图；测试用固定种子）----
@@ -16585,6 +17323,7 @@ function demoWelcome() {
       }
     }
 
+    if (typeof sfx.tick === "function") sfx.tick(realDt);
     // 高倍速下渲染隔帧（模拟照跑）
     renderFlip = !renderFlip;
     if (speed <= 100 || renderFlip) drawScene(ctx, CW, CH, selectedAgent, selectedCreature, visualTod, waveT);
@@ -16889,6 +17628,7 @@ function demoWelcome() {
       selectedCreature = null; selectedShip = null;
       selectedAgent = best;
       infoCd = 0;
+      sfx.play("select", best);
       showAgentPanel(best, e.clientX, e.clientY);
       return true;
     }
@@ -16901,6 +17641,7 @@ function demoWelcome() {
       selectedAgent = null; selectedCreature = null;
       selectedShip = bestS;
       infoCd = 0;
+      sfx.play("select", bestS);
       showShipPanel(bestS);
       return true;
     }
@@ -16914,11 +17655,13 @@ function demoWelcome() {
       selectedAgent = null; selectedShip = null;
       selectedCreature = bestC;
       infoCd = 0;
+      sfx.play("select", bestC);
       showCreaturePanel(bestC);
       return true;
     }
     selectedAgent = null; selectedCreature = null; selectedShip = null;
     followMode = false;
+    sfx.play("click");
     showTilePanel(tx, ty, e.clientX, e.clientY);
     return false;
   }
@@ -18215,6 +18958,7 @@ function demoWelcome() {
     const m = el(id);
     if (!m) return;
     m.classList.remove("hidden");
+    sfx.play("modal");
     if (id === "atlas-modal") {
       atlasCd = 0;
       renderAtlasNow();
@@ -18223,7 +18967,6 @@ function demoWelcome() {
       if (speed !== 0) setSpeed(0);
       demoRefreshMenu();
       if (!demoState) demoWelcome();
-      sfx.play("click");
     }
   }
   function closeModal(id) {
@@ -18370,6 +19113,10 @@ function demoWelcome() {
     }
     if (e.key === "m" || e.key === "M") {
       if (panelToggles["minimap-panel"]) panelToggles["minimap-panel"]();
+      return;
+    }
+    if (e.key === "s" || e.key === "S") {
+      toggleSfxUi();
       return;
     }
     if (e.key === "h" || e.key === "H" || e.key === "0") {

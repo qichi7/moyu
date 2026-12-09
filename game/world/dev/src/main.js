@@ -149,6 +149,7 @@
   const speedBtns = {};
   function setSpeed(v) {
     speed = v;
+    if (typeof sfx.setSimSpeed === "function") sfx.setSimSpeed(v);
     for (const k in speedBtns) speedBtns[k].classList.toggle("active", +k === v);
   }
   ["pause", "s1", "s2", "s10", "s100", "s1000"].forEach(id => {
@@ -180,12 +181,14 @@
   if (goHomeBtn) goHomeBtn.addEventListener("click", flyHome);
 
   const sfxBtn = el("sfx-toggle");
+  function toggleSfxUi() {
+    ensureAudio();
+    const m = sfx.toggle();
+    if (sfxBtn) sfxBtn.textContent = m ? "音效:关" : "音效:开";
+    if (!m) sfx.play("select");
+  }
   if (sfxBtn) {
-    sfxBtn.addEventListener("click", () => {
-      const m = sfx.toggle();
-      sfxBtn.textContent = m ? "音效:关" : "音效:开";
-      if (!m) sfx.play("click");
-    });
+    sfxBtn.addEventListener("click", toggleSfxUi);
   }
 
   // ---- 启动模拟（每次开局随机生成一张新地图；测试用固定种子）----
@@ -253,6 +256,7 @@
       }
     }
 
+    if (typeof sfx.tick === "function") sfx.tick(realDt);
     // 高倍速下渲染隔帧（模拟照跑）
     renderFlip = !renderFlip;
     if (speed <= 100 || renderFlip) drawScene(ctx, CW, CH, selectedAgent, selectedCreature, visualTod, waveT);
@@ -557,6 +561,7 @@
       selectedCreature = null; selectedShip = null;
       selectedAgent = best;
       infoCd = 0;
+      sfx.play("select", best);
       showAgentPanel(best, e.clientX, e.clientY);
       return true;
     }
@@ -569,6 +574,7 @@
       selectedAgent = null; selectedCreature = null;
       selectedShip = bestS;
       infoCd = 0;
+      sfx.play("select", bestS);
       showShipPanel(bestS);
       return true;
     }
@@ -582,11 +588,13 @@
       selectedAgent = null; selectedShip = null;
       selectedCreature = bestC;
       infoCd = 0;
+      sfx.play("select", bestC);
       showCreaturePanel(bestC);
       return true;
     }
     selectedAgent = null; selectedCreature = null; selectedShip = null;
     followMode = false;
+    sfx.play("click");
     showTilePanel(tx, ty, e.clientX, e.clientY);
     return false;
   }
@@ -1883,6 +1891,7 @@
     const m = el(id);
     if (!m) return;
     m.classList.remove("hidden");
+    sfx.play("modal");
     if (id === "atlas-modal") {
       atlasCd = 0;
       renderAtlasNow();
@@ -1891,7 +1900,6 @@
       if (speed !== 0) setSpeed(0);
       demoRefreshMenu();
       if (!demoState) demoWelcome();
-      sfx.play("click");
     }
   }
   function closeModal(id) {
@@ -2038,6 +2046,10 @@
     }
     if (e.key === "m" || e.key === "M") {
       if (panelToggles["minimap-panel"]) panelToggles["minimap-panel"]();
+      return;
+    }
+    if (e.key === "s" || e.key === "S") {
+      toggleSfxUi();
       return;
     }
     if (e.key === "h" || e.key === "H" || e.key === "0") {

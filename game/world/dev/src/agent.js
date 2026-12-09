@@ -1442,6 +1442,7 @@ class Agent {
     this.voyaging = true;
     this.task = null;
     logMsg(`${this.name} 驾着小渔船出海捕鱼了。`);
+    emit("ship-launch", { x: water.x, y: water.y });
     return true;
   }
 
@@ -1486,6 +1487,7 @@ class Agent {
     this.voyaging = true;
     this.task = null;
     logMsg(`航海家 ${this.name} 从码头扬帆出海，驶向未知的海域。`);
+    emit("ship-launch", { x: water.x, y: water.y });
   }
 
   // 探索延伸一腿：从小人当前位置贴身向前点亮（斑块最小内切半径必覆盖脚下格），然后走向点亮区

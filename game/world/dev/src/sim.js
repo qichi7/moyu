@@ -1008,7 +1008,7 @@ function plannerTick() {
       });
       baby.age = 0;   // 新生儿从 0 岁长大（1 游戏年 = 1 岁）
       logThrottled(`新生命降临${mother ? `（${mother.name}${father ? " 与 " + father.name + " 之家" : "家"} · 第 ${babyGen} 代）` : ""}，人口达到 ${pop + 1}。`, 8);
-      emit("birth");
+      emit("birth", { x: baby.x, y: baby.y });
     }
   }
 
@@ -1122,7 +1122,7 @@ function plannerTick() {
       s.level = lv;
       const title = ["定居点", "村庄", "城镇", "城市"][lv];
       logMsg(`「${s.name}」繁荣兴盛，升级为${title}。`);
-      emit("settlement-up");
+      emit("settlement-up", { x: s.x, y: s.y, level: lv });
       if (lv >= 2) {
         // 城邦时代：划定功能区（农业区/居住区/市中心），后续选址向对应分区倾斜
         const a = rand() * Math.PI * 2;
@@ -1182,7 +1182,7 @@ function eraCheck(pop) {
     world.era = target;
     logMsg(`文明迈入新的纪元——${ERAS[target].name}！`);
     if (typeof recordEpic === "function") recordEpic("era_" + target, "👑", `迈入${ERAS[target].name}`, `群岛聚落欣欣向荣，正式跨入${ERAS[target].name}。`, world.store.x, world.store.y);
-    emit("era-up");
+    emit("era-up", { x: world.store.x, y: world.store.y, era: target });
   }
 }
 // 城内筑路：聚落辖区内的房/田沿直线铺路到粮仓（每格消耗 1 石材，石材不足则停工）
@@ -1320,6 +1320,7 @@ function weatherTick(dt) {
     // 纪事播报：三文案 hash 轮换（不耗 rand 流；约每 2~4 游戏夜一颗，一年 3~6 条不刷屏）
     const _meteorMsgs = ["一颗流星划过夜空。", "流星拖着长尾坠向海平线。", "有人对着流星许了愿。"];
     logMsg(_meteorMsgs[(hash2(world.meteor.t0, 911) * 3) | 0]);
+    emit("meteor-start");
   }
   // 台风：偶起于主仓 40~90 格外的深海格（方向随机单位向量，寿命 60~120 秒）
   if (!world.storm && rand() < SIM.TYPHOON_CHANCE) {

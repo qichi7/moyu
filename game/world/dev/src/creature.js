@@ -356,6 +356,7 @@ class Creature {
           // 驯化的喜悦（v0.5.0）：驯服者心情大涨（独角兽 25 / 狗 15，meta.tameJoy 定义）
           tamer.mood = Math.min(100, (tamer.mood || 0) + (CREATURE_META[this.type].tameJoy || SIM.MOOD_TAME_BONUS || 15));
           logThrottled(`${tamer.name} 驯服了一条${CREATURE_META[this.type].name}，它认定他为主人。`, 15);
+          emit("tame", { x: this.x, y: this.y, type: this.type });
         }
       }
       return;
@@ -729,6 +730,7 @@ function mythicEcologyTick() {
       const ref = world.settlements[(sec / 150 | 0) % Math.max(1, world.settlements.length)] || world.store;
       spawnCreature(ref.x + 6, ref.y - 6, "azure_dragon");
       logMsg("祥云缭绕，东海青龙凌空掠过群岛天际，行云布雨泽被田畴！");
+      emit("mythic", { x: ref.x + 6, y: ref.y - 6, type: "azure_dragon" });
     } else if (countOf("kunpeng") < capOf("kunpeng") && roll < 0.68) {
       for (let tr = 0; tr < 40; tr++) {
         const ang = hash2(sec + tr, 4513) * Math.PI * 2;
@@ -738,6 +740,7 @@ function mythicEcologyTick() {
         if (tileAt(tx, ty) === T.DEEP) {
           spawnCreature(tx, ty, "kunpeng");
           logMsg("远洋波涌如星海，北冥神兽鲲鹏浮现深海，翼展激起万里顺风！");
+          emit("mythic", { x: tx, y: ty, type: "kunpeng" });
           break;
         }
       }
@@ -747,6 +750,7 @@ function mythicEcologyTick() {
       if (s) {
         spawnCreature(s.x, s.y, "qilin");
         logMsg("紫气东来，瑞兽麒麟降临草甸，所行之处百草生辉、民心安宁！");
+        emit("mythic", { x: s.x, y: s.y, type: "qilin" });
       }
     }
   }

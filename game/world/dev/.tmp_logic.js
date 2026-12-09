@@ -16,7 +16,7 @@ function emit(name, data) {
 
 "use strict";
 // ============ 全局配置 ============
-const BUILD_ID = "v0.19.1";
+const BUILD_ID = "v0.19.2";
 
 // tile 类型
 const T = {
@@ -2614,7 +2614,7 @@ function syncBridgeProgress(bridgeKey, reachedEnd) {
     br.builtAt = br.builtAt || world.time;
     logMsg(`长虹卧波！「${br.fromName || "此岸"}」与「${br.toName || "彼岸"}」跨海大桥全线合龙贯通，两岛自此陆路相连！`);
     if (typeof recordEpic === "function") recordEpic("first_bridge", "🌉", "首座跨海大桥合龙", `「${br.fromName || "此岸"}」与「${br.toName || "彼岸"}」飞桥贯通沧海。`, br.fromX, br.fromY);
-    emit("build-done");
+    emit("bridge-done", { x: br.fromX, y: br.fromY });
   }
 }
 
@@ -2719,7 +2719,7 @@ function tasksFinish(t, agent, was) {
       const floors = t.floors || (s ? (s.level >= 3 ? 3 : s.level >= 2 ? 2 : 1) : 1);
       world.houses.push({ x: t.x, y: t.y, floors });
       logMsg(`新居落成（${world.houses.length} 座房屋）。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y });
       break;
     }
     case "FARM": {
@@ -2727,7 +2727,7 @@ function tasksFinish(t, agent, was) {
       // crop 透传（"coffee"|undefined，undefined=普通粮田——消费方须容错缺省）
       world.farms.push({ x: t.x, y: t.y, grow: randRange(0, SIM.FARM_MATURITY * 0.5), crop: t.crop });
       logMsg(`开垦新农田（共 ${world.farms.length} 块）。`);
-      emit("farm-done");
+      emit("farm-done", { x: t.x, y: t.y });
       break;
     }
     case "DIG": {
@@ -2850,60 +2850,71 @@ function tasksFinish(t, agent, was) {
       }
       world.pastures.push({ x: t.x, y: t.y });
       logMsg(`新的牧场建成了，围栏圈地留了道门——牲畜偶尔会自己出门溜达。`);
+      emit("farm-done", { x: t.x, y: t.y });
       break;
     }
     case "QUARRY": {
       setTile(t.x, t.y, T.QUARRY);
       world.quarries.push({ x: t.x, y: t.y });
       logMsg(`采石场在洞穴旁建成，石材将源源不断。`);
+      emit("build-done", { x: t.x, y: t.y });
       break;
     }
     case "SANDPIT": {
       setTile(t.x, t.y, T.SANDPIT);
       world.sandpits.push({ x: t.x, y: t.y });
       logMsg(`河滩沙场开工，沙土供给稳定了。`);
+      emit("build-done", { x: t.x, y: t.y });
       break;
     }
     case "DOCK": {
       setTile(t.x, t.y, T.DOCK);
       world.docks.push({ x: t.x, y: t.y });
       logMsg(`码头建成，航海家们开始筹划远航。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "WELL": {
       // 水井落成（tile 常量由 config 契约提供，falsy 容错防集成期半成品崩溃）
       if (T.WELL !== undefined) setTile(t.x, t.y, T.WELL);
       logMsg(`水井落成，清冽的井水近在眼前。`);
+      emit("build-done", { x: t.x, y: t.y });
       break;
     }
     case "BREWERY": {
       if (T.BREWERY !== undefined) setTile(t.x, t.y, T.BREWERY);
       logMsg(`酒坊落成，粮谷将在这里酿成醉人的麦酒。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "PRESS": {
       if (T.PRESS !== undefined) setTile(t.x, t.y, T.PRESS);
       logMsg(`压榨坊落成，鲜果将在这里榨成清甜的果汁。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "ROASTERY": {
       if (T.ROASTERY !== undefined) setTile(t.x, t.y, T.ROASTERY);
       logMsg(`烘焙坊落成，咖啡豆的焦香将唤醒小镇的清晨。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "GAZEBO": {
       setTile(t.x, t.y, T.PAVILION);
       logMsg(`凉亭落成，路过的居民可以在此歇脚乘凉。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "THEATER": {
       setTile(t.x, t.y, T.THEATER);
       logMsg(`戏台搭好了，锣鼓一响全城都热闹。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "ARENA": {
       setTile(t.x, t.y, T.ARENA);
       logMsg(`斗兽场建成，勇者们有了展示胆识的舞台。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "PARK": {
@@ -2918,43 +2929,46 @@ function tasksFinish(t, agent, was) {
       setTile(t.gx, t.gy, T.PARK_GATE);
       world.parks.push({ x: t.gx, y: t.gy, x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, water: !!t.water });
       logMsg(`游乐园开园了！摩天轮与旋转木马即将立起，全城都盼着开玩。`);
-      emit("build-done");
+      emit("build-done", { x: t.gx, y: t.gy, wonder: true });
       break;
     }
     case "FERRIS": {
       setTile(t.x, t.y, T.FERRIS);
       logMsg(`摩天轮立起来了，坐在最高格能看到整片群岛。`);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "CAROUSEL": {
       setTile(t.x, t.y, T.CAROUSEL);
       logThrottled(`旋转木马转起来了，音乐盒的旋律飘出很远。`, 30);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "COASTER": {
       setTile(t.x, t.y, T.COASTER);
       logThrottled(`过山车铺完了最后一截轨道，尖叫声即将响彻园区。`, 30);
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "BONFIRE": {
       setTile(t.x, t.y, T.BONFIRE);
       if (!world.bonfires.some(b => b.x === t.x && b.y === t.y)) world.bonfires.push({ x: t.x, y: t.y });
       logMsg(`篝火广场燃起温暖的火光，夜晚归来的居民有了围炉夜话的去处。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "LIGHTHOUSE": {
       setTile(t.x, t.y, T.LIGHTHOUSE);
       if (!world.lighthouses.some(b => b.x === t.x && b.y === t.y)) world.lighthouses.push({ x: t.x, y: t.y });
       logMsg(`海岸灯塔高耸入云，旋转的光束为近海船队照亮航道！`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "WINDMILL": {
       setTile(t.x, t.y, T.WINDMILL);
       if (!world.windmills.some(b => b.x === t.x && b.y === t.y)) world.windmills.push({ x: t.x, y: t.y });
       logMsg(`风车磨坊迎风转动，周边的农田灌溉与碾谷效率大幅提升。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "OBSERVATORY": {
@@ -2962,7 +2976,7 @@ function tasksFinish(t, agent, was) {
       if (!world.observatories.some(b => b.x === t.x && b.y === t.y)) world.observatories.push({ x: t.x, y: t.y });
       logMsg(`奇观「星象台」落成！居民仰望群星，探险视野与观星喜悦迈入新境界。`);
       if (typeof recordEpic === "function") recordEpic("first_obs", "🔭", "奇观星象台落成", "群岛仰望星空，探险视野与天象感悟迈入新境。", t.x, t.y);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "ACADEMY": {
@@ -2970,7 +2984,7 @@ function tasksFinish(t, agent, was) {
       if (!world.academies.some(b => b.x === t.x && b.y === t.y)) world.academies.push({ x: t.x, y: t.y });
       const sc = ownerSettle(t.x, t.y);
       logMsg(`书声琅琅！「${sc ? sc.name : "城邦"}」建成学堂，百工技艺与少年启蒙皆获传承。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "MONUMENT": {
@@ -2986,7 +3000,7 @@ function tasksFinish(t, agent, was) {
         world.monuments.push({ x: t.x, y: t.y, city: cname, title, builtAt: world.time });
       }
       logMsg(`${title}巍然耸立，铭刻先民筚路蓝缕之功！`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "MARKET": {
@@ -2999,7 +3013,7 @@ function tasksFinish(t, agent, was) {
       }
       logMsg(`市列珠玑！「${cname}」建成四海奇珍市集，商贾云集、百货互通有无！`);
       if (typeof recordEpic === "function") recordEpic("first_market", "🏮", "四海奇珍市集开市", `「${cname}」建立首座奇珍市集，城际商贸愈发繁盛。`, t.x, t.y);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "MUSEUM": {
@@ -3018,7 +3032,7 @@ function tasksFinish(t, agent, was) {
         ? `鎏金飞檐！「${cname}」建成文明藏品阁，先期出土的 ${newlyHoused} 件上古奇珍正式入阁奉藏，福祉泽被全境！`
         : `鎏金飞檐！「${cname}」落成文明藏品阁，静候探险家自远洋与深山迎回上古遗珍。`);
       if (typeof recordEpic === "function") recordEpic("first_museum", "🏛", "文明藏品阁落成", `「${cname}」立起鎏金重檐藏品阁，奉藏千古遗珍。`, t.x, t.y);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "SURVEY": {
@@ -3094,6 +3108,7 @@ function tasksFinish(t, agent, was) {
           if (sp && liveM < capM) {
             spawnCreature(sp.x, sp.y, mk);
             logMsg(`考古奇遇！「${ruin.name}」古祭坛霞光共鸣，引来瑞兽${CREATURE_META[mk] ? CREATURE_META[mk].name : mk}降临秘境！`);
+            emit("mythic", { x: sp.x, y: sp.y, type: mk });
           } else {
             if (agent) { agent.mood = 100; agent.skill = Math.min(1, (agent.skill || 0) + 0.16); }
             logMsg(`考古奇遇！${aname} 拓印「${ruin.name}」残卷星图，满怀喜悦而归。`);
@@ -3108,7 +3123,7 @@ function tasksFinish(t, agent, was) {
       if (!world.hotsprings.some(b => b.x === t.x && b.y === t.y)) world.hotsprings.push({ x: t.x, y: t.y });
       const sc = ownerSettle(t.x, t.y);
       logMsg(`汤泉氤氲！「${sc ? sc.name : "山麓"}」开辟出山麓露天温泉，居民疲乏与冬寒自此有处消解。`);
-      emit("build-done");
+      emit("build-done", { x: t.x, y: t.y, wonder: true });
       break;
     }
     case "FETCH_WATER": {
@@ -3138,6 +3153,7 @@ function tasksFinish(t, agent, was) {
       world.ponds.add(t.x + "," + t.y);
       _lastPond = { x: t.x, y: t.y };   // 连击记忆：下一个塘默认贴着这个挖
       logThrottled("居民挖出了新的水塘，水波在塘里荡开。", 30);
+      emit("pond-done", { x: t.x, y: t.y });
       break;
     }
     case "SHOAL": {
@@ -3554,6 +3570,7 @@ class Creature {
           // 驯化的喜悦（v0.5.0）：驯服者心情大涨（独角兽 25 / 狗 15，meta.tameJoy 定义）
           tamer.mood = Math.min(100, (tamer.mood || 0) + (CREATURE_META[this.type].tameJoy || SIM.MOOD_TAME_BONUS || 15));
           logThrottled(`${tamer.name} 驯服了一条${CREATURE_META[this.type].name}，它认定他为主人。`, 15);
+          emit("tame", { x: this.x, y: this.y, type: this.type });
         }
       }
       return;
@@ -3927,6 +3944,7 @@ function mythicEcologyTick() {
       const ref = world.settlements[(sec / 150 | 0) % Math.max(1, world.settlements.length)] || world.store;
       spawnCreature(ref.x + 6, ref.y - 6, "azure_dragon");
       logMsg("祥云缭绕，东海青龙凌空掠过群岛天际，行云布雨泽被田畴！");
+      emit("mythic", { x: ref.x + 6, y: ref.y - 6, type: "azure_dragon" });
     } else if (countOf("kunpeng") < capOf("kunpeng") && roll < 0.68) {
       for (let tr = 0; tr < 40; tr++) {
         const ang = hash2(sec + tr, 4513) * Math.PI * 2;
@@ -3936,6 +3954,7 @@ function mythicEcologyTick() {
         if (tileAt(tx, ty) === T.DEEP) {
           spawnCreature(tx, ty, "kunpeng");
           logMsg("远洋波涌如星海，北冥神兽鲲鹏浮现深海，翼展激起万里顺风！");
+          emit("mythic", { x: tx, y: ty, type: "kunpeng" });
           break;
         }
       }
@@ -3945,6 +3964,7 @@ function mythicEcologyTick() {
       if (s) {
         spawnCreature(s.x, s.y, "qilin");
         logMsg("紫气东来，瑞兽麒麟降临草甸，所行之处百草生辉、民心安宁！");
+        emit("mythic", { x: s.x, y: s.y, type: "qilin" });
       }
     }
   }
@@ -5400,6 +5420,7 @@ class Agent {
     this.voyaging = true;
     this.task = null;
     logMsg(`${this.name} 驾着小渔船出海捕鱼了。`);
+    emit("ship-launch", { x: water.x, y: water.y });
     return true;
   }
 
@@ -5444,6 +5465,7 @@ class Agent {
     this.voyaging = true;
     this.task = null;
     logMsg(`航海家 ${this.name} 从码头扬帆出海，驶向未知的海域。`);
+    emit("ship-launch", { x: water.x, y: water.y });
   }
 
   // 探索延伸一腿：从小人当前位置贴身向前点亮（斑块最小内切半径必覆盖脚下格），然后走向点亮区
@@ -6936,7 +6958,7 @@ function plannerTick() {
       });
       baby.age = 0;   // 新生儿从 0 岁长大（1 游戏年 = 1 岁）
       logThrottled(`新生命降临${mother ? `（${mother.name}${father ? " 与 " + father.name + " 之家" : "家"} · 第 ${babyGen} 代）` : ""}，人口达到 ${pop + 1}。`, 8);
-      emit("birth");
+      emit("birth", { x: baby.x, y: baby.y });
     }
   }
 
@@ -7050,7 +7072,7 @@ function plannerTick() {
       s.level = lv;
       const title = ["定居点", "村庄", "城镇", "城市"][lv];
       logMsg(`「${s.name}」繁荣兴盛，升级为${title}。`);
-      emit("settlement-up");
+      emit("settlement-up", { x: s.x, y: s.y, level: lv });
       if (lv >= 2) {
         // 城邦时代：划定功能区（农业区/居住区/市中心），后续选址向对应分区倾斜
         const a = rand() * Math.PI * 2;
@@ -7110,7 +7132,7 @@ function eraCheck(pop) {
     world.era = target;
     logMsg(`文明迈入新的纪元——${ERAS[target].name}！`);
     if (typeof recordEpic === "function") recordEpic("era_" + target, "👑", `迈入${ERAS[target].name}`, `群岛聚落欣欣向荣，正式跨入${ERAS[target].name}。`, world.store.x, world.store.y);
-    emit("era-up");
+    emit("era-up", { x: world.store.x, y: world.store.y, era: target });
   }
 }
 // 城内筑路：聚落辖区内的房/田沿直线铺路到粮仓（每格消耗 1 石材，石材不足则停工）
@@ -7248,6 +7270,7 @@ function weatherTick(dt) {
     // 纪事播报：三文案 hash 轮换（不耗 rand 流；约每 2~4 游戏夜一颗，一年 3~6 条不刷屏）
     const _meteorMsgs = ["一颗流星划过夜空。", "流星拖着长尾坠向海平线。", "有人对着流星许了愿。"];
     logMsg(_meteorMsgs[(hash2(world.meteor.t0, 911) * 3) | 0]);
+    emit("meteor-start");
   }
   // 台风：偶起于主仓 40~90 格外的深海格（方向随机单位向量，寿命 60~120 秒）
   if (!world.storm && rand() < SIM.TYPHOON_CHANCE) {
