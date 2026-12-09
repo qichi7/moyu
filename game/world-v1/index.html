@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>小世界 · v1.0.4</title>
+<title>小世界 · v1.1.0</title>
 <style>
   :root {
     --glass-bg: rgba(13, 21, 35, 0.76);
@@ -230,7 +230,7 @@
   <header id="topbar" class="hud-card">
     <div class="brand-wrap">
       <span class="brand-title">🏝 小世界</span>
-      <span id="btn-ver" class="ver-badge" title="查看 v1.0.4 无格生境更新日志">v1.0.4</span>
+      <span id="btn-ver" class="ver-badge" title="查看 v1.1.0 无格生境更新日志">v1.1.0</span>
       <span class="gridless-tag">无格生境</span>
     </div>
 
@@ -368,10 +368,15 @@
   <div id="ver-modal" class="modal-mask">
     <div class="modal-box">
       <div class="modal-hd">
-        <h3>✨ 版本纪要 · v1.0.4「无格生境」</h3>
+        <h3>✨ 版本纪要 · v1.1.0「无格生境」</h3>
         <button class="btn" data-close="ver-modal">✕</button>
       </div>
       <div style="line-height:1.7;color:var(--text-main);display:flex;flex-direction:column;gap:8px">
+        <p><b>v1.1.0 万象灵韵 · 全景精绘（人物、生灵、植被与建筑动态形象全面升级）</b></p>
+        <p>1. <b>居民四相步态、神情与丰富生活动作</b>：升级四帧丝滑行走/奔跑、20×26 四相奔腾披风骑手，新增温泉沐浴、执卷研读、欢庆舞袖、拱手寒暄、俯身抚宠、单筒望远勘古与挎篮镰割 7 类精细姿态及自然眨眼/欢笑/浴巾头帕神情，配齐弯弧渔竿浮漂、飞屑火星、爱心气泡与音符微特效。</p>
+        <p>2. <b>33 种生灵六帧生物力学动画</b>：全物种支持三视图 6 帧动态（四足对角小跑、玉兔腾跃、企鹅摇摆、金蟹横行、游鱼海兽正弦行波推进，以及驻足低头啮草、食铁兽捧青竹咀嚼、犬狐摇尾、蓝鲸喷泉水柱与山海瑞兽流光星芒）。</p>
+        <p>3. <b>多树种四季随风摇曳植被与生态景致</b>：24×28 高精樟榕古木、云岭苍松、烟波垂柳、春樱花海与秋染丹枫随风三帧轻摆并飘落花叶，升级五竿修竹春笋、硕果林、灵芝苔木、八瓣月光宝莲、24×24 多面体苔岩与矿灯铁轨晶脉矿洞，池塘与田畴点缀香蒲苇丛、点水蜻蜓与翩跹彩蝶。</p>
+        <p>4. <b>24×38 飞檐民居、双桅大帆船与全动态奇观地标</b>：升级三变体飞檐筒瓦花窗民居（袅袅炊烟、檐角灯笼、冬日冰凌雪盖）与重檐鎏金主粮仓、系泊摇曳小舟码头及双桅鼓风远洋帆船；摩天轮自转辐条与垂挂彩舱、旋转木马奔腾起伏、过山车飞驰、星象台旋转浑天仪、古戏台水袖伶人及工坊汤泉蒸汽全动态呈现。</p>
         <p><b>v1.0.4 全链路模拟、航海、寻路、存档与交互健壮性精修</b></p>
         <p>1. <b>模拟与航海物理修复</b>：修复港口疏浚误挖码头陆地、城际海贸商船横穿内陆旱地行舟、高倍速后点「新世界/读档」导致繁衍冻结、悬空外岛任务阻塞建设队列以及工匠寿终泄漏工位等核心问题。</p>
         <p>2. <b>多跳跨海联桥寻路与边界碰撞修复</b>：扩展谐波半岛归属包络并支持 A↔B↔C 多跳跨海拱桥连续导航，未合龙拱桥限制至实建桥面并同步施工进度，修复居民避障踏入水域、多边形质心包围半径偏移及孤立道路死点残留。</p>
@@ -416,10 +421,10 @@ function emit(name, data) {
 
 
 "use strict";
-// ============ 小世界 v1.0.4 · 无格生境（纯连续空间无网格配置与核心类型表） ============
+// ============ 小世界 v1.1.0 · 无格生境（纯连续空间无网格配置与核心类型表） ============
 // 注意：v1.x 彻底废除 tile 方形网格——T 枚举仅作为 sprites.js 程序化像素精灵图集的造型标识符复用。
 
-const BUILD_ID = "v1.0.4";
+const BUILD_ID = "v1.1.0";
 
 const T = {
   VOID: 0, DEEP: 1, WATER: 2, SAND: 3, GRASS: 4, TREE: 5,
@@ -2596,7 +2601,7 @@ class Creature {
   update(dt) {
     if (this.dead) return;
     const meta = CREATURE_META[this.type] || CREATURE_META.deer;
-    this.phase += dt * 2.2;
+    this.phase += dt * (this.moving || meta.flier ? 4.4 : 2.1);
     this.age += dt / (SIM.DAY_LEN * SIM.YEAR_DAYS);
 
     if (this.riddenBy) {
@@ -2606,6 +2611,7 @@ class Creature {
         this.x = this.riddenBy.x;
         this.y = this.riddenBy.y;
         this.face = this.riddenBy.face;
+        this.moving = this.riddenBy.state === "walk";
         return;
       }
     }
@@ -2617,6 +2623,7 @@ class Creature {
         const d = Math.hypot(ow.x - this.x, ow.y - this.y);
         if (d > 2.6) {
           this.target = { x: ow.x + (hash2(this.id, (world.time | 0)) - 0.5) * 1.6, y: ow.y + 0.8 };
+          this.grazeT = 0;
         }
       }
     }
@@ -2631,6 +2638,13 @@ class Creature {
       }
     }
 
+    // 陆生/岸栖生灵抵达后自然驻足低头啮草、嚼竹、摇尾或理羽，而非永不停歇机械折返
+    if (this.grazeT > 0 && !meta.flier && meta.habitat !== "deep") {
+      this.grazeT -= dt;
+      this.moving = false;
+      return;
+    }
+
     this.moveCd -= dt;
     if (this.moveCd <= 0 || !this.target) {
       this.moveCd = 2.4 + rand() * 4.2;
@@ -2638,7 +2652,6 @@ class Creature {
         const ps = world.pastures.find(p => p.id === this.pastureId);
         if (ps) {
           const distCenter = Math.hypot(this.x - ps.cx, this.y - ps.cy);
-          // 牧场多边形圈养与经由牧门出栏散养
           if (distCenter > ps.maxR + 4.5) {
             this.target = { x: ps.gatePos.x, y: ps.gatePos.y };
           } else if (rand() < 0.25) {
@@ -2669,6 +2682,8 @@ class Creature {
       const dist = Math.hypot(dx, dy);
       if (dist < 0.35) {
         this.target = null;
+        this.moving = false;
+        if (!meta.flier && meta.habitat !== "deep") this.grazeT = 1.5 + rand() * 2.1;
       } else {
         const spd = (meta.speed || 0.9) * dt;
         const nx = this.x + (dx / dist) * Math.min(dist, spd);
@@ -2677,11 +2692,15 @@ class Creature {
         if (checkHab) {
           this.x = nx;
           this.y = ny;
+          this.moving = true;
           faceTurn(this, dx, dy, dt);
         } else {
           this.target = null;
+          this.moving = false;
         }
       }
+    } else {
+      this.moving = false;
     }
   }
 }
@@ -2825,7 +2844,7 @@ class Agent {
     if (this.dead) return;
     if (this.state === "voyage") return;
 
-    this.phase += dt * (this.state === "walk" ? 3.2 : 1.8);
+    this.phase += dt * (this.state === "walk" ? (this.coffeeT > 0 ? 5.6 : 4.2) : 2.5);
     this.age += dt / (SIM.DAY_LEN * SIM.YEAR_DAYS);
     if (this.age > 82 && rand() < dt * 0.004) {
       this.die("寿终正寝");
@@ -2876,6 +2895,7 @@ class Agent {
       this.actionT -= dt;
       if (this.actionT <= 0) {
         this.state = "idle";
+        this.actKind = "";
         if (this.onArrive) { const fn = this.onArrive; this.onArrive = null; fn(); }
       }
       return;
@@ -3169,18 +3189,21 @@ class Agent {
       return;
     }
 
-    // 5. 闲暇游乐与巡游散心（泡山麓温泉、逛四海市集、瞻仰藏品阁、畅玩摩天轮旋转木马；仅选陆路/桥路连通处）
-    if (this.mood < 52 && rand() < 0.45) {
+    // 5. 闲暇游乐与巡游散心（泡山麓温泉、研读经卷、瞻仰藏品阁、观戏欢舞、畅玩游乐园；仅选陆路/桥路连通处）
+    if ((this.mood < 58 || world.festival) && rand() < (world.festival ? 0.58 : 0.45)) {
       const funSpots = world.buildings.filter(b =>
-        (b.type === "hotspring" || b.type === "market" || b.type === "museum" ||
-         b.type === "ferris" || b.type === "carousel" || b.type === "theater" || b.type === "pavilion") &&
+        (b.type === "hotspring" || b.type === "market" || b.type === "museum" || b.type === "academy" ||
+         b.type === "ferris" || b.type === "carousel" || b.type === "theater" || b.type === "pavilion" || b.type === "bonfire") &&
         arePointsLandConnected(this.x, this.y, b.x, b.y)
       );
       if (funSpots.length > 0) {
         const sp = funSpots[randInt(0, funSpots.length - 1)];
         if (this.goTo(sp.x, sp.y, () => {
           this.state = "play";
-          this.actionT = 2.6;
+          this.actKind = sp.type === "hotspring" ? "bathe"
+            : (sp.type === "academy" || sp.type === "museum") ? "read"
+            : (sp.type === "pavilion" || sp.type === "market") ? "chat" : "cheer";
+          this.actionT = sp.type === "hotspring" ? 3.2 : 2.8;
           this.mood = Math.min(100, this.mood + (sp.type === "ferris" || sp.type === "carousel" ? 30 : 22));
           this.cheerT = 160;
         })) return;
@@ -3232,11 +3255,42 @@ class Agent {
       const ex = this.x + Math.cos(ang) * dist, ey = this.y + Math.sin(ang) * dist;
       if (isWalkablePoint(ex, ey) && canWalkSegment(this.x, this.y, ex, ey) && this.goTo(ex, ey, () => {
         revealLens(this.x, this.y, 15 + (hasHousedRelic("reveal") ? 3 : 0));
-        this.state = "idle";
+        this.state = "play";
+        this.actKind = "survey";
+        this.actionT = 1.8;
       })) return;
     }
 
-    // 8. 闲庭信步：沿自由草甸与曲街轻量视线漫步
+    // 8. 邻里寒暄、抚慰灵宠、执卷赏景或沿芳草曲街闲庭信步
+    if (this.friendNear && rand() < 0.34) {
+      this.state = "play";
+      this.actKind = "chat";
+      this.actionT = 2.1;
+      this.mood = Math.min(100, this.mood + 6);
+      return;
+    }
+    const nearPet = creatures.find(c => !c.dead && c.tamed && Math.hypot(c.x - this.x, c.y - this.y) <= 2.2);
+    if (nearPet && rand() < 0.30) {
+      this.face = nearPet.x >= this.x ? "right" : "left";
+      this.state = "play";
+      this.actKind = "pet";
+      this.actionT = 2.0;
+      this.mood = Math.min(100, this.mood + 8);
+      return;
+    }
+    if (this.academyNear && rand() < 0.28) {
+      this.state = "play";
+      this.actKind = "read";
+      this.actionT = 2.4;
+      return;
+    }
+    if (world.festival && rand() < 0.38) {
+      this.state = "play";
+      this.actKind = "cheer";
+      this.actionT = 2.4;
+      return;
+    }
+
     const base = st || { x: this.x, y: this.y };
     for (let tr = 0; tr < 4; tr++) {
       const ang = rand() * Math.PI * 2;
@@ -5495,66 +5549,145 @@ function bakeFruit(v, bright, stock) {
   return cv;
 }
 
-// ---- 房屋：楼层(1-3) × 石砌 × 粮仓 × 夜间亮窗（16×28，暖绘木筋粉墙与陶瓦斜顶，v0.11.0）----
-function houseSprite(floors, stone, granary, lit) {
-  return sprGet(`h${floors}_${stone ? 1 : 0}${granary ? 1 : 0}${lit ? 1 : 0}`, () => {
-    const H = 28;
-    const { cv, g } = sprCtx(SPR, H);
-    const wallCol = stone ? "#d6dde6" : "#f5ebd6";
-    const wallDark = stone ? "#aeb8c6" : "#dac9a8";
-    const frameCol = stone ? "#7b8798" : "#7a502e";
-    const roofCol = granary ? "#dfa234" : (stone ? "#48607c" : "#c95436");
-    const roofLit = shade(roofCol, 1.18);
-    const roofDark = shade(roofCol, 0.76);
-    const wallTop = floors >= 3 ? 6 : floors >= 2 ? 10 : 14;
+// ---- 房屋（v1.1.0 24×38 高精重绘）：飞檐筒瓦、雕花格栅窗、檐角红灯笼、窗台花圃、柴垛水桶与重檐鎏金主粮仓 ----
+function houseSprite(floors, stone, granary, lit, variant) {
+  const vv = (variant || 0) % 3;
+  return sprGet(`h24_${floors}_${stone ? 1 : 0}${granary ? 1 : 0}${lit ? 1 : 0}_${vv}`, () => {
+    const W = 24, H = 38;
+    const { cv, g } = sprCtx(W, H);
+    const wallCol = stone ? "#d9e0ea" : (vv === 1 ? "#f7efe0" : "#f4ead2");
+    const wallMid = stone ? "#c2ccd9" : "#e5d6b8";
+    const wallDark = stone ? "#a5b2c2" : "#cbb894";
+    const frameCol = stone ? "#6d7a8c" : "#744b2a";
+    const roofPal = stone
+      ? ["#445d78", "#3c626e", "#515a75"][vv]
+      : ["#c85236", "#b56534", "#9e483c"][vv];
+    const roofCol = granary ? "#df9e2e" : roofPal;
+    const roofLit = shadeHex(roofCol, 1.18);
+    const roofDark = shadeHex(roofCol, 0.74);
+    const wallTop = floors >= 3 ? 9 : floors >= 2 ? 14 : 19;
     const roofBot = wallTop + 2;
-    const roofTop = Math.max(0, wallTop - 6); // 契约保持 0/4/8 供屋脊雪帽对齐
-    rectF(g, 2, wallTop, 12, 28 - wallTop, wallCol);
-    rectF(g, 11, wallTop, 3, 28 - wallTop, wallDark);
-    rectF(g, 2, wallTop, 1, 28 - wallTop, frameCol);
-    rectF(g, 13, wallTop, 1, 28 - wallTop, shade(frameCol, 0.8));
-    if (!stone && !granary) rectF(g, 7, wallTop + 2, 1, 26 - wallTop, shade(frameCol, 1.1)); // 中轴木筋立柱
-    rectF(g, 2, roofBot, 12, 1, shade(wallCol, 0.70));          // 挑檐深影
-    rectF(g, 1, 26, 14, 2, stone ? "#747f90" : "#8c7d6b");      // 青石阶基
-    rectF(g, 5, 27, 6, 1, "#b8afa2");                           // 门前踏石
+    const roofTop = Math.max(1, wallTop - 8);
+
+    // 1) 青石须弥阶基与门前散水踏石
+    rectF(g, 2, 35, 20, 3, stone ? "#6f7b8c" : "#877a68");
+    rectF(g, 3, 35, 18, 1, stone ? "#9aa6b6" : "#aba08e");
+    rectF(g, 9, 36, 6, 2, "#c8c0b2");
+
+    // 2) 主体粉墙 / 错缝青石墙与木筋立柱
+    rectF(g, 3, wallTop, 18, 35 - wallTop, wallCol);
+    rectF(g, 16, wallTop, 5, 35 - wallTop, wallMid);
+    rectF(g, 19, wallTop, 2, 35 - wallTop, wallDark);
+    rectF(g, 3, wallTop, 1, 35 - wallTop, frameCol);
+    rectF(g, 20, wallTop, 1, 35 - wallTop, shadeHex(frameCol, 0.78));
     if (stone) {
-      for (let y = wallTop + 3; y < 26; y += 3) rectF(g, 3, y, 10, 1, "#b6c0ce");
-    } else if (floors >= 2) {
-      for (let fl = 1; fl < floors; fl++) rectF(g, 2, 26 - fl * 4 - 1, 12, 1, "#875b36");
-    }
-    if (!granary) rectF(g, 11, Math.max(0, roofTop - 1), 2, 4, stone ? "#6b7482" : "#967562"); // 砖砌烟囱
-    for (let y = roofTop; y < roofBot; y++) {
-      const k = (y - roofTop) / (roofBot - roofTop);
-      const half = 2 + Math.round(k * 6);
-      rectF(g, 8 - half, y, half * 2, 1, (y & 1) ? roofCol : roofLit);
-      rectF(g, 9, y, Math.max(0, half - 1), 1, roofDark);
-      if (y === roofBot - 1) { pxF(g, Math.max(0, 8 - half), y, roofLit); pxF(g, Math.min(15, 7 + half), y, roofDark); }
-    }
-    rectF(g, 5, Math.max(0, roofTop), 6, 1, roofLit);           // 陶瓦屋脊亮线
-    if (granary) {
-      pxF(g, 7, Math.max(0, roofTop - 1), "#ffe680"); pxF(g, 8, Math.max(0, roofTop - 1), "#ffe680"); // 鎏金宝顶
-      rectF(g, 4, 20, 8, 6, "#543319"); rectF(g, 4, 19, 8, 1, "#784b27");
-      rectF(g, 7, 20, 2, 6, "#3d2410");
-      pxF(g, 6, 23, "#f0c668"); pxF(g, 9, 23, "#f0c668");
-      rectF(g, 2, 24, 2, 2, "#d8b878"); rectF(g, 12, 24, 2, 2, "#cca866"); // 门外粮袋
-      rectF(g, 3, roofBot, 10, 1, "#f6cc66");
+      for (let y = wallTop + 3; y < 34; y += 3) {
+        rectF(g, 4, y, 16, 1, "#b4bfd0");
+        for (let sx = 6 + ((y >> 1) & 1) * 2; sx < 19; sx += 4) pxF(g, sx, y - 1, "#bac5d4");
+      }
     } else {
-      rectF(g, 8, 21, 3, 5, "#4d2f18"); rectF(g, 8, 20, 3, 1, "#6e4524"); // 拱眉木门
-      pxF(g, 10, 23, "#e8c16a");
-      const win1 = lit ? "#ffe680" : "#4a688e";
-      rectF(g, 3, 21, 3, 2, win1);
-      if (lit) pxF(g, 3, 21, "#fff9d2");
-      rectF(g, 3, 23, 3, 1, "#4e8f42"); pxF(g, 4, 23, "#ea6266"); // 窗台花箱
-    }
-    if (floors >= 2) {
-      const win = lit ? "#ffe680" : "#4a688e";
-      for (let fl = 0; fl < floors - 1; fl++) {
-        const wy = 21 - (fl + 1) * 4;
-        rectF(g, 3, wy, 3, 2, win); rectF(g, 10, wy, 3, 2, win);
-        if (lit) { pxF(g, 3, wy, "#fff9d2"); pxF(g, 10, wy, "#fff9d2"); }
+      rectF(g, 11, wallTop + 2, 1, 33 - wallTop, shadeHex(frameCol, 1.06));
+      for (let fl = 1; fl < floors; fl++) {
+        const by = 35 - fl * 5 - 1;
+        rectF(g, 3, by, 18, 1, frameCol);
+        pxF(g, 4, by + 1, shadeHex(frameCol, 0.85)); pxF(g, 19, by + 1, shadeHex(frameCol, 0.85));
+      }
+      if (vv === 2) { // 常春藤攀墙绿意
+        pxF(g, 4, 32, "#4a8c42"); pxF(g, 4, 33, "#3a7234"); pxF(g, 5, 33, "#5ca44e"); pxF(g, 4, 30, "#5ca44e");
       }
     }
-    return cv;
+    rectF(g, 3, roofBot, 18, 1, shadeHex(wallDark, 0.76)); // 挑檐浓影
+
+    // 3) 砖石烟囱（非粮仓）
+    if (!granary) {
+      const cy = Math.max(0, roofTop - 1);
+      rectF(g, 16, cy, 3, 6, stone ? "#646e7d" : "#9c5a49");
+      rectF(g, 15, cy, 5, 1, stone ? "#8590a0" : "#bd735e");
+      rectF(g, 18, cy + 1, 1, 5, stone ? "#4a525e" : "#733e31");
+    }
+
+    // 4) 飞檐弧坡筒瓦屋顶（阴阳瓦垄肌理 + 起翘翼角 + 鸱吻正脊）
+    for (let y = roofTop; y <= roofBot; y++) {
+      const k = (y - roofTop) / Math.max(1, roofBot - roofTop);
+      const curve = Math.pow(k, 0.88);
+      const half = 4 + Math.round(curve * 7.5);
+      const x0 = 12 - half, w = half * 2;
+      for (let rx = 0; rx < w; rx++) {
+        const gx = x0 + rx;
+        if (gx < 0 || gx >= W) continue;
+        const isRight = gx >= 14;
+        const rib = (rx % 2) === 0;
+        const col = isRight ? (rib ? roofCol : roofDark) : (rib ? roofLit : roofCol);
+        pxF(g, gx, y, col);
+      }
+      if (y >= roofBot - 1) {
+        if (x0 - 1 >= 0) pxF(g, x0 - 1, y - 1, roofLit);      // 左飞檐起翘
+        if (x0 + w < W) pxF(g, x0 + w, y - 1, roofDark);      // 右飞檐起翘
+      }
+    }
+    rectF(g, 7, roofTop, 10, 1, roofLit);
+    pxF(g, 6, Math.max(0, roofTop - 1), granary ? "#ffe680" : roofLit);
+    pxF(g, 17, Math.max(0, roofTop - 1), granary ? "#f0be4e" : roofDark);
+
+    // 5) 门窗、灯笼与生活陈设
+    if (granary) {
+      // 重檐鎏金宝顶 + 朱漆双扇丰谷大门 + 饱满粮囤麻袋与金麦束
+      rectF(g, 11, Math.max(0, roofTop - 2), 2, 2, "#ffe885");
+      rectF(g, 4, roofBot, 16, 1, "#f5c85c");
+      for (const px2 of [4, 8, 15, 19]) rectF(g, px2, roofBot + 1, 1, 34 - roofBot, "#a63a2e");
+      rectF(g, 8, 26, 8, 9, "#593418");
+      rectF(g, 8, 25, 8, 1, "#875329");
+      rectF(g, 11, 26, 2, 9, "#3d220e");
+      pxF(g, 10, 30, "#f5cc64"); pxF(g, 13, 30, "#f5cc64"); // 铺首铜环
+      rectF(g, 9, roofBot + 2, 6, 2, "#3a2416"); rectF(g, 10, roofBot + 2, 4, 1, "#ffd86b"); // 「丰」字金匾
+      // 门外丰收粮袋与麦穗捆
+      fillEllipseF(g, 4.5, 33.5, 2.2, 1.8, "#dfc082"); pxF(g, 4, 32, "#c84638");
+      fillEllipseF(g, 19.2, 33.5, 2.2, 1.8, "#d4b272");
+      rectF(g, 17, 31, 2, 3, "#ebc44c"); pxF(g, 17, 30, "#ffe47a");
+    } else {
+      // 雕眉木门 + 檐下暖红小灯笼 + 十字格栅花窗 + 窗台天竺葵花箱 + 墙根柴垛/木桶
+      rectF(g, 12, 28, 4, 7, "#4f3018");
+      rectF(g, 12, 27, 4, 1, "#784c28");
+      rectF(g, 13, 28, 2, 6, "#5e3a1e");
+      pxF(g, 15, 31, "#ecc468");
+      // 檐下小灯笼
+      pxF(g, 17, roofBot + 1, "#5c3c20");
+      rectF(g, 17, roofBot + 2, 2, 2, lit ? "#ff6a3c" : "#cf4638");
+      if (lit) pxF(g, 17, roofBot + 2, "#ffe88a");
+
+      const drawWin = (wx, wy, hasFlower) => {
+        rectF(g, wx - 1, wy, 5, 4, frameCol);
+        const glass = lit ? "#ffe47a" : "#4b6c94";
+        rectF(g, wx, wy + 1, 3, 2, glass);
+        if (lit) pxF(g, wx, wy + 1, "#fffbe0");
+        else pxF(g, wx, wy + 1, "#769ac2");
+        pxF(g, wx + 1, wy + 1, frameCol); // 窗棂格心
+        if (hasFlower) {
+          rectF(g, wx - 1, wy + 4, 5, 1, "#488a3e");
+          pxF(g, wx, wy + 3, "#ee585c"); pxF(g, wx + 2, wy + 3, "#ffd458");
+        }
+      };
+      drawWin(5, 28, true);
+      // 墙角生活小景（柴火垛或雨水木桶）
+      if (vv === 0) {
+        rectF(g, 1, 32, 2, 3, "#78502c"); pxF(g, 1, 32, "#b88852"); pxF(g, 2, 33, "#cfa068");
+      } else {
+        rectF(g, 21, 32, 2, 3, "#8f6238"); rectF(g, 21, 33, 2, 1, "#4e3a28");
+      }
+    }
+
+    if (floors >= 2) {
+      for (let fl = 0; fl < floors - 1; fl++) {
+        const wy = 23 - fl * 5;
+        const glass = lit ? "#ffe47a" : "#4b6c94";
+        for (const wx of [5, 14]) {
+          rectF(g, wx, wy, 4, 3, frameCol);
+          rectF(g, wx + 1, wy + 1, 2, 1, glass);
+          if (lit) pxF(g, wx + 1, wy + 1, "#fffbe0");
+        }
+      }
+    }
+    return outlineSprite(cv, "#1c1815");
   });
 }
 
@@ -5624,23 +5757,31 @@ function agentBodySprite(top, pose, sex, view) {
         if (f) { dress(4, 8); fArms(); }
         else { torso(false); armSide(4, 9, 12); armSide(11, 9, 12); }
         break;
-      case "walk1": case "walk2": case "run1": case "run2": {
-        const run = pose === "run1" || pose === "run2";
-        const swayL = pose === "walk1" || pose === "run1";   // 裙摆左右 1px 摆动
+      case "walk0": case "walk1": case "walk2": case "walk3":
+      case "run0": case "run1": case "run2": case "run3": {
+        const run = pose.startsWith("run");
+        const ph = pose.endsWith("0") ? 0 : pose.endsWith("1") ? 1 : pose.endsWith("2") ? 2 : 3;
+        const hx = ph === 1 ? 3 : ph === 3 ? 5 : 4;
         if (f) {
-          dress(swayL ? 3 : 5, 8);
-          if (run) rectF(g, 7, 8, 4, 1, top);   // 跑：肩部前倾错位
-          fArms();
+          dress(hx, 8);
+          if (run) rectF(g, 7, 8, 4, 1, top);
+          if (ph === 1) { pxF(g, 3, 9, top); pxF(g, 3, 10, hand); pxF(g, 12, 10, top); pxF(g, 12, 11, hand); }
+          else if (ph === 3) { pxF(g, 4, 10, top); pxF(g, 4, 11, hand); pxF(g, 12, 8, top); pxF(g, 12, 9, hand); }
+          else fArms();
         } else {
           torso(run);
-          if (pose === "walk1") { pxF(g, 4, 9, top); armSide(3, 9, 12); armSide(11, 9, 12); }
-          else if (pose === "walk2") { armSide(4, 9, 12); pxF(g, 11, 9, top); armSide(12, 9, 12); }
-          else if (pose === "run1") {   // 大幅摆：一臂前上、一臂后下
-            pxF(g, 3, 8, top); pxF(g, 3, 9, top); pxF(g, 4, 9, top); pxF(g, 3, 10, hand);
-            pxF(g, 11, 10, top); pxF(g, 12, 11, top); pxF(g, 12, 12, hand);
+          if (!run) {
+            if (ph === 1) { pxF(g, 4, 9, top); armSide(3, 9, 12); armSide(11, 9, 12); }
+            else if (ph === 3) { armSide(4, 9, 12); pxF(g, 11, 9, top); armSide(12, 9, 12); }
+            else { armSide(4, 9, 12); armSide(11, 9, 12); }
           } else {
-            pxF(g, 12, 8, top); pxF(g, 12, 9, top); pxF(g, 11, 9, top); pxF(g, 12, 10, hand);
-            pxF(g, 4, 10, top); pxF(g, 3, 11, top); pxF(g, 3, 12, hand);
+            if (ph === 0 || ph === 1) {
+              pxF(g, 3, 8, top); pxF(g, 3, 9, top); pxF(g, 4, 9, top); pxF(g, 3, 10, hand);
+              pxF(g, 11, 10, top); pxF(g, 12, 11, top); pxF(g, 12, 12, hand);
+            } else {
+              pxF(g, 12, 8, top); pxF(g, 12, 9, top); pxF(g, 11, 9, top); pxF(g, 12, 10, hand);
+              pxF(g, 4, 10, top); pxF(g, 3, 11, top); pxF(g, 3, 12, hand);
+            }
           }
         }
         break;
@@ -5744,6 +5885,69 @@ function agentBodySprite(top, pose, sex, view) {
         else { rectF(g, 9, 9, 1, 4, H); pxF(g, 9, 13, "#9aa0a8"); }
         break;
       }
+      case "cheer1": case "cheer2": {   // 欢庆起舞：双臂高举挥袖喝彩
+        const p1 = pose === "cheer1";
+        if (f) dress(p1 ? 3 : 5, 8); else torso(false);
+        pxF(g, 4, 8, top); pxF(g, 3, p1 ? 6 : 7, top); pxF(g, 3, p1 ? 5 : 6, hand);
+        pxF(g, 11, 8, top); pxF(g, 12, p1 ? 7 : 6, top); pxF(g, 12, p1 ? 6 : 5, hand);
+        if (p1) { pxF(g, 2, 5, "#ffe07a"); pxF(g, 13, 5, "#ff8aa2"); } // 彩绸袖花
+        break;
+      }
+      case "chat1": case "chat2": {   // 邻里拱手寒暄 / 挥手致意
+        if (f) dress(4, 8); else torso(false);
+        armSide(4, 9, 12);
+        if (pose === "chat1") {
+          pxF(g, 11, 8, top); pxF(g, 12, 7, top); pxF(g, 13, 6, hand);
+        } else {
+          pxF(g, 10, 9, top); rectF(g, 9, 9, 2, 2, hand); // 拱手礼
+        }
+        break;
+      }
+      case "read1": case "read2": {   // 执卷研读：双手展开竹简书卷
+        if (f) dress(4, 8); else torso(false);
+        pxF(g, 4, 9, top); pxF(g, 5, 10, hand);
+        pxF(g, 11, 9, top); pxF(g, 11, 10, hand);
+        const sy = pose === "read1" ? 8 : 9;
+        rectF(g, 9, sy, 4, 3, "#f5ebd2");
+        rectF(g, 9, sy, 1, 3, "#4e8a78"); rectF(g, 12, sy, 1, 3, "#d4a24c"); // 翠玉轴头与书页墨迹
+        pxF(g, 10, sy + 1, "#5c5248"); pxF(g, 11, sy + 1, "#5c5248");
+        break;
+      }
+      case "bathe1": case "bathe2": { // 温泉沐浴：半身浸入碧汤暖波
+        rectF(g, 5, 8, 6, 3, skinOfBody());
+        rectF(g, 4, 11, 8, 2, "#58ced0");
+        rectF(g, 3, 12, 10, 2, "#36a8ad");
+        if (pose === "bathe1") { pxF(g, 4, 11, "#dffcfb"); pxF(g, 10, 11, "#dffcfb"); }
+        else { pxF(g, 6, 11, "#dffcfb"); pxF(g, 11, 12, "#dffcfb"); }
+        break;
+      }
+      case "pet1": case "pet2": {     // 俯身轻抚灵宠
+        if (f) { rectF(g, 5, 9, 6, 3, top); rectF(g, 4, 12, 8, 2, dark); }
+        else { rectF(g, 5, 9, 6, 4, top); rectF(g, 5, 12, 6, 1, dark); }
+        const py = pose === "pet1" ? 10 : 11;
+        pxF(g, 11, 10, top); pxF(g, 12, py, top); pxF(g, 13, py, hand);
+        break;
+      }
+      case "survey1": case "survey2": { // 执黄铜单筒望远镜眺望勘古
+        if (f) dress(4, 8); else torso(false);
+        armSide(4, 9, 12);
+        pxF(g, 11, 8, top); pxF(g, 11, 7, top); pxF(g, 11, 6, hand);
+        const ty = pose === "survey1" ? 5 : 6;
+        rectF(g, 11, ty, 3, 1, "#d9a648"); pxF(g, 14, ty, "#9ee4ff"); // 铜镜筒与蓝晶物镜
+        break;
+      }
+      case "forage1": case "forage2": { // 挎竹篮挥弯镰采收
+        if (f) dress(4, 8); else torso(false);
+        rectF(g, 2, 10, 3, 3, "#b88848"); rectF(g, 2, 10, 3, 1, "#dfc07a"); // 臂挎编织竹篮
+        if (pose === "forage1") {
+          pxF(g, 11, 8, top); pxF(g, 12, 7, hand);
+          pxF(g, 13, 6, "#dce4ee"); pxF(g, 14, 7, "#dce4ee"); pxF(g, 13, 8, "#aeb8c6"); // 银亮弯镰弧刃
+        } else {
+          pxF(g, 11, 10, top); pxF(g, 12, 11, hand);
+          rectF(g, 13, 12, 2, 1, "#dce4ee"); pxF(g, 3, 9, "#e84a5f"); // 采果入篮
+        }
+        break;
+      }
       case "stumble": {   // 跌倒：侧倾倒地（醉酒踉跄帧）
         if (f) {
           rectF(g, 4, 10, 8, 2, top);
@@ -5756,21 +5960,49 @@ function agentBodySprite(top, pose, sex, view) {
       }
       }
     };
-    const drawVert = () => {   // 正/背视：左右对称 + 中缝细节（与侧面像区分；脸/后脑由 head 层区分）
+    function skinOfBody() { return hand; }
+    const drawVert = () => {   // 正/背视：左右对称 + 对襟中缝细节
       const seam = () => { pxF(g, 8, 9, dark); pxF(g, 8, 10, dark); };
       switch (pose) {
-      case "stand": case "walk1": case "walk2":
-        if (f) { dress(4, 8); fArms(); seam(); } else { torso(false); armSide(4, 9, 12); armSide(11, 9, 12); seam(); }
+      case "stand": case "walk0": case "walk1": case "walk2": case "walk3": {
+        const bob = pose === "walk1" ? -1 : pose === "walk3" ? 1 : 0;
+        if (f) { dress(4, 8); fArms(); seam(); }
+        else {
+          torso(false);
+          armSide(4, 9 + (bob < 0 ? 0 : 0), 12 + (bob < 0 ? -1 : 0));
+          armSide(11, 9, 12 + (bob > 0 ? -1 : 0));
+          seam();
+        }
         break;
-      case "run1": case "run2":   // 跑：双臂前后错位 1px
+      }
+      case "run0": case "run1": case "run2": case "run3":
         if (f) { dress(4, 8); pxF(g, 4, 9, top); pxF(g, 4, 10, hand); pxF(g, 11, 9, top); pxF(g, 11, 10, hand); seam(); }
         else { torso(true); pxF(g, 3, 10, top); pxF(g, 3, 11, hand); pxF(g, 12, 9, top); pxF(g, 12, 10, hand); seam(); }
+        break;
+      case "cheer1": case "cheer2": {
+        const p1 = pose === "cheer1";
+        if (f) dress(4, 8); else torso(false);
+        pxF(g, 4, 8, top); pxF(g, 3, p1 ? 6 : 7, hand);
+        pxF(g, 11, 8, top); pxF(g, 12, p1 ? 7 : 6, hand);
+        seam();
+        break;
+      }
+      case "chat1": case "chat2":
+        if (f) dress(4, 8); else torso(false);
+        armSide(4, 9, 12);
+        if (pose === "chat1") { pxF(g, 11, 8, top); pxF(g, 12, 6, hand); }
+        else { rectF(g, 7, 9, 2, 2, hand); }
+        break;
+      case "read1": case "read2":
+        if (f) dress(4, 8); else torso(false);
+        armSide(4, 9, 11); armSide(11, 9, 11);
+        rectF(g, 6, 9, 4, 3, "#f5ebd2"); pxF(g, 6, 9, "#4e8a78"); pxF(g, 9, 9, "#d4a24c");
         break;
       case "hammer1": case "hammer2": case "axe1": case "axe2":
       case "hoe1": case "hoe2": case "shovel1": case "shovel2": {
         const up = pose.endsWith("1");
         if (f) dress(4, 8); else torso(false);
-        if (up) {   // 双臂高举过顶，工具居中上举
+        if (up) {
           pxF(g, 4, 8, top); pxF(g, 5, 7, top); pxF(g, 6, 6, top);
           pxF(g, 11, 8, top); pxF(g, 10, 7, top); pxF(g, 9, 6, top);
           rectF(g, 8, 0, 1, 6, H);
@@ -5778,7 +6010,7 @@ function agentBodySprite(top, pose, sex, view) {
           else if (pose === "axe1") rectF(g, 9, 0, 2, 1, "#c9cdd4");
           else if (pose === "hoe1") rectF(g, 7, 0, 3, 1, "#8a8a92");
           else rectF(g, 7, 0, 3, 2, "#b8a266");
-        } else {    // 工具落在身前地面
+        } else {
           armSide(4, 9, 12); armSide(11, 9, 12);
           rectF(g, 8, 10, 1, 3, H);
           if (pose === "hammer2") rectF(g, 7, 13, 3, 1, "#9aa0a8");
@@ -5788,30 +6020,30 @@ function agentBodySprite(top, pose, sex, view) {
         }
         break;
       }
-      case "eat1": case "eat2":   // 进食：双手捧碗于胸前/放下
+      case "eat1": case "eat2":
         if (f) dress(4, 8); else torso(false);
         armSide(4, 9, 12); armSide(11, 9, 12);
         if (pose === "eat1") { pxF(g, 6, 8, top); pxF(g, 9, 8, top); rectF(g, 7, 8, 2, 1, hand); }
         break;
-      case "fish1": case "fish2":   // 持竿正/背视：双手并拢于身前中线（竿指镜头）
+      case "fish1": case "fish2":
         if (f) dress(4, 8); else torso(false);
         pxF(g, 4, 9, top); pxF(g, 4, 10, hand); pxF(g, 11, 9, top); pxF(g, 11, 10, hand);
         pxF(g, 4, 8, top); pxF(g, 11, 8, top); pxF(g, 3, 10, hand); pxF(g, 12, 10, hand);
         break;
-      case "drink1": case "drink2": {   // 饮用正/背视：杯举面前中央（背面只见手臂）
+      case "drink1": case "drink2": {
         if (f) dress(4, 8); else torso(false);
         armSide(4, 9, 12); armSide(11, 9, 12);
         if (pose === "drink1") { pxF(g, 6, 8, top); pxF(g, 9, 8, top); rectF(g, 7, 7, 2, 2, "#c9a86a"); }
         else { rectF(g, 7, 10, 2, 2, "#c9a86a"); }
         break;
       }
-      case "brew1": case "brew2":   // 酿造正/背视：桶在身前中央（背面被身体遮挡只露棒头）
+      case "brew1": case "brew2":
         if (f) dress(4, 8); else torso(false);
         armSide(4, 9, 12); armSide(11, 9, 12);
         if (pose === "brew1") rectF(g, 7, 9, 1, 4, H);
         else rectF(g, 8, 10, 1, 4, H);
         break;
-      default: drawSide(); break;   // sleep/row/stumble 仅 side：回退
+      default: drawSide(); break;
       }
     };
     if (vw === "side") drawSide(); else drawVert();
@@ -5837,52 +6069,70 @@ function agentPantsSprite(pants, poseKey, sex, skin, view) {
     if (vw === "side") {
       switch (poseKey) {
         case "stand": leg(5, 13, 15); leg(9, 13, 15); break;
-        case "walk1": leg(4, 13, 15); leg(9, 13, 15); break;
-        case "walk2": leg(5, 13, 15); leg(10, 13, 15); break;
-        case "run1":  leg(3, 13, 15); leg(10, 13, 15); break;
-        case "run2":  leg(5, 13, 14); leg(9, 13, 15); break;
+        case "walk0": leg(5, 13, 15); leg(8, 13, 14); break;
+        case "walk1": leg(3, 13, 15); leg(10, 13, 15); break;
+        case "walk2": leg(6, 13, 14); leg(9, 13, 15); break;
+        case "walk3": leg(4, 13, 15); leg(11, 13, 15); break;
+        case "run0":  leg(4, 13, 14); leg(10, 13, 15); break;
+        case "run1":  leg(2, 13, 15); leg(11, 12, 14); break;
+        case "run2":  leg(5, 13, 15); leg(8, 13, 14); break;
+        case "run3":  leg(3, 12, 14); leg(11, 13, 15); break;
+        case "dance1": leg(4, 12, 14); leg(10, 13, 15); break;
+        case "dance2": leg(4, 13, 15); leg(10, 12, 14); break;
+        case "kneel": leg(5, 13, 14); leg(9, 14, 15); break;
         case "fish":  leg(4, 13, 15); leg(10, 13, 15); break;
         case "row":   leg(4, 12, 14); leg(10, 12, 14); break;
+        default:      leg(5, 13, 15); leg(9, 13, 15); break;
       }
     } else {
       switch (poseKey) {
         case "stand": case "fish": leg(4, 13, 15); leg(10, 13, 15); break;
-        case "walk1": leg(4, 12, 15); leg(10, 13, 15); break;
-        case "walk2": leg(4, 13, 15); leg(10, 12, 15); break;
-        case "run1":  leg(3, 13, 15); leg(11, 13, 15); break;
-        case "run2":  leg(4, 12, 15); leg(10, 12, 15); break;
+        case "walk0": leg(4, 13, 15); leg(10, 13, 15); break;
+        case "walk1": leg(4, 12, 14); leg(10, 13, 15); break;
+        case "walk2": leg(4, 13, 15); leg(10, 13, 15); break;
+        case "walk3": leg(4, 13, 15); leg(10, 12, 14); break;
+        case "run0": case "run1": leg(3, 13, 15); leg(11, 12, 14); break;
+        case "run2": case "run3": leg(3, 12, 14); leg(11, 13, 15); break;
+        case "dance1": leg(3, 12, 14); leg(10, 13, 15); break;
+        case "dance2": leg(4, 13, 15); leg(11, 12, 14); break;
+        case "kneel": leg(5, 14, 15); leg(9, 14, 15); break;
         case "row":   leg(5, 13, 15); leg(9, 13, 15); break;
+        default:      leg(4, 13, 15); leg(10, 13, 15); break;
       }
     }
     return outlineSprite(cv, "#1a1a26");
   });
 }
 
-// ---- head 层（v0.15.0 精绘：圆润脸部暗廓、红润腮红、三阶高光秀发、绸带草帽/竹笠与银发长者胡须）----
-function agentHeadSprite(skin, style, hairC, sex, native, view, elder) {
+// ---- head 层（v1.1.0 精绘：自然眨眼/欢笑弯眸/温泉浴巾顶帕 + 三阶高光秀发、步摇花钿、草帽竹笠与银髯）----
+function agentHeadSprite(skin, style, hairC, sex, native, view, elder, expr) {
   const vw = view === "front" || view === "back" || view === "side" ? view : "front";
   const isElder = !!elder;
+  const ex = expr || "";
   const hc = isElder ? "#dfe5ef" : hairC;
   const hHi = isElder ? "#f5f8fc" : shadeHex(hc, 1.25);
   const hDk = isElder ? "#aeb8c8" : shadeHex(hc, 0.74);
   const skDk = shadeHex(skin, 0.88);
-  return sprGet(`h${skin}_${style}_${hc}_${sex}_${vw}_${native ? 1 : 0}_${isElder ? 1 : 0}`, () => {
+  return sprGet(`h${skin}_${style}_${hc}_${sex}_${vw}_${native ? 1 : 0}_${isElder ? 1 : 0}_${ex}`, () => {
     const { cv, g } = sprCtx(SPR, SPR);
     rectF(g, 6, 2, 4, 1, skin);
     rectF(g, 5, 3, 6, 5, skin);
-    rectF(g, 5, 7, 6, 1, skDk);       // 下颌柔影
-    rectF(g, 7, 8, 2, 1, skDk);       // 脖颈
+    rectF(g, 5, 7, 6, 1, skDk);
+    rectF(g, 7, 8, 2, 1, skDk);
+    const eyeCol = (ex === "blink" || ex === "happy") ? shadeHex(skin, 0.58) : "#181a28";
     if (vw === "front") {
       pxF(g, 4, 5, skDk); pxF(g, 11, 5, skDk);
-      pxF(g, 6, 5, "#181a28"); pxF(g, 9, 5, "#181a28");            // 灵动双眼
-      pxF(g, 5, 6, "#e89c94"); pxF(g, 10, 6, "#e89c94");           // 暖色腮红
+      pxF(g, 6, 5, eyeCol); pxF(g, 9, 5, eyeCol);
+      if (ex === "happy") { pxF(g, 7, 6, "#c85a52"); pxF(g, 8, 6, "#c85a52"); }
+      pxF(g, 5, 6, "#eb9890"); pxF(g, 10, 6, "#eb9890");
       pxF(g, 7, 7, shadeHex(skin, 0.76)); pxF(g, 8, 7, shadeHex(skin, 0.78));
-      if (isElder && sex !== "f") { rectF(g, 6, 7, 4, 2, "#eef2f8"); pxF(g, 7, 9, "#dce2ec"); } // 老者银髯
+      if (isElder && sex !== "f") { rectF(g, 6, 7, 4, 2, "#eef2f8"); pxF(g, 7, 9, "#dce2ec"); }
     } else if (vw === "side") {
       pxF(g, 4, 5, skDk);
       pxF(g, 11, 5, skin); pxF(g, 11, 6, skDk);
-      pxF(g, 9, 5, "#181a28");
-      pxF(g, 8, 6, "#e89c94");
+      pxF(g, 9, 5, eyeCol);
+      pxF(g, 8, 6, "#eb9890");
+      if (ex === "happy") pxF(g, 10, 6, "#c85a52");
       if (isElder && sex !== "f") { rectF(g, 9, 7, 3, 2, "#eef2f8"); }
     } else {
       pxF(g, 4, 5, skDk); pxF(g, 11, 5, skDk);
@@ -5931,7 +6181,12 @@ function agentHeadSprite(skin, style, hairC, sex, native, view, elder) {
         if (vw === "back") rectF(g, 5, 3, 6, 2, hDk);
         break;
     }
-    if (native) { rectF(g, 8, 0, 1, 3, "#f7f3e6"); pxF(g, 8, 0, "#e25b45"); } // 彩冠白羽
+    if (ex === "towel") {
+      rectF(g, 5, 0, 6, 2, "#faf6ee");
+      rectF(g, 6, 1, 4, 1, "#dce6f2");
+    } else if (native) {
+      rectF(g, 8, 0, 1, 3, "#f7f3e6"); pxF(g, 8, 0, "#e25b45");
+    }
     return outlineSprite(cv, "#1a1a26");
   });
 }
@@ -6268,47 +6523,47 @@ function bakeUnicorn() {   // 圣洁独角兽（v1.0.1 / v0.19.1 高精重绘）
   return outlineSprite(cv, "#6a5d8a");
 }
 
-// v0.6.10 / v0.18.0 精绘：骑手 sprite（枣红鞍马 + 锦衣披风骑手，侧视 16×24 底行锚定）
+// v1.1.0 四相奔腾骑手精灵（20×26 高精枣红骏马 + 飞扬朱红披风骑手 + 四帧交替驰骋马蹄）
 function bakeRiderSide(frame) {
-  const { cv, g } = sprCtx(16, 24);
-  const bob = frame === 1 ? 1 : 0;
-  fillEllipseF(g, 1.5, 15.5, 1.8, 2.6, "#2e1d14");       // 乌黑飞扬马尾
-  const legs = frame === 0
-    ? [[12, 23], [14, 22], [4, 23], [2, 22]]
-    : [[10, 23], [12, 22], [5, 23], [3, 22]];
-  for (const [lx, hy] of legs) {
-    rectF(g, lx, 18, 1.4, hy - 18, "#824623");
-    pxF(g, lx, hy - 1, "#f0e8dc");                       // 踏雪白袜
-    pxF(g, lx, hy, "#241710");
+  const f = (frame || 0) & 3;
+  const { cv, g } = sprCtx(20, 26);
+  const bob = (f === 1 || f === 2) ? -1 : 0;
+  fillEllipseF(g, 2.2, 16.5 + (f & 1 ? -0.6 : 0.4), 2.2, 2.8, "#2b1a11"); // 随风飞扬长马尾
+  const legSets = [
+    [[14, 25], [16, 23], [6, 25], [3, 24]],
+    [[15, 23], [17, 22], [5, 24], [2, 22]],
+    [[12, 25], [14, 24], [7, 25], [5, 23]],
+    [[11, 24], [13, 25], [6, 23], [4, 25]],
+  ];
+  for (const [lx, hy] of legSets[f]) {
+    rectF(g, lx, 19 + bob, 2, Math.max(2, hy - (19 + bob)), "#824623");
+    rectF(g, lx, hy - 1, 2, 1, "#f2ece2");
+    rectF(g, lx, hy, 2, 1, "#241710");
   }
-  fillEllipseF(g, 7, 16.5, 5.5, 3.1, "#9e582f");         // 枣红骏马躯干
-  fillEllipseF(g, 7, 15.2, 4.2, 1.5, "#bf7140");
-  rectF(g, 5, 14, 4, 2, "#5c361c"); pxF(g, 7, 14, "#e8be58"); // 雕花皮鞍与鎏金鞍扣
-  rectF(g, 10, 12, 2.2, 5, "#9e582f");
-  rectF(g, 9.5, 10.5, 1.2, 4, "#2e1d14");                // 颈鬃
-  rectF(g, 11, 9, 4, 3, "#a86034");
-  rectF(g, 14, 10, 2, 1.4, "#784120"); pxF(g, 14, 9.5, "#f5eee4");
-  pxF(g, 12.5, 9.5, "#14100e");
-  // —— 精绘骑手（立领锦衣 + 随风短披肩 + 金马镫）——
-  rectF(g, 4.5 - bob * 0.5, 7 + bob, 2, 3.5, "#c94638"); // 随风扬起的朱红披肩
-  rectF(g, 6, 11.5 + bob, 4, 1.6, "#394b6e");
-  rectF(g, 8.8, 13 + bob, 1.6, 3.5, "#394b6e");
-  pxF(g, 9, 16 + bob, "#f0c65e");                        // 鎏金马镫
-  rectF(g, 6.5, 6.5 + bob, 2.8, 5.2, "#d96444");
-  pxF(g, 7.5, 6.5 + bob, "#f7efe0");                     // 白衬衣领
-  rectF(g, 6.5, 10.5 + bob, 2.8, 1, "#4e331c");          // 束腰革带
-  pxF(g, 9.5, 7.5 + bob, "#d96444");
-  pxF(g, 10.5, 8.2 + bob, "#f4dcb8");
-  rectF(g, 11, 8.5 + bob, 2, 0.8, "#5c3a1e");            // 缰绳
-  rectF(g, 7.5, 3.5 + bob, 2.6, 2.8, "#f4dcb8");
-  rectF(g, 7.2, 2.5 + bob, 3, 1.4, "#261d16");
-  pxF(g, 9.5, 4.5 + bob, "#181a28");
+  fillEllipseF(g, 9.5, 17.5 + bob, 6.4, 3.3, "#9e582f");
+  fillEllipseF(g, 9.5, 16.0 + bob, 4.8, 1.6, "#c47644");
+  rectF(g, 7, 14.5 + bob, 5, 2.2, "#5c361c"); pxF(g, 9, 15 + bob, "#f0c65e");
+  rectF(g, 13, 12 + bob, 2.6, 5.5, "#9e582f");
+  rectF(g, 12.2, 10.5 + bob, 1.5, 4.8, "#2b1a11");
+  fillEllipseF(g, 16.2, 10.8 + bob, 2.8, 1.9, "#aa6236");
+  rectF(g, 17, 11 + bob, 2, 1.5, "#784120"); pxF(g, 18, 10.5 + bob, "#f5eee4");
+  pxF(g, 16, 10.2 + bob, "#14100e");
+  // 飞扬朱红披风 + 立领劲装骑手
+  rectF(g, 4 - (f & 1), 8 + bob, 4, 3, "#cf4236"); pxF(g, 3 - (f & 1), 9 + bob, "#eb5e4e");
+  rectF(g, 8, 12.5 + bob, 4, 2, "#394b6e");
+  rectF(g, 10.5, 14 + bob, 2, 3.5, "#394b6e"); pxF(g, 11, 17 + bob, "#f5ce66");
+  rectF(g, 8, 7 + bob, 3.5, 5.5, "#d96444");
+  pxF(g, 9.5, 7 + bob, "#f7efe0");
+  rectF(g, 8, 11 + bob, 3.5, 1, "#4e331c");
+  rectF(g, 11.5, 8.5 + bob, 2, 1.4, "#f4dcb8");
+  rectF(g, 13, 9.5 + bob, 3, 1, "#5c3a1e");
+  rectF(g, 8.5, 3.5 + bob, 3, 3.2, "#f4dcb8");
+  rectF(g, 8, 2.5 + bob, 3.8, 1.5, "#261d16"); pxF(g, 10.5, 4.5 + bob, "#181a28");
   return outlineSprite(cv, "#24160c");
 }
-// 契约 API（S5 → 渲染层消费）：frame∈{0,1} 马步腿两帧；缓存键 rider{frame}
 function riderSprite(frame) {
-  const f = frame === 1 ? 1 : 0;
-  return sprGet(`rider${f}`, () => bakeRiderSide(f));
+  const f = (frame || 0) & 3;
+  return sprGet(`riderV11_${f}`, () => bakeRiderSide(f));
 }
 function bakePenguin() { // 帝企鹅（v0.18.0 精绘）：墨蓝燕尾羽背 + 雪白圆腹 + 鹅黄金领斑与橙喙
   const { cv, g } = sprCtx(11, 13);
@@ -7011,13 +7266,150 @@ const BAKE_CREATURES = {
   panda: bakePanda, alpaca: bakeAlpaca, otter: bakeOtter,
   qilin: bakeQilin, kunpeng: bakeKunpeng, nine_tailed_fox: bakeNineTailedFox, xuanwu: bakeXuanwu,
 };
+
+// v1.1.0 全生灵多帧生物力学像素动画合成器：
+// frame 0..3 为四相行进（四足对角小跑 / 玉兔腾跃 / 游鱼海兽正弦 S 波推进 / 金蟹横行开螯 / 企鹅摇摆）；
+// frame 4..5 为驻足生态微动作（牛羊鹿马羊驼低头啮草 / 食铁兽捧竹咀嚼 / 犬狐摇尾 / 巨鲸喷涌水柱 / 瑞兽灵焰流转）
+function _animateCreatureFrame(baseCv, type, meta, frame, vw) {
+  const fr = (frame || 0) | 0;
+  if (fr === 0) return baseCv;
+  const W = baseCv.width, H = baseCv.height;
+  const bctx = baseCv.getContext("2d");
+  if (typeof bctx.getImageData !== "function") return baseCv;
+  const src = bctx.getImageData(0, 0, W, H).data;
+  const { cv, g } = sprCtx(W, H);
+  const outImg = g.createImageData(W, H);
+  const dst = outImg.data;
+
+  const putPx = (x, y, r, gg, b, a) => {
+    if (x < 0 || x >= W || y < 0 || y >= H) return;
+    const di = (y * W + x) * 4;
+    dst[di] = r; dst[di + 1] = gg; dst[di + 2] = b; dst[di + 3] = a;
+  };
+  const hexRgb = hex => {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const dot = (x, y, hex) => { const c = hexRgb(hex); putPx(x | 0, y | 0, c[0], c[1], c[2], 255); };
+
+  const hab = (meta && meta.habitat) || "land";
+  const isAqua = hab === "water" || hab === "deep";
+  const isGrazer = type === "cow" || type === "goat" || type === "deer" || type === "horse" || type === "unicorn" || type === "alpaca";
+
+  if (vw !== "side") {
+    // 正/背视图：左右四肢交替迈步 + 呼吸起伏 + 摇尾/振耳
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const si = (y * W + x) * 4;
+        if (src[si + 3] === 0) continue;
+        let dx = 0, dy = 0;
+        if (isAqua) {
+          if (fr <= 3) dx = Math.round(Math.sin((y / H) * 3.2 - fr * Math.PI * 0.5) * (y > H * 0.45 ? 1 : 0));
+        } else if (fr <= 3) {
+          const isLeft = x < (W >> 1);
+          const legZone = y >= Math.floor(H * 0.72);
+          if (legZone) {
+            if (fr === 1 && isLeft) dy = -1;
+            else if (fr === 3 && !isLeft) dy = -1;
+          } else if (fr === 2) {
+            dy = -1;
+          }
+        } else {
+          if (y < Math.floor(H * 0.35) && fr === 4) dy = 1;
+          if (Math.abs(x - (W >> 1)) > W * 0.32) dy += (fr === 4 ? -1 : 1) * (x < (W >> 1) ? 1 : -1);
+        }
+        putPx(x + dx, y + dy, src[si], src[si + 1], src[si + 2], src[si + 3]);
+      }
+    }
+    g.putImageData(outImg, 0, 0);
+    return cv;
+  }
+
+  // 侧视图（头朝右）分物种生物力学变形
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const si = (y * W + x) * 4;
+      if (src[si + 3] === 0) continue;
+      let dx = 0, dy = 0;
+
+      if (isAqua) {
+        // 水生游鱼/海豚/巨鲸/鲛人/鲲鹏/玄武：头稳尾摆行波 S 曲线推进
+        const tailRatio = Math.max(0, (W * 0.68 - x) / (W * 0.68));
+        const phase = fr <= 3 ? (fr * Math.PI * 0.5) : ((fr - 4) * Math.PI);
+        const amp = fr <= 3 ? 1.45 : 0.85;
+        dy = Math.round(Math.sin(tailRatio * 3.1 - phase) * tailRatio * amp);
+      } else if (type === "crab") {
+        if (y >= H - 4) dx = (fr & 1) ? 1 : -1;
+        else if (y <= 6) dy = (fr & 1) ? -1 : 0;
+      } else if (type === "penguin") {
+        if (fr <= 3) {
+          dy = (fr === 1 || fr === 3) ? -1 : 0;
+          if (y >= H - 3) dx = (fr === 1) ? 1 : (fr === 3) ? -1 : 0;
+        } else if (x <= 5 && y >= 6 && y <= 11) {
+          dx = fr === 4 ? -1 : 0;
+        }
+      } else if (type === "rabbit") {
+        if (fr === 1) { if (x >= W * 0.5) dy = -1; }
+        else if (fr === 2) { dy = -2; if (y >= H - 3) dx = x < W * 0.5 ? -1 : 1; }
+        else if (fr === 3) { if (x < W * 0.5) dy = -1; }
+        else if (fr === 5 && x >= W * 0.65 && y <= 6) { dy = -1; } // 竖耳微动
+      } else {
+        // 四足陆兽与祥瑞神兽（牛/羊/鹿/猪/狼/犬/狐/熊/马/独角兽/熊猫/羊驼/麒麟/九尾狐）
+        const legY = Math.floor(H * 0.69);
+        const tailX = Math.floor(W * (type === "nine_tailed_fox" ? 0.36 : 0.24));
+        const headX = Math.floor(W * 0.64);
+        if (fr <= 3) {
+          if (y >= legY) {
+            const isFront = x >= W * 0.5;
+            if (fr === 1) { dx = isFront ? 1 : -1; if (!isFront) dy = -1; }
+            else if (fr === 3) { dx = isFront ? -1 : 1; if (isFront) dy = -1; }
+          } else {
+            if (fr === 2) dy = -1;
+            if (x <= tailX) dy += (fr === 1 ? -1 : fr === 3 ? 1 : 0);
+          }
+        } else {
+          // 驻足微动作：食草兽低头啮草，犬狐灵尾轻摇
+          if (isGrazer && x >= headX && y < legY) {
+            dy = fr === 4 ? 2 : 1;
+          } else if (x <= tailX && y < legY) {
+            dy = fr === 4 ? -1 : 1;
+          }
+        }
+      }
+      putPx(x + dx, y + dy, src[si], src[si + 1], src[si + 2], src[si + 3]);
+    }
+  }
+
+  // 物种专属动态点睛道具（食铁兽青竹、食草兽嫩草芽、巨鲸喷泉水柱、九尾狐与麒麟流光瑞星）
+  if (type === "panda" && fr >= 4) {
+    const by = fr === 4 ? 8 : 9;
+    dot(13, by, "#58b84c"); dot(14, by - 1, "#58b84c"); dot(15, by - 2, "#8ee07a"); dot(14, by, "#3a8834");
+  } else if (isGrazer && fr === 4) {
+    dot(W - 2, H - 3, "#64c652"); dot(W - 1, H - 4, "#8ce272");
+  } else if (type === "whale" && (fr === 2 || fr === 5)) {
+    dot(14, 1, "#dff8ff"); dot(13, 0, "#ffffff"); dot(15, 0, "#bfefff");
+  } else if (type === "qilin" && (fr & 1)) {
+    dot(7, 4, "#fff2a6"); dot(18, 5, "#7efce8");
+  } else if (type === "nine_tailed_fox" && (fr & 1)) {
+    dot(3, 4, "#ff9ec4"); dot(6, 2, "#fff0a8");
+  } else if (type === "xuanwu" && (fr & 1)) {
+    dot(15, 4, "#ffe884"); dot(10, 3, "#7cf6e8");
+  }
+
+  g.putImageData(outImg, 0, 0);
+  return cv;
+}
+
 function creatureSprite(type, frame, view) {
   const vw = view === "front" || view === "back" ? view : "side";
-  return sprGet(`c${type}_${frame || 0}_${vw}`, () => {
+  const fr = (frame || 0) % 6;
+  return sprGet(`c${type}_${fr}_${vw}`, () => {
     const meta = CREATURE_META[type];
-    if (meta && meta.flier) return bakeFlier(type, frame || 0, vw);
-    if (vw !== "side") return bakeCreatureVert(type, vw);
-    return BAKE_CREATURES[type] ? BAKE_CREATURES[type]() : bakeCow();
+    if (meta && meta.flier) return bakeFlier(type, fr & 1, vw);
+    const base = vw !== "side"
+      ? bakeCreatureVert(type, vw)
+      : (BAKE_CREATURES[type] ? BAKE_CREATURES[type]() : bakeCow());
+    return _animateCreatureFrame(base, type, meta, fr, vw);
   });
 }
 
@@ -7755,7 +8147,7 @@ function buildingSprite(tile, v) {
       rectF(g, 1, y0 + 11, 3, 4, "#6e4a30"); pxF(g, 2, y0 + 11, "#b58458");
       rectF(g, 11, y0 + 11, 3, 4, "#82583a"); pxF(g, 12, y0 + 12, "#4a2c18");
     }
-    return cv;
+    return outlineSprite(cv, "#1c1814");
   });
 }
 
@@ -7835,71 +8227,88 @@ function reefSprite(v) {
 // ============================================================
 // 船：远航帆船 / 城际商船（红金条纹大帆+货箱）/ 渔船，画布透明底、船头朝右
 // ============================================================
-function shipSprite(kind) {
-  return sprGet(`s${kind}`, () => {
+function shipSprite(kind, frame) {
+  const fr = (frame || 0) & 1;
+  return sprGet(`sV11_${kind}_${fr}`, () => {
     if (kind === "boat") {
       const { cv, g } = sprCtx(18, 12);
-      rectF(g, 2, 7, 13, 2, "#8c5a32");               // 暖雪松木渔舟船身
+      rectF(g, 2, 7, 13, 2, "#8c5a32");
       rectF(g, 1, 7, 1, 1, "#a46d3e"); rectF(g, 15, 6, 2, 2, "#a46d3e");
-      rectF(g, 2, 6, 13, 1, "#c48d56");               // 阳光舷缘亮木线
-      rectF(g, 3, 9, 11, 1, "#5c391e");               // 吃水暗线
-      rectF(g, 4, 10, 9, 1, "#c9eef8");               // 水线碎浪白边
-      rectF(g, 6, 7, 2, 1, "#dfad63");                // 小桨座与渔篓高光
-      rectF(g, 9, 1, 1, 5, "#4a331d");                // 轻木桅杆
-      rectF(g, 10, 2, 3, 3, "#faf3e3");               // 三角小风帆
+      rectF(g, 2, 6, 13, 1, "#c48d56");
+      rectF(g, 3, 9, 11, 1, "#5c391e");
+      rectF(g, 4 + fr, 10, 9, 1, "#c9eef8");
+      rectF(g, 6, 7, 2, 1, "#dfad63");
+      rectF(g, 9, 1, 1, 5, "#4a331d");
+      rectF(g, 10, 2, 3 + fr, 3, "#faf3e3");
       rectF(g, 10, 2, 2, 1, "#ffffff");
-      rectF(g, 7, 1, 2, 1, "#5ba4cf");                // 蔚蓝风向小旗
+      rectF(g, 7 - fr, 1, 2 + fr, 1, "#5ba4cf");
       return outlineSprite(cv, "#24180d");
     }
     if (kind === "merchant" || kind === "merchantH") {
-      const { cv, g } = sprCtx(28, 19);
-      rectF(g, 2, 11, 4, 2, "#9c6e3a");               // 高耸船尾楼
-      rectF(g, 2, 10, 3, 1, "#e3b55a");               // 船尾鎏金栏杆与尾灯
-      rectF(g, 1, 10, 1, 1, "#ffe588");
-      rectF(g, 3, 12, 21, 3, "#845a2e");              // 宽腹商船桃花心木船体
-      rectF(g, 24, 11, 2, 3, "#9c6e3a");              // 昂扬船首
-      rectF(g, 26, 10, 2, 1, "#6b4924");              // 斜伸船首斜桅
-      rectF(g, 4, 15, 19, 1, "#57391b");              // 龙骨水线阴影
-      rectF(g, 5, 16, 17, 1, "#bfe9f7");              // 碧浪水线高光
-      rectF(g, 3, 11, 21, 1, "#e0b054");              // 鎏金舷线
-      rectF(g, 8, 13, 1, 1, "#f5d378"); rectF(g, 13, 13, 1, 1, "#f5d378"); rectF(g, 18, 13, 1, 1, "#f5d378"); // 黄铜舷窗
-      rectF(g, 6, 9, 4, 2, "#bf8a49"); rectF(g, 10, 10, 3, 1, "#c94e3a"); // 甲板货箱与红布包裹
-      rectF(g, 14, 1, 1, 10, "#4a331c");              // 主桅
+      const { cv, g } = sprCtx(32, 24);
+      // 高耸雕花尾楼 + 尾灯 + 宽腹宝船船体
+      rectF(g, 2, 14, 5, 3, "#9c6e3a");
+      rectF(g, 2, 13, 4, 1, "#e8bc5e");
+      pxF(g, 1, 13, fr ? "#fff2a6" : "#ffd468");
+      rectF(g, 4, 15, 22, 4, "#845a2e");
+      rectF(g, 26, 14, 3, 3, "#9c6e3a");
+      rectF(g, 29, 12, 2, 2, "#6b4924");
+      rectF(g, 5, 19, 20, 1, "#57391b");
+      rectF(g, 6 + fr, 20, 18, 1, "#d4f4ff"); pxF(g, 25, 19, "#ffffff");
+      rectF(g, 4, 14, 22, 1, "#e6b656");
+      for (const px2 of [8, 13, 18, 22]) pxF(g, px2, 16, "#ffe084");
+      // 甲板满载货箱、青花瓷坛与掌舵船长剪影
+      rectF(g, 7, 12, 4, 2, "#bf8a49"); rectF(g, 12, 12, 3, 2, "#cf4c38"); pxF(g, 16, 13, "#82c4e8");
+      rectF(g, 5, 11, 2, 3, "#364a6e"); pxF(g, 5, 10, "#f2d6b2");
+      // 双桅鼓风红白硬帆与缆索
+      rectF(g, 14, 2, 1, 13, "#4a331c");
+      rectF(g, 22, 5, 1, 9, "#4a331c");
       if (kind === "merchant") {
-        for (let y = 2; y < 11; y++) {
-          const w = 2 + Math.round(Math.sin(((y - 2) / 8) * Math.PI) * 3.2 + (y - 2) * 0.55);
-          const isCream = ((y - 2) >> 1) % 2 === 0;
-          const base = isCream ? "#f7efe0" : "#d44b38";
-          const hi = isCream ? "#fffdf7" : "#e8634f";
-          rectF(g, 15, y, w, 1, base);                // 鼓风弧面红白条纹大商帆
-          rectF(g, 15 + Math.max(0, w - 2), y, Math.min(2, w), 1, hi);
+        for (let y = 3; y < 13; y++) {
+          const w = 3 + Math.round(Math.sin(((y - 3) / 9) * Math.PI) * (3.6 + fr * 0.6) + (y - 3) * 0.45);
+          const isCream = ((y - 3) >> 1) % 2 === 0;
+          rectF(g, 15, y, w, 1, isCream ? "#f7efe0" : "#d44b38");
+          rectF(g, 15 + Math.max(0, w - 2), y, Math.min(2, w), 1, isCream ? "#ffffff" : "#ee6a56");
         }
-        rectF(g, 11, 1, 3, 2, "#f2c54e");             // 金色燕尾商旗
+        for (let y = 6; y < 12; y++) {
+          const w = 2 + Math.round(Math.sin(((y - 6) / 5) * Math.PI) * 2.2);
+          rectF(g, 23, y, w, 1, (y & 1) ? "#f7efe0" : "#e05842");
+        }
+        rectF(g, 10 - fr, 2, 4 + fr, 2, "#f4c850"); pxF(g, 10 - fr, 3, "#cf4236");
       }
       return outlineSprite(cv, "#26180b");
     }
-    const { cv, g } = sprCtx(26, 18);
-    rectF(g, 2, 10, 3, 2, "#8f6938");                 // 轻快船尾甲板
-    rectF(g, 3, 11, 19, 3, "#7a572e");                // 远航卡拉维尔帆船船体
-    rectF(g, 1, 11, 2, 2, "#664723"); rectF(g, 22, 10, 2, 3, "#946d3b");
-    rectF(g, 24, 9, 2, 1, "#5c4020");                 // 船首斜桅
-    rectF(g, 3, 14, 19, 1, "#52391c");
-    rectF(g, 4, 15, 17, 1, "#c4ecf8");                // 破浪水线白沫
-    rectF(g, 3, 11, 20, 1, "#c99a52");                // 暖金木舷缘
-    rectF(g, 8, 12, 1, 1, "#f0cf7b"); rectF(g, 16, 12, 1, 1, "#f0cf7b"); // 铜舷窗
-    rectF(g, 13, 2, 1, 9, "#47311b");                 // 主桅
+    // 远洋探索双桅卡拉维尔帆船（30×22：主帆星盘徽记 + 前三角帆 + 瞭望斗 + 掌舵航海家）
+    const { cv, g } = sprCtx(30, 22);
+    rectF(g, 2, 13, 4, 2, "#8f6938");
+    rectF(g, 3, 14, 21, 4, "#7a572e");
+    rectF(g, 1, 14, 2, 2, "#664723"); rectF(g, 24, 13, 3, 3, "#946d3b");
+    rectF(g, 27, 11, 2, 2, "#5c4020");
+    rectF(g, 4, 18, 19, 1, "#52391c");
+    rectF(g, 5 + fr, 19, 17, 1, "#d2f4ff"); pxF(g, 23, 18, "#ffffff");
+    rectF(g, 3, 14, 21, 1, "#d4a458");
+    for (const px2 of [8, 14, 19]) pxF(g, px2, 16, "#f5d680");
+    // 船头瞭望水手与船尾舵手
+    rectF(g, 4, 11, 2, 2, "#d96444"); pxF(g, 4, 10, "#f4dcb8");
+    rectF(g, 13, 2, 1, 12, "#47311b"); rectF(g, 12, 4, 3, 1, "#6b4826"); // 主桅与瞭望鸦巢
+    rectF(g, 21, 5, 1, 9, "#47311b");                                   // 前桅
     if (kind === "ship" || kind === "rescue") {
       const isRescue = kind === "rescue";
-      const sailShade = isRescue ? "#c43a2d" : "#e3d7be";
-      const sailMain = isRescue ? "#e35344" : "#f7f1e1";
-      const sailHi = isRescue ? "#f77668" : "#fffdf7";
-      for (let y = 3; y < 10; y++) {
-        const w = 2 + Math.round(Math.sin(((y - 3) / 6) * Math.PI) * 2.2 + (y - 3) * 0.5);
-        rectF(g, 14, y, w, 1, sailMain);              // 饱满弧形鼓风帆面
+      const sailShade = isRescue ? "#c43a2d" : "#dfd2b6";
+      const sailMain = isRescue ? "#e35344" : "#f8f2e4";
+      const sailHi = isRescue ? "#f77668" : "#ffffff";
+      for (let y = 4; y < 13; y++) {
+        const w = 3 + Math.round(Math.sin(((y - 4) / 8) * Math.PI) * (3.0 + fr * 0.5) + (y - 4) * 0.4);
+        rectF(g, 14, y, w, 1, sailMain);
         rectF(g, 14, y, 1, 1, sailShade);
         rectF(g, 14 + Math.max(1, w - 2), y, 1, 1, sailHi);
       }
-      rectF(g, 10, 2, 3, 1, isRescue ? "#ffd966" : "#e8c872"); // 飘扬桅顶长旗
+      // 帆心朱红星芒十字纹 + 前三角风帆
+      pxF(g, 17, 8, "#cf4236"); pxF(g, 16, 8, "#cf4236"); pxF(g, 18, 8, "#cf4236"); pxF(g, 17, 7, "#cf4236"); pxF(g, 17, 9, "#cf4236");
+      for (let y = 6; y < 12; y++) {
+        rectF(g, 22, y, 2 + ((y - 6) >> 1), 1, sailMain);
+      }
+      rectF(g, 9 - fr, 2, 4 + fr, 1, isRescue ? "#ffd966" : "#4ac6d8");
     }
     return outlineSprite(cv, "#261a0d");
   });
@@ -8015,20 +8424,16 @@ function snowCapSprite(v) {     // 雪帽：山脊/树顶白帽（上白下沿�
   });
 }
 
-function roofSnowSprite(v) {    // 房顶薄雪盖（v0.6.19 新增）：白雪线沿屋脊扁条 + 檐口 1~2 处小垂雪，低对比，透明底（2 变体）
-  return sprGet(`rsnow${v}`, () => {
-    const { cv, g } = sprCtx(SPR, 4);                              // 16×4 扁条，画在屋顶上沿
-    rectF(g, 2, 0, 12, 2, "#f4f9fd");                              // 主雪线（上 2 行）
-    rectF(g, 1, 1, 14, 1, "#f4f9fd");                              // 次行略宽，压住屋脊两肩
-    rectF(g, 2, 2, 12, 1, "#c9dcea");                              // 底沿淡蓝雪棱
-    if (v === 0) {
-      rectF(g, 3, 3, 1, 1, "#c9dcea");                             // 檐口垂雪 ①
-      pxF(g, 4, 3, "#eef5fb");
-      rectF(g, 10, 3, 2, 1, "#c9dcea");                            // 檐口垂雪 ②（2px）
-    } else {
-      rectF(g, 4, 3, 2, 1, "#c9dcea");                             // 垂雪错位（2px）
-      pxF(g, 11, 3, "#c9dcea");                                    // 檐口垂雪 ②（1px）
-      pxF(g, 1, 2, "#eef5fb");                                     // 左端雪粒
+function roofSnowSprite(v) {    // 24×6 弧形飞檐覆雪与晶莹冰凌（适配 v1.1.0 24×38 高精民居）
+  return sprGet(`rsnow24_${v}`, () => {
+    const { cv, g } = sprCtx(24, 6);
+    rectF(g, 4, 0, 16, 2, "#f6fbff");
+    rectF(g, 2, 1, 20, 2, "#eef6fc");
+    rectF(g, 3, 3, 18, 1, "#c4daea");
+    const drips = v === 0 ? [4, 9, 15, 19] : [3, 7, 13, 18];
+    for (let i = 0; i < drips.length; i++) {
+      pxF(g, drips[i], 4, "#d4e6f4");
+      if (i % 2 === 0) pxF(g, drips[i], 5, "#eef7fd");
     }
     return cv;
   });
@@ -8245,69 +8650,199 @@ function roadOrganicSprite(orthoMask, diagMask, eTier, v) {
   });
 }
 
-// 透明底独立自然植被/林木精灵（v0.19.0：脱离整格草底，供亚格随机微偏移自由错落造景，彻底打破树林行列网格感）
-function floraPropSprite(tile, v, stock) {
+// ---- v1.1.0 24×28 高精多树种四季随风摇曳自然植被精灵（樟榕古木 / 云岭苍松 / 烟波垂柳 / 春樱秋枫 + 潇湘竹林 / 硕果树 / 繁花莓丛 / 灵芝苔木 / 八瓣月光宝莲）----
+function floraPropSprite(tile, v, stock, swayFrame, season) {
   const vv = (v || 0) & 3, st = (stock || 0) | 0;
-  return sprGet(`floraP:${tile}:${vv}:${st}`, () => {
-    const { cv, g } = sprCtx(16, 18);
-    const y0 = 2;
-    if (tile === T.TREE || tile === T.FRUIT) {
-      rectF(g, 6, y0 + 10, 4, 5, "#6b4829");
-      rectF(g, 8, y0 + 10, 2, 5, "#4c311a");
-      pxF(g, 5, y0 + 14, "#593b20"); pxF(g, 10, y0 + 14, "#4c311a");
-      fillEllipseF(g, 8, y0 + 7.2, 6.2, 5.4, "#2c5e2e");
-      fillEllipseF(g, 7.6, y0 + 6.3, 5.4, 4.6, "#3b7a3a");
-      fillEllipseF(g, 6.8, y0 + 5.2, 4.1, 3.5, "#4e9646");
-      fillEllipseF(g, 5.8, y0 + 4.0, 2.7, 2.2, "#6ab358");
-      pxF(g, 5, y0 + 3, "#8ad06e"); pxF(g, 6, y0 + 3, "#8ad06e");
-      if (tile === T.FRUIT && st > 0) {
-        const pts = [[5, y0 + 6], [10, y0 + 5], [7, y0 + 8], [11, y0 + 8], [4, y0 + 8]];
-        const cnt = Math.min(pts.length, st + 1);
-        for (let i = 0; i < cnt; i++) {
-          rectF(g, pts[i][0], pts[i][1], 2, 2, "#df3e32");
-          pxF(g, pts[i][0], pts[i][1], "#ff8870");
+  const sw = ((swayFrame || 0) % 3) - 1; // -1, 0, +1 微风拂冠位移
+  const sn = season || "summer";
+  return sprGet(`floraV11:${tile}:${vv}:${st}:${sw + 1}:${sn}`, () => {
+    const W = 24, H = 28;
+    const { cv, g } = sprCtx(W, H);
+
+    if (tile === T.TREE) {
+      if (vv === 1) {
+        // 树种 1：云岭迎客苍松（曲干鳞皮 + 四叠水平松针云片 + 冬雪覆松）
+        rectF(g, 11, 14, 3, 12, "#6e4326");
+        rectF(g, 13, 15, 1, 11, "#472a16");
+        rectF(g, 9, 25, 2, 2, "#5c361e"); rectF(g, 14, 25, 2, 2, "#472a16");
+        rectF(g, 8, 16, 4, 2, "#5c361e"); rectF(g, 13, 12, 4, 2, "#5c361e");
+        const pads = [[12 + sw, 6, 5.8, 2.8], [8 + sw, 11, 5.2, 2.6], [16 + sw, 10, 5.4, 2.5], [12, 14, 6.8, 2.8]];
+        for (const [cx, cy, rx, ry] of pads) {
+          fillEllipseF(g, cx, cy + 0.8, rx, ry, "#1c482c");
+          fillEllipseF(g, cx - 0.3, cy, rx * 0.9, ry * 0.85, "#2a683c");
+          fillEllipseF(g, cx - 0.8, cy - 0.6, rx * 0.65, ry * 0.6, "#3f8c4c");
+          pxF(g, Math.round(cx - rx * 0.4), Math.round(cy - 1), "#68b864");
+          if (sn === "winter") fillEllipseF(g, cx, cy - 1.0, rx * 0.72, 1.1, "#f2f8fd");
+        }
+      } else if (vv === 2) {
+        // 树种 2：烟波垂柳（微倾苍干 + 七束柔美随风飘拂柳丝绦）
+        rectF(g, 10, 14, 3, 12, "#66482c");
+        rectF(g, 12, 14, 1, 12, "#452f1b");
+        rectF(g, 9, 25, 2, 2, "#553b22"); rectF(g, 13, 25, 2, 2, "#452f1b");
+        fillEllipseF(g, 12 + sw * 0.5, 9.5, 7.6, 5.0, "#2f6c36");
+        fillEllipseF(g, 11.4 + sw * 0.6, 8.2, 6.4, 4.0, "#489244");
+        fillEllipseF(g, 10.6 + sw * 0.6, 7.0, 4.6, 2.8, "#72bc58");
+        const frondCol = sn === "autumn" ? "#d4b84a" : sn === "spring" ? "#82d462" : "#62b050";
+        const frondDk = sn === "autumn" ? "#a88c32" : "#3c8038";
+        for (let fx = 5; fx <= 19; fx += 2) {
+          const len = (fx === 5 || fx === 19) ? 8 : (fx === 11 ? 5 : 9);
+          for (let s = 0; s < len; s++) {
+            const wx = fx + Math.round((s / len) * sw * 1.6);
+            pxF(g, wx, 11 + s, (s & 1) ? frondCol : frondDk);
+          }
+        }
+      } else if (vv === 3 && (sn === "spring" || sn === "autumn")) {
+        // 树种 3（春秋盛景）：春绽绯粉桃樱花海 + 落英缤纷；秋染丹枫金杏 + 红叶满阶
+        rectF(g, 10, 15, 4, 11, "#634028"); rectF(g, 12, 15, 2, 11, "#452b19");
+        rectF(g, 8, 13, 3, 2, "#634028"); rectF(g, 13, 12, 3, 2, "#452b19");
+        rectF(g, 9, 25, 2, 2, "#52341f"); rectF(g, 14, 25, 2, 2, "#452b19");
+        const pal = sn === "spring"
+          ? ["#c8567c", "#ea7ea2", "#ffb2cc", "#ffe6f0"]
+          : ["#9e3222", "#d6542c", "#f28c32", "#ffd04c"];
+        const lobes = [[8 + sw, 11, 5.2, 4.4], [16 + sw, 11, 5.2, 4.4], [12 + sw, 7.5, 6.2, 4.8], [12 + sw * 0.5, 12, 6.8, 4.2]];
+        for (const [lx, ly, rx, ry] of lobes) fillEllipseF(g, lx, ly, rx, ry, pal[0]);
+        for (const [lx, ly, rx, ry] of lobes) fillEllipseF(g, lx - 0.4, ly - 0.5, rx * 0.84, ry * 0.82, pal[1]);
+        fillEllipseF(g, 11 + sw, 6.8, 4.6, 3.2, pal[2]);
+        fillEllipseF(g, 7.5 + sw, 9.8, 3.2, 2.4, pal[2]);
+        fillEllipseF(g, 15.2 + sw, 9.8, 3.0, 2.2, pal[2]);
+        pxF(g, 10 + sw, 5, pal[3]); pxF(g, 12 + sw, 6, pal[3]); pxF(g, 7 + sw, 9, pal[3]); pxF(g, 15 + sw, 9, pal[3]);
+        // 树根落花/落叶与随风飘瓣
+        pxF(g, 7, 26, pal[2]); pxF(g, 15, 26, pal[1]); pxF(g, 18 + sw, 19, pal[2]);
+      } else {
+        // 树种 0（及夏冬阔叶乔木）：板根虬干樟榕古木 + 五团簇吉卜力立体叶冠
+        rectF(g, 10, 15, 4, 11, "#6e492a");
+        rectF(g, 12, 15, 2, 11, "#4b301a");
+        pxF(g, 11, 18, "#875c37"); pxF(g, 11, 21, "#875c37");
+        rectF(g, 8, 25, 3, 2, "#5c3c22"); rectF(g, 13, 25, 3, 2, "#4b301a");
+        rectF(g, 8, 13, 3, 2, "#5c3c22"); rectF(g, 13, 13, 3, 2, "#4b301a");
+        const c0 = sn === "autumn" ? "#4e5e28" : "#23522a";
+        const c1 = sn === "autumn" ? "#768232" : "#337236";
+        const c2 = sn === "autumn" ? "#a49e3c" : "#4b9444";
+        const c3 = sn === "autumn" ? "#cfa844" : "#6ebb58";
+        const lobes = [[7.5 + sw, 11.5, 5.0, 4.3], [16.5 + sw, 11.5, 5.0, 4.3], [12 + sw, 7.6, 6.3, 5.0], [12 + sw * 0.5, 12.2, 6.8, 4.4]];
+        for (const [lx, ly, rx, ry] of lobes) fillEllipseF(g, lx, ly, rx, ry, c0);
+        for (const [lx, ly, rx, ry] of lobes) fillEllipseF(g, lx - 0.4, ly - 0.5, rx * 0.84, ry * 0.82, c1);
+        fillEllipseF(g, 11 + sw, 6.8, 4.8, 3.4, c2);
+        fillEllipseF(g, 7.2 + sw, 10.2, 3.3, 2.5, c2);
+        fillEllipseF(g, 15.5 + sw, 10.4, 3.0, 2.2, c2);
+        fillEllipseF(g, 10.2 + sw, 5.6, 2.8, 1.9, c3);
+        pxF(g, 9 + sw, 5, "#96dc76"); pxF(g, 11 + sw, 5, "#96dc76"); pxF(g, 6 + sw, 9, c3);
+        if (sn === "winter") {
+          fillEllipseF(g, 11.5 + sw, 4.6, 4.6, 1.4, "#f4f9fd");
+          fillEllipseF(g, 7.5 + sw, 8.2, 2.8, 1.0, "#e8f2fa");
+          fillEllipseF(g, 16 + sw, 8.4, 2.8, 1.0, "#ddeaf5");
         }
       }
-    } else if (tile === T.BAMBOO) {
-      const xs = [3, 6, 9, 12];
-      for (let i = 0; i < 4; i++) {
-        const bx = xs[i], top = y0 + (i % 2 === 0 ? 1 : 2);
-        rectF(g, bx, top, 2, 14 - (top - y0), i % 2 ? "#478c44" : "#5ca653");
-        rectF(g, bx + 1, top, 1, 14 - (top - y0), "#356e34");
-        for (let ny = top + 3; ny < y0 + 13; ny += 4) rectF(g, bx, ny, 2, 1, "#8ed07c");
-      }
-      rectF(g, 2, y0 + 2, 3, 1, "#7cc46b"); rectF(g, 7, y0, 4, 1, "#8ed07c");
-      rectF(g, 11, y0 + 3, 3, 1, "#7cc46b");
-      rectF(g, 8, y0 + 12, 2, 3, "#c49a52"); pxF(g, 8, y0 + 11, "#dfc078");
-    } else if (tile === T.BERRY) {
-      fillEllipseF(g, 8, y0 + 9.5, 5.4, 4.0, "#2f6834");
-      fillEllipseF(g, 7.5, y0 + 8.6, 4.4, 3.2, "#438844");
-      fillEllipseF(g, 6.8, y0 + 7.6, 2.8, 2.0, "#5ea856");
+      return outlineSprite(cv, "#182218");
+    }
+
+    if (tile === T.FRUIT) {
+      // 24×28 丰茂果木：春花白蕊 / 累累红苹果与金柑双变体
+      rectF(g, 10, 15, 4, 11, "#6e4828"); rectF(g, 12, 15, 2, 11, "#4c3019");
+      rectF(g, 9, 25, 2, 2, "#5c3c20"); rectF(g, 13, 25, 2, 2, "#4c3019");
+      const lobes = [[8 + sw, 11.2, 5.0, 4.2], [16 + sw, 11.2, 5.0, 4.2], [12 + sw, 7.6, 6.0, 4.8], [12, 12.2, 6.4, 4.2]];
+      for (const [lx, ly, rx, ry] of lobes) fillEllipseF(g, lx, ly, rx, ry, "#275c2c");
+      for (const [lx, ly, rx, ry] of lobes) fillEllipseF(g, lx - 0.4, ly - 0.5, rx * 0.84, ry * 0.82, "#3c803a");
+      fillEllipseF(g, 11 + sw, 6.8, 4.4, 3.0, "#56a44a");
+      fillEllipseF(g, 9.8 + sw, 5.8, 2.5, 1.7, "#78c65e");
+      const pts = [[7 + sw, 10], [11 + sw, 7], [15 + sw, 9], [9 + sw, 13], [14 + sw, 13], [6 + sw, 13]];
       if (st > 0) {
-        const bpts = [[5, y0 + 8], [9, y0 + 7], [7, y0 + 10], [11, y0 + 9], [4, y0 + 10]];
-        for (let i = 0; i < Math.min(bpts.length, st + 1); i++) {
-          pxF(g, bpts[i][0], bpts[i][1], i % 2 ? "#e84a5f" : "#ff6b81");
+        const isCitrus = (vv & 1) === 1;
+        const mainC = isCitrus ? "#f09828" : "#dc382e";
+        const hiC = isCitrus ? "#ffe278" : "#ff927e";
+        const cnt = Math.min(pts.length, st + 2);
+        for (let i = 0; i < cnt; i++) {
+          rectF(g, pts[i][0], pts[i][1], 2, 2, mainC);
+          pxF(g, pts[i][0], pts[i][1], hiC);
+          pxF(g, pts[i][0] + 1, pts[i][1] - 1, "#82d462");
         }
       } else {
-        pxF(g, 6, y0 + 8, "#fff2c6"); pxF(g, 10, y0 + 9, "#fff2c6");
+        for (let i = 0; i < 5; i++) {
+          pxF(g, pts[i][0], pts[i][1], "#fff8ee"); pxF(g, pts[i][0] + 1, pts[i][1], "#ffd2dc");
+        }
       }
-    } else if (tile === T.MUSHROOM) {
-      rectF(g, 3, y0 + 11, 10, 3, "#6b4a2e"); rectF(g, 4, y0 + 11, 5, 1, "#558c46");
-      rectF(g, 5, y0 + 8, 2, 4, "#efe6d4");
-      fillEllipseF(g, 6, y0 + 7.5, 3.4, 2.0, "#d63b2f");
-      pxF(g, 5, y0 + 7, "#fff8ec"); pxF(g, 7, y0 + 7, "#fff8ec");
-      rectF(g, 10, y0 + 9, 2, 3, "#e8c266");
-      fillEllipseF(g, 11, y0 + 8.8, 2.2, 1.3, "#f4b43a");
-    } else if (tile === T.MOONBLOOM) {
-      fillEllipseF(g, 8, y0 + 11, 4.6, 2.4, "#2d6e5e");
-      pxF(g, 8, y0 + 6, "#b8f2ff");
-      rectF(g, 6, y0 + 7, 4, 3, "#7ce2ff");
-      pxF(g, 5, y0 + 8, "#a6eeff"); pxF(g, 10, y0 + 8, "#a6eeff");
-      pxF(g, 7, y0 + 9, "#a6eeff"); pxF(g, 8, y0 + 5, "#e4fbff");
-      rectF(g, 7, y0 + 7, 2, 2, "#ffe884");
-      pxF(g, 4, y0 + 5, "#bff6ff"); pxF(g, 11, y0 + 6, "#ffe884");
+      return outlineSprite(cv, "#182218");
     }
-    return cv;
+
+    if (tile === T.BAMBOO) {
+      // 24×28 潇湘翠竹丛：五竿错落修竹随风微弯 + 白粉竹节 + 个字羽叶簇 + 双春笋
+      const culms = [[5, 5], [8, 3], [12, 2], [15, 4], [18, 6]];
+      for (let i = 0; i < culms.length; i++) {
+        const [bx0, topY] = culms[i];
+        for (let y = topY; y < 26; y++) {
+          const bend = y < 14 ? Math.round(((14 - y) / 12) * sw) : 0;
+          const bx = bx0 + bend;
+          const isNode = ((y - topY) % 5) === 3;
+          if (isNode) {
+            rectF(g, bx, y, 2, 1, "#a6e28e");
+          } else {
+            pxF(g, bx, y, (i & 1) ? "#54a04e" : "#68b85c");
+            pxF(g, bx + 1, y, "#367035");
+          }
+        }
+      }
+      const sprays = [[4 + sw, 5], [9 + sw, 2], [13 + sw, 4], [17 + sw, 6], [6 + sw, 10], [15 + sw, 11]];
+      for (const [sx, sy] of sprays) {
+        rectF(g, sx - 1, sy, 4, 1, "#78c866");
+        pxF(g, sx - 2, sy + 1, "#56a24c"); pxF(g, sx + 2, sy + 1, "#8ee07a");
+        pxF(g, sx, sy + 2, "#458a3e");
+      }
+      // 苔石与鲜嫩竹笋
+      rectF(g, 10, 23, 2, 3, "#c89c52"); pxF(g, 10, 22, "#e8cc82");
+      rectF(g, 16, 24, 2, 2, "#b88c46"); pxF(g, 16, 23, "#dfc076");
+      return outlineSprite(cv, "#162216");
+    }
+
+    if (tile === T.BERRY) {
+      // 繁花硕果浆果灌丛
+      fillEllipseF(g, 12 + sw * 0.4, 20.5, 7.6, 5.2, "#25582c");
+      fillEllipseF(g, 11.5 + sw * 0.5, 19.2, 6.4, 4.3, "#3b7c3c");
+      fillEllipseF(g, 9.5 + sw * 0.5, 17.8, 4.0, 2.8, "#56a24e");
+      fillEllipseF(g, 14.5 + sw * 0.5, 18.2, 3.6, 2.5, "#4e9848");
+      const bpts = [[8, 18], [11, 16], [15, 18], [10, 21], [14, 21], [17, 20], [7, 20]];
+      if (st > 0) {
+        const isBlue = (vv & 1) === 1;
+        for (let i = 0; i < Math.min(bpts.length, st + 3); i++) {
+          const bx = bpts[i][0] + (bpts[i][1] < 19 ? sw : 0), by = bpts[i][1];
+          rectF(g, bx, by, 2, 2, isBlue ? "#4e68d8" : "#e63e58");
+          pxF(g, bx, by, isBlue ? "#9eb8ff" : "#ff98a8");
+        }
+      } else {
+        for (let i = 0; i < 4; i++) {
+          pxF(g, bpts[i][0], bpts[i][1], "#fff8dc"); pxF(g, bpts[i][0] + 1, bpts[i][1], "#ffd0dc");
+        }
+      }
+      return outlineSprite(cv, "#182218");
+    }
+
+    if (tile === T.MUSHROOM) {
+      // 苔木灵芝仙菌丛 + 浮动荧光孢子
+      rectF(g, 4, 22, 16, 4, "#664529"); rectF(g, 4, 24, 16, 2, "#48301b");
+      rectF(g, 5, 22, 7, 1, "#529244"); pxF(g, 14, 22, "#6ab256");
+      // 主红伞白斑菌
+      rectF(g, 8, 17, 3, 6, "#f4ead8"); rectF(g, 10, 17, 1, 6, "#d4c6ae");
+      fillEllipseF(g, 9.5, 16.5, 4.8, 2.8, "#cf352a");
+      fillEllipseF(g, 9.0, 15.8, 3.6, 1.8, "#ea4e3e");
+      pxF(g, 7, 16, "#fffaf0"); pxF(g, 10, 15, "#fffaf0"); pxF(g, 12, 16, "#fffaf0");
+      // 副金黄鸡油菌簇
+      rectF(g, 15, 19, 2, 4, "#f0dca8");
+      fillEllipseF(g, 16, 18.6, 3.0, 1.8, "#e89e2c");
+      fillEllipseF(g, 15.6, 18.1, 2.0, 1.1, "#ffd04e");
+      pxF(g, 6 + sw, 12, "#9ef8ee"); pxF(g, 17 - sw, 14, "#ffe888");
+      return outlineSprite(cv, "#1c1814");
+    }
+
+    // T.MOONBLOOM：八瓣重台星蕊月光宝莲
+    fillEllipseF(g, 12, 23, 7.2, 3.2, "#215c4e");
+    fillEllipseF(g, 11.5, 22.5, 5.8, 2.4, "#32826e");
+    fillEllipseF(g, 12 + sw * 0.4, 19.5, 5.4, 3.2, "#5cc8f2");
+    fillEllipseF(g, 12 + sw * 0.5, 18.2, 4.2, 2.8, "#98ebff");
+    fillEllipseF(g, 12 + sw * 0.5, 17.0, 2.8, 2.2, "#e6fbff");
+    pxF(g, 7 + sw, 18, "#84e4ff"); pxF(g, 17 + sw, 18, "#84e4ff");
+    pxF(g, 12 + sw, 14, "#ffffff");
+    rectF(g, 11 + sw, 17, 2, 2, "#ffe478");
+    pxF(g, 6 - sw, 13, "#b8f8ff"); pxF(g, 18 + sw, 14, "#ffe88e");
+    return outlineSprite(cv, "#12242c");
   });
 }
 
@@ -8344,21 +8879,70 @@ function screenToWorld(sx, sy, vw, vh) {
   };
 }
 
-// ---- 1. 透明底山岩与矿洞景物精灵（彻底去除旧方块底色，贴合任意连续坡地） ----
+// ---- 1. v1.1.0 24×24 多面体苔岩奇峰与枕木晶脉矿洞精灵（透明底描边，贴合任意连续坡地） ----
 function rockPropSprite(isCave, v) {
   const vv = (v || 0) & 3;
-  return sprGet(`v1Rock:${isCave ? 1 : 0}:${vv}`, () => {
-    const { cv, g } = sprCtx(16, 16);
+  return sprGet(`v11Rock:${isCave ? 1 : 0}:${vv}`, () => {
+    const { cv, g } = sprCtx(24, 24);
     if (isCave) {
-      stampArt(g, CAVE_ROWS, CAVE_PAL, 1.0);
+      // 后景山岩穹体 + 岩顶青苔灌丛 + 杉木矿道门框 + 幽深晶脉洞窟 + 悬吊矿灯 + 枕木铁轨
+      fillEllipseF(g, 12, 13.5, 9.6, 8.2, "#4e5768");
+      fillEllipseF(g, 10.6, 11.8, 8.2, 6.8, "#6c788c");
+      fillEllipseF(g, 9.2, 9.4, 5.4, 3.8, "#8f9db2");
+      fillEllipseF(g, 10.5, 6.2, 5.8, 2.0, "#498642");
+      pxF(g, 8, 5, "#6eb85a"); pxF(g, 12, 5, "#6eb85a"); pxF(g, 15, 7, "#589c4e");
+      // 杉木横梁与立柱支护
+      rectF(g, 6, 10, 2, 11, "#784e2a"); rectF(g, 6, 10, 1, 11, "#a26c3d");
+      rectF(g, 16, 10, 2, 11, "#633e20"); rectF(g, 16, 10, 1, 11, "#8a5a32");
+      rectF(g, 5, 8, 14, 2, "#8a5a32"); rectF(g, 5, 8, 14, 1, "#b67d4a");
+      // 幽深矿道与荧光蓝晶/金矿脉
+      rectF(g, 8, 10, 8, 11, "#0d111b");
+      rectF(g, 9, 11, 6, 9, "#171e2e");
+      pxF(g, 9, 13, "#66e6f8"); pxF(g, 10, 14, "#bffbff");
+      pxF(g, 14, 12, "#ffd868"); pxF(g, 13, 16, "#66e6f8"); pxF(g, 14, 17, "#ffd868");
+      // 梁下暖黄防风矿灯
+      pxF(g, 15, 10, "#4a3622"); rectF(g, 14, 11, 2, 2, "#ffe278"); pxF(g, 14, 11, "#ffffff");
+      // 洞口延伸矿车枕木与钢轨
+      for (const ry of [19, 21]) rectF(g, 8, ry, 8, 1, "#6b4726");
+      rectF(g, 9, 18, 1, 5, "#9aa6b8"); rectF(g, 14, 18, 1, 5, "#9aa6b8");
     } else {
-      let rows = vv < 2 ? MTN_SNOW : MTN_BARE;
-      if (vv & 1) rows = mirrorRows(rows);
-      // 去掉最底部铺满整行的草边字符 'g'，保持自然不规则岩石底缘
-      const clean = rows.map((r, idx) => idx >= 13 ? r.replace(/g/g, ".") : r);
-      stampArt(g, clean, MTN_PAL, V_BRIGHT[vv]);
+      // 双峰多面体花岗山岩（西北受光亮脊、东南背光暗壁、翠苔草簇与高海拔雪冠）
+      const flip = (vv & 1) !== 0;
+      const snowy = vv < 2;
+      const fx = x => flip ? (21 - x) : x;
+      for (let y = 4; y <= 21; y++) {
+        const t = (y - 4) / 17;
+        const mainHalf = Math.round(1.6 + Math.pow(t, 0.82) * 7.8);
+        const cx = 11;
+        for (let dx = -mainHalf; dx <= mainHalf; dx++) {
+          const px = cx + dx;
+          if (px < 1 || px > 22) continue;
+          const ridge = -Math.round(Math.sin(t * 2.4) * 1.2);
+          const isLit = dx <= ridge;
+          let col = isLit ? (dx < ridge - 2 ? "#b4c2d4" : "#919fb3") : (dx > ridge + 3 ? "#3c4556" : "#566276");
+          if (snowy && y <= 9 + ((Math.abs(dx) * 3) % 3)) {
+            col = isLit ? "#f5faff" : "#c8dcf2";
+          }
+          pxF(g, fx(px), y, col);
+        }
+      }
+      // 副岩峰叠石层次
+      for (let y = 11; y <= 21; y++) {
+        const t = (y - 11) / 10;
+        const sh = Math.round(1.4 + t * 4.4);
+        for (let dx = -sh; dx <= sh; dx++) {
+          const px = 16 + dx;
+          if (px < 2 || px > 22) continue;
+          const col = (snowy && y <= 13) ? (dx <= 0 ? "#eef6ff" : "#bfd4ec") : (dx <= 0 ? "#9aa8bc" : "#465062");
+          pxF(g, fx(px), y, col);
+        }
+      }
+      // 岩隙青苔垫与石英闪光点
+      rectF(g, fx(5), 19, 3, 2, "#4b8844"); pxF(g, fx(6), 18, "#6eb85a");
+      rectF(g, fx(14), 20, 4, 2, "#3f753a"); pxF(g, fx(15), 19, "#62ab52");
+      if (vv === 2) { pxF(g, fx(10), 13, "#e2be62"); pxF(g, fx(12), 15, "#fff0a6"); }
     }
-    return cv;
+    return outlineSprite(cv, "#1a1e26");
   });
 }
 
@@ -8730,17 +9314,42 @@ function _drawRiversAndPonds(ctx, vw, vh, scale, animT) {
     ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#39917c";
     ctx.beginPath(); ctx.ellipse(-rx * 0.08, -ry * 0.08, rx * 0.76, ry * 0.74, 0, 0, Math.PI * 2); ctx.fill();
-    // 荷叶与粉荷花
-    ctx.fillStyle = "#52ad58";
-    ctx.beginPath(); ctx.arc(-rx * 0.34, -ry * 0.18, Math.max(2, scale * 0.16), 0, Math.PI * 1.85); ctx.fill();
-    ctx.beginPath(); ctx.arc(rx * 0.28, ry * 0.24, Math.max(1.8, scale * 0.13), 0.4, Math.PI * 2.2); ctx.fill();
-    ctx.fillStyle = "#f9b4cc";
-    ctx.beginPath(); ctx.arc(-rx * 0.28, -ry * 0.24, Math.max(1.3, scale * 0.08), 0, Math.PI * 2); ctx.fill();
-    // 涟漪光丝
+    // 缺口碧荷叶、重瓣粉白芙蕖与金蕊
+    ctx.fillStyle = "#4ba852";
+    ctx.beginPath(); ctx.arc(-rx * 0.34, -ry * 0.18, Math.max(2.2, scale * 0.17), 0.15, Math.PI * 1.92); ctx.fill();
+    ctx.beginPath(); ctx.arc(rx * 0.28, ry * 0.24, Math.max(1.9, scale * 0.14), 0.45, Math.PI * 2.15); ctx.fill();
+    ctx.beginPath(); ctx.arc(rx * 0.06, -ry * 0.32, Math.max(1.6, scale * 0.11), 0, Math.PI * 1.8); ctx.fill();
+    ctx.fillStyle = "#f79ebe";
+    ctx.beginPath(); ctx.arc(-rx * 0.28, -ry * 0.24, Math.max(1.5, scale * 0.095), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffe8f2";
+    ctx.beginPath(); ctx.arc(-rx * 0.28, -ry * 0.25, Math.max(1.0, scale * 0.055), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffe066";
+    ctx.fillRect(-rx * 0.29, -ry * 0.25, Math.max(1, scale * 0.04), Math.max(1, scale * 0.04));
+    // 塘畔随风摇曳香蒲苇丛
+    if (scale >= 10) {
+      const rSway = Math.sin(animT * 2.3 + pd.id) * scale * 0.08;
+      for (const [bx, by, hMul] of [[-rx * 0.78, -ry * 0.42, 0.46], [-rx * 0.68, -ry * 0.54, 0.38], [rx * 0.74, -ry * 0.34, 0.42]]) {
+        ctx.strokeStyle = "#4d9644";
+        ctx.lineWidth = Math.max(1, scale * 0.06);
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + rSway, by - scale * hMul); ctx.stroke();
+        ctx.fillStyle = "#6e4222";
+        ctx.fillRect(bx + rSway - scale * 0.03, by - scale * (hMul * 0.85), Math.max(1.2, scale * 0.065), Math.max(2, scale * 0.14));
+      }
+    }
+    // 涟漪光丝与点水碧蜻蜓
     ctx.strokeStyle = "rgba(220,252,245,0.55)";
     ctx.lineWidth = Math.max(1, scale * 0.06);
     const rip = 0.25 + 0.12 * Math.sin(animT * 2 + pd.id);
     ctx.beginPath(); ctx.ellipse(rx * 0.1, -ry * 0.05, rx * rip, ry * rip, 0, 0, Math.PI * 2); ctx.stroke();
+    if (scale >= 12) {
+      const dfA = animT * 1.9 + pd.id * 1.7;
+      const dx = Math.cos(dfA) * rx * 0.46, dy = Math.sin(dfA * 2) * ry * 0.28 - scale * 0.18;
+      ctx.fillStyle = "#4ce6d8";
+      ctx.fillRect(dx - scale * 0.08, dy, Math.max(2, scale * 0.16), Math.max(1, scale * 0.045));
+      ctx.fillStyle = "rgba(232, 250, 255, 0.85)";
+      const wf = Math.abs(Math.sin(animT * 18 + pd.id)) * scale * 0.11;
+      ctx.fillRect(dx - scale * 0.03, dy - wf, Math.max(1.2, scale * 0.07), Math.max(1.2, wf * 2));
+    }
     ctx.restore();
   }
 }
@@ -8832,13 +9441,25 @@ function _drawPolygonFarms(ctx, vw, vh, scale, animT) {
     }
     ctx.restore();
 
-    // 田角界石点缀
+    // 田角界石点缀 + 春夏田畴翩跹彩蝶
     if (scale >= 13) {
       ctx.fillStyle = "#b8b0a0";
       for (let k = 0; k < f.poly.length; k += 2) {
         const vp = worldToScreen(f.poly[k].x, f.poly[k].y, vw, vh);
         ctx.beginPath();
         ctx.arc(vp.x, vp.y, Math.max(1.3, scale * 0.09), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const sn = seasonOf(world.time);
+      if ((sn === "spring" || sn === "summer") && (f.maturity || 0) > 0.22) {
+        const ba = animT * 1.65 + f.id * 2.1;
+        const bx = center.x + Math.cos(ba) * maxPx * 0.42;
+        const by = center.y + Math.sin(ba * 1.7) * maxPx * 0.30 - scale * 0.22;
+        const wingW = (0.05 + 0.07 * Math.abs(Math.sin(animT * 11 + f.id))) * scale;
+        ctx.fillStyle = (f.id & 1) ? "#ffe26e" : "#ffd4e8";
+        ctx.beginPath();
+        ctx.ellipse(bx - wingW * 0.6, by, wingW, scale * 0.075, -0.3, 0, Math.PI * 2);
+        ctx.ellipse(bx + wingW * 0.6, by, wingW, scale * 0.075, 0.3, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -9125,43 +9746,76 @@ function _drawAgentEntity(ctx, a, sx, sy, scale, animT, selectedEntity, viewW, v
   ctx.ellipse(sx, sy, drawS * 0.30, drawS * 0.14, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 骑乘骏马状态直接绘制 16×24 精绘骑手精灵
+  // 骑乘骏马状态：绘制 20×26 四相奔腾披风骑手精灵 + 疾驰马蹄轻尘
   if (a.mount) {
-    const rSpr = riderSprite(((a.phase * 2) | 0) & 1);
+    const rFrame = a.state === "walk" ? (((a.phase * 2.1) | 0) & 3) : 0;
+    const rSpr = riderSprite(rFrame);
     const flip = a.face === "left";
+    const rw = drawS * 1.24, rh = rw * (26 / 20);
+    if (a.state === "walk" && scale >= 12) {
+      const dir = flip ? 1 : -1;
+      const puff = (a.phase * 2.1) % 1;
+      ctx.fillStyle = `rgba(218, 198, 162, ${(1 - puff) * 0.42})`;
+      ctx.beginPath();
+      ctx.arc(sx + dir * (drawS * 0.35 + puff * drawS * 0.3), sy - puff * drawS * 0.12, drawS * (0.08 + puff * 0.09), 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.save();
     ctx.translate(sx, sy);
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(rSpr, -drawS * 0.5, -drawS * 1.45, drawS, drawS * 1.5);
+    ctx.drawImage(rSpr, -rw * 0.5, -rh * 0.95, rw, rh);
     ctx.restore();
     return;
   }
 
   const look = agentLook(a.id);
   const fBit = ((a.phase * 2) | 0) & 1;
+  const f4 = ((a.phase * 2.2) | 0) & 3;
   const vw = a.face === "up" ? "back" : a.face === "down" ? "front" : "side";
   const flip = a.face === "left";
 
-  let pose = "stand", legPose = "stand";
+  let pose = "stand", legPose = "stand", actKind = "";
   if (a.state === "sleep") {
     pose = "sleep";
   } else if (a.state === "walk") {
-    const fast = a.coffeeT > 0;
-    pose = fast ? (fBit ? "run1" : "run2") : (fBit ? "walk1" : "walk2");
-    legPose = pose;
+    if (a.drunkT > 0 && (((a.phase * 1.4) | 0) % 9) === 4) {
+      pose = "stumble";
+    } else {
+      const fast = a.coffeeT > 0;
+      pose = (fast ? "run" : "walk") + f4;
+      legPose = pose;
+    }
   } else if (a.state === "eat") {
     pose = fBit ? "eat1" : "eat2";
   } else if (a.state === "drink") {
     pose = fBit ? "drink1" : "drink2";
+  } else if (a.state === "play") {
+    actKind = a.actKind || "cheer";
+    if (actKind === "bathe") { pose = fBit ? "bathe1" : "bathe2"; }
+    else if (actKind === "read") { pose = fBit ? "read1" : "read2"; }
+    else if (actKind === "chat") { pose = fBit ? "chat1" : "chat2"; }
+    else if (actKind === "pet") { pose = fBit ? "pet1" : "pet2"; legPose = "kneel"; }
+    else if (actKind === "survey") { pose = fBit ? "survey1" : "survey2"; }
+    else { pose = fBit ? "cheer1" : "cheer2"; legPose = fBit ? "dance1" : "dance2"; }
   } else if (a.state === "work") {
     const tkType = a.task ? a.task.type : "";
     if (tkType === "CHOP") pose = fBit ? "axe1" : "axe2";
-    else if (tkType === "POLY_FARM" || tkType === "FORAGE") pose = fBit ? "hoe1" : "hoe2";
+    else if (tkType === "FORAGE") pose = fBit ? "forage1" : "forage2";
+    else if (tkType === "SURVEY") pose = fBit ? "survey1" : "survey2";
+    else if (tkType === "POLY_FARM") pose = fBit ? "hoe1" : "hoe2";
     else if (tkType === "MINE" || tkType === "DIG_POND" || tkType === "EARTHWORK") pose = fBit ? "shovel1" : "shovel2";
     else if (tkType === "FISH") { pose = fBit ? "fish1" : "fish2"; legPose = "fish"; }
     else if (tkType === "CRAFT_DRINK") pose = fBit ? "brew1" : "brew2";
     else pose = fBit ? "hammer1" : "hammer2";
+  } else if (a.cheerT > 0 && (((animT * 1.4 + a.id) | 0) % 5) === 0) {
+    pose = fBit ? "chat1" : "stand";
   }
+
+  const isBathe = pose === "bathe1" || pose === "bathe2";
+  let expr = "";
+  if (isBathe) expr = "towel";
+  else if (a.state === "play" || a.state === "eat" || a.state === "drink" || a.cheerT > 0) expr = "happy";
+  else if ((((animT * 3.4 + a.id * 1.9) | 0) % 14) === 0) expr = "blink";
 
   const stylePool = a.sex === "f" ? HAIR_STYLES_F : HAIR_STYLES_M;
   const hStyle = stylePool[look.hairStyle % stylePool.length];
@@ -9177,34 +9831,97 @@ function _drawAgentEntity(ctx, a, sx, sy, scale, animT, selectedEntity, viewW, v
     ctx.drawImage(bSpr, -drawS * 0.5, -drawS * 0.92, drawS, drawS);
     ctx.drawImage(hSpr, -drawS * 0.5, -drawS * 0.92, drawS, drawS);
   } else {
-    const pSpr = agentPantsSprite(look.pants, legPose, a.sex, look.skin, vw === "side" ? "side" : "vert");
+    const yOff = isBathe ? -drawS * 0.86 : -drawS * 0.96;
+    if (!isBathe && pose !== "stumble") {
+      const pSpr = agentPantsSprite(look.pants, legPose, a.sex, look.skin, vw === "side" ? "side" : "vert");
+      ctx.drawImage(pSpr, -drawS * 0.5, yOff, drawS, drawS);
+    }
     const bSpr = agentBodySprite(look.shirt, pose, a.sex, vw);
-    const hSpr = agentHeadSprite(look.skin, hStyle, look.hairC, a.sex, a.native, vw, isElder);
-    ctx.drawImage(pSpr, -drawS * 0.5, -drawS * 0.96, drawS, drawS);
-    ctx.drawImage(bSpr, -drawS * 0.5, -drawS * 0.96, drawS, drawS);
-    ctx.drawImage(hSpr, -drawS * 0.5, -drawS * 0.96, drawS, drawS);
+    const hSpr = agentHeadSprite(look.skin, hStyle, look.hairC, a.sex, a.native, vw, isElder, expr);
+    ctx.drawImage(bSpr, -drawS * 0.5, yOff, drawS, drawS);
+    ctx.drawImage(hSpr, -drawS * 0.5, yOff, drawS, drawS);
 
-    if (a.carry && a.carry.item) {
+    if (!isBathe && a.carry && a.carry.item) {
       const pk = agentPackSprite(a.carry.item);
       ctx.drawImage(pk, -drawS * 0.42, -drawS * 0.56, drawS * 0.45, drawS * 0.45);
     }
   }
   ctx.restore();
 
-  // 微气泡状态点缀（垂钓渔竿 / 欢欣音符 / 安眠 Zzz）
-  if (a.state === "work" && a.task && a.task.type === "FISH") {
-    const dir = a.face === "left" ? -1 : 1;
-    ctx.strokeStyle = "#8c6238";
-    ctx.lineWidth = Math.max(1, scale * 0.06);
-    ctx.beginPath();
-    ctx.moveTo(sx + dir * drawS * 0.3, sy - drawS * 0.42);
-    ctx.lineTo(sx + dir * drawS * 0.95, sy - drawS * 0.85);
-    ctx.stroke();
-  } else if (a.state === "play" && scale >= 16) {
-    ctx.fillStyle = "#ffe074";
-    ctx.beginPath();
-    ctx.arc(sx, sy - drawS * (1.08 + 0.08 * Math.sin(animT * 5 + a.id)), Math.max(1.5, scale * 0.08), 0, Math.PI * 2);
-    ctx.fill();
+  // 生动劳作与社交微特效（弯弧钓竿+浮漂水纹 / 伐木飞屑 / 锻造火星 / 锄地泥星 / 温泉汤雾 / 欢歌音符 / 抚宠爱心 / 寒暄气泡 / 酣眠 Zzz）
+  const dir = a.face === "left" ? -1 : 1;
+  if (a.state === "work" && a.task) {
+    const tkType = a.task.type;
+    if (tkType === "FISH") {
+      const rodTipX = sx + dir * drawS * 1.05;
+      const rodTipY = sy - drawS * (0.86 + (fBit ? 0.05 : 0));
+      const floatY = sy + drawS * 0.14 + Math.sin(animT * 4.5 + a.id) * drawS * 0.04;
+      ctx.strokeStyle = "#8c6238";
+      ctx.lineWidth = Math.max(1, scale * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(sx + dir * drawS * 0.26, sy - drawS * 0.40);
+      ctx.quadraticCurveTo(sx + dir * drawS * 0.68, sy - drawS * 0.88, rodTipX, rodTipY);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(235, 248, 255, 0.72)";
+      ctx.lineWidth = Math.max(0.8, scale * 0.035);
+      ctx.beginPath(); ctx.moveTo(rodTipX, rodTipY); ctx.lineTo(rodTipX, floatY); ctx.stroke();
+      ctx.strokeStyle = "rgba(196, 248, 255, 0.52)";
+      ctx.beginPath(); ctx.ellipse(rodTipX, floatY + drawS * 0.02, drawS * 0.16, drawS * 0.07, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(rodTipX - scale * 0.04, floatY - scale * 0.07, Math.max(1.4, scale * 0.08), Math.max(1.4, scale * 0.07));
+      ctx.fillStyle = "#ee4438";
+      ctx.fillRect(rodTipX - scale * 0.04, floatY, Math.max(1.4, scale * 0.08), Math.max(1.4, scale * 0.07));
+    } else if (!fBit && scale >= 12) {
+      // 工具砸下帧迸发微粒子
+      const px = sx + dir * drawS * 0.40, py = sy - drawS * 0.14;
+      const spk = (animT * 7 + a.id) % 1;
+      if (tkType === "CHOP") {
+        ctx.fillStyle = "#d9a868";
+        ctx.fillRect(px + dir * spk * drawS * 0.22, py - spk * drawS * 0.25, Math.max(1.4, scale * 0.08), Math.max(1.2, scale * 0.06));
+        ctx.fillRect(px - dir * spk * drawS * 0.12, py - spk * drawS * 0.18, Math.max(1.2, scale * 0.07), Math.max(1.2, scale * 0.06));
+      } else if (tkType === "POLY_FARM" || tkType === "DIG_POND" || tkType === "EARTHWORK") {
+        ctx.fillStyle = "#8c6239";
+        ctx.fillRect(px + dir * spk * drawS * 0.20, py - spk * drawS * 0.20, Math.max(1.3, scale * 0.07), Math.max(1.3, scale * 0.07));
+      } else if (tkType !== "CRAFT_DRINK" && tkType !== "FORAGE" && tkType !== "SURVEY") {
+        ctx.fillStyle = "#ffe478";
+        ctx.fillRect(px + dir * spk * drawS * 0.22, py - spk * drawS * 0.26, Math.max(1.3, scale * 0.075), Math.max(1.3, scale * 0.075));
+      }
+    }
+  } else if (a.state === "play" && scale >= 13) {
+    const bob = Math.sin(animT * 4.8 + a.id) * drawS * 0.07;
+    if (actKind === "bathe") {
+      ctx.strokeStyle = "rgba(198, 252, 250, 0.65)";
+      ctx.lineWidth = Math.max(1, scale * 0.055);
+      ctx.beginPath(); ctx.ellipse(sx, sy - drawS * 0.10, drawS * 0.36, drawS * 0.14, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (actKind === "pet") {
+      const hx = sx + dir * drawS * 0.26, hy = sy - drawS * 1.05 + bob;
+      const hr = Math.max(1.4, scale * 0.065);
+      ctx.fillStyle = "#ff6b8e";
+      ctx.beginPath();
+      ctx.arc(hx - hr * 0.6, hy, hr, 0, Math.PI * 2);
+      ctx.arc(hx + hr * 0.6, hy, hr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(hx - hr * 1.4, hy + hr * 0.2); ctx.lineTo(hx, hy + hr * 1.9); ctx.lineTo(hx + hr * 1.4, hy + hr * 0.2); ctx.fill();
+    } else if (actKind === "chat") {
+      const bx = sx + dir * drawS * 0.28, by = sy - drawS * 1.12 + bob * 0.5;
+      ctx.fillStyle = "rgba(255, 250, 236, 0.92)";
+      ctx.beginPath(); ctx.ellipse(bx, by, drawS * 0.20, drawS * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5c4c3c";
+      ctx.fillRect(bx - drawS * 0.08, by - 1, Math.max(1.2, scale * 0.05), Math.max(1.2, scale * 0.05));
+      ctx.fillRect(bx + drawS * 0.03, by - 1, Math.max(1.2, scale * 0.05), Math.max(1.2, scale * 0.05));
+    } else {
+      const nx = sx + Math.sin(animT * 3 + a.id) * drawS * 0.14;
+      const ny = sy - drawS * 1.12 + bob;
+      ctx.fillStyle = (a.id & 1) ? "#ffe066" : "#ff8fb2";
+      ctx.beginPath(); ctx.arc(nx, ny, Math.max(1.5, scale * 0.075), 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(nx + scale * 0.04, ny - scale * 0.16, Math.max(1, scale * 0.045), scale * 0.16);
+    }
+  } else if (a.state === "sleep" && scale >= 14) {
+    const zt = (animT * 0.75 + a.id * 0.37) % 1;
+    ctx.fillStyle = `rgba(216, 234, 255, ${(1 - zt) * 0.78})`;
+    ctx.font = `600 ${Math.max(8, Math.round(scale * 0.38))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText("z", sx + zt * drawS * 0.28, sy - drawS * (0.65 + zt * 0.45));
   }
 }
 
@@ -9232,87 +9949,189 @@ function _drawBuildingEntity(ctx, b, sx, sy, scale, animT, isNight, season, sele
 
   if (b.type === "house" || b.type === "granary") {
     const lit = isNight && ((b.id + ((world.time / 15) | 0)) % 5 !== 0);
-    const spr = houseSprite(b.floors || 1, !!b.stone, !!b.granary, lit);
-    const w = scale * 1.08;
+    const bVar = (b.variant !== undefined ? b.variant : b.id) % 3;
+    const spr = houseSprite(b.floors || 1, !!b.stone, !!b.granary, lit, bVar);
+    const w = scale * 1.24;
     const h = w * (spr.height / spr.width);
-    ctx.drawImage(spr, sx - w * 0.5, sy - h + scale * 0.16, w, h);
+    const topY = sy - h + scale * 0.16;
+    ctx.drawImage(spr, sx - w * 0.5, topY, w, h);
+    const roofOff = (b.floors >= 3 ? 1 : b.floors >= 2 ? 6 : 11) * (w / 24);
     if (season === "winter") {
       const rs = roofSnowSprite(b.id & 1);
-      const roofOff = (b.floors >= 3 ? 0 : b.floors >= 2 ? 4 : 8) * (w / 16);
-      ctx.drawImage(rs, sx - w * 0.5, sy - h + scale * 0.16 + roofOff, w, w * 0.25);
+      ctx.drawImage(rs, sx - w * 0.5, topY + roofOff, w, w * (6 / 24));
+    }
+    // 民居砖烟囱袅袅炊烟（白昼与掌灯时分随微风轻柔升腾）
+    if (!b.granary && (lit || !isNight) && scale >= 10) {
+      const chX = sx + w * 0.22, chY = topY + roofOff;
+      for (let p = 0; p < 2; p++) {
+        const u = (animT * 0.55 + b.id * 0.37 + p * 0.5) % 1;
+        ctx.fillStyle = `rgba(236, 240, 246, ${((1 - u) * 0.38).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(chX + u * scale * 0.24 + Math.sin(animT * 1.8 + p + b.id) * scale * 0.05, chY - u * scale * 0.52, scale * (0.08 + u * 0.11), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     return;
   }
 
   if (b.type === "dock") {
-    // 顺应海岸法线朝大海自由伸出的栈桥码头
+    // 顺应海岸法线朝大海伸出的精绘栈桥码头 + 双系船桩 + 铜罩航灯 + 随波轻晃的系泊小木舟
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(b.angle || 0);
     ctx.fillStyle = "rgba(10,26,48,0.32)";
-    ctx.fillRect(-scale * 0.35, -scale * 0.30, scale * 1.55, scale * 0.68);
-    ctx.fillStyle = "#8c6438";
-    ctx.fillRect(-scale * 0.4, -scale * 0.34, scale * 1.5, scale * 0.68);
-    ctx.fillStyle = "#b88a56";
-    for (let px = -0.32; px < 1.02; px += 0.22) {
+    ctx.fillRect(-scale * 0.35, -scale * 0.30, scale * 1.58, scale * 0.68);
+    ctx.fillStyle = "#78532d";
+    ctx.fillRect(-scale * 0.4, -scale * 0.34, scale * 1.52, scale * 0.68);
+    ctx.fillStyle = "#bc8e58";
+    for (let px = -0.34; px < 1.04; px += 0.20) {
       ctx.fillRect(px * scale, -scale * 0.30, scale * 0.14, scale * 0.60);
     }
-    ctx.fillStyle = isNight ? "#ffe484" : "#52381e";
-    ctx.beginPath(); ctx.arc(scale * 0.95, -scale * 0.28, Math.max(1.6, scale * 0.10), 0, Math.PI * 2); ctx.fill();
+    // 栈桥两侧系船木桩与缆绳圈
+    ctx.fillStyle = "#4a311a";
+    for (const bx of [-0.22, 0.38, 0.96]) {
+      ctx.fillRect(bx * scale, -scale * 0.38, scale * 0.11, scale * 0.11);
+      ctx.fillRect(bx * scale, scale * 0.27, scale * 0.11, scale * 0.11);
+    }
+    ctx.fillStyle = isNight ? "#ffe484" : "#d4a656";
+    ctx.beginPath(); ctx.arc(scale * 0.98, -scale * 0.30, Math.max(1.8, scale * 0.11), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+
+    // 码头侧畔随浪轻晃的系泊小舢板
+    if (scale >= 9) {
+      const ang = b.angle || 0;
+      const bx = sx + Math.cos(ang) * scale * 0.55 - Math.sin(ang) * scale * 0.58;
+      const by = sy + Math.sin(ang) * scale * 0.55 + Math.cos(ang) * scale * 0.58 + Math.sin(animT * 2.6 + b.id) * scale * 0.04;
+      const boatSpr = shipSprite("boat", ((animT * 1.8 + b.id) | 0) & 1);
+      const bw = scale * 0.92, bh = bw * (boatSpr.height / boatSpr.width);
+      ctx.drawImage(boatSpr, bx - bw * 0.5, by - bh * 0.6, bw, bh);
+    }
     return;
   }
 
   const spr = buildingSprite(def.spr || T.PAVILION, b.variant || 0);
-  const bScale = (b.type === "museum" || b.type === "ferris" || b.type === "observatory" || b.type === "lighthouse") ? 1.28 : 1.15;
+  const bScale = (b.type === "museum" || b.type === "ferris" || b.type === "observatory" || b.type === "lighthouse") ? 1.28 : 1.16;
   const w = scale * bScale;
   const h = w * (spr.height / spr.width);
   ctx.drawImage(spr, sx - w * 0.5, sy - h + scale * 0.18, w, h);
 
-  // 动态特效叠加：风车旋转帆翼、篝火跃动烈焰、摩天轮流光彩灯、温泉氤氲水汽、古迹悬浮符文
+  // 建筑全动态机械与烟火细节：风车帆翼、篝火飞星、摩天轮自转辐条与垂挂彩舱、旋转木马奔腾起伏、过山车飞驰、星象台浑天仪、古戏台水袖伶人、市集招展旌旗、工坊汤泉蒸汽
   if (b.type === "windmill") {
     const hubX = sx, hubY = sy - h * 0.62;
-    const bladeR = w * 0.62;
+    const bladeR = w * 0.64;
     ctx.save();
     ctx.translate(hubX, hubY);
-    ctx.rotate(animT * 1.1 + b.id);
+    ctx.rotate(animT * 1.15 + b.id);
     for (let k = 0; k < 4; k++) {
       ctx.rotate(Math.PI * 0.5);
-      ctx.strokeStyle = "#6e4926";
-      ctx.lineWidth = Math.max(1.2, scale * 0.08);
+      ctx.strokeStyle = "#6b4522";
+      ctx.lineWidth = Math.max(1.3, scale * 0.08);
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(bladeR, 0); ctx.stroke();
-      ctx.fillStyle = "rgba(248, 240, 222, 0.88)";
-      ctx.fillRect(bladeR * 0.22, 0, bladeR * 0.72, scale * 0.20);
+      ctx.fillStyle = "rgba(250, 242, 224, 0.90)";
+      ctx.fillRect(bladeR * 0.20, 0, bladeR * 0.74, scale * 0.21);
+      ctx.strokeStyle = "rgba(168, 128, 82, 0.65)";
+      ctx.lineWidth = Math.max(0.8, scale * 0.04);
+      ctx.strokeRect(bladeR * 0.20, 0, bladeR * 0.74, scale * 0.21);
     }
+    ctx.fillStyle = "#e8be58";
+    ctx.beginPath(); ctx.arc(0, 0, Math.max(1.6, scale * 0.09), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   } else if (b.type === "bonfire") {
-    const fl = 0.8 + 0.25 * Math.sin(animT * 8 + b.id);
-    ctx.fillStyle = "#ff7828";
-    ctx.beginPath(); ctx.ellipse(sx, sy - scale * 0.22, scale * 0.22 * fl, scale * 0.34 * fl, 0, 0, Math.PI * 2); ctx.fill();
+    const fl = 0.82 + 0.24 * Math.sin(animT * 8.5 + b.id);
+    ctx.fillStyle = "#ff6a22";
+    ctx.beginPath(); ctx.ellipse(sx, sy - scale * 0.24, scale * 0.23 * fl, scale * 0.36 * fl, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ffe474";
-    ctx.beginPath(); ctx.ellipse(sx, sy - scale * 0.18, scale * 0.12 * fl, scale * 0.20 * fl, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx, sy - scale * 0.19, scale * 0.13 * fl, scale * 0.21 * fl, 0, 0, Math.PI * 2); ctx.fill();
+    for (let e = 0; e < 2; e++) {
+      const eu = (animT * 1.4 + b.id * 0.3 + e * 0.5) % 1;
+      ctx.fillStyle = `rgba(255, 214, 102, ${(1 - eu).toFixed(2)})`;
+      ctx.fillRect(sx + Math.sin(animT * 5 + e * 3) * scale * 0.16, sy - scale * (0.35 + eu * 0.55), Math.max(1.2, scale * 0.06), Math.max(1.2, scale * 0.06));
+    }
   } else if (b.type === "ferris") {
-    const wheelY = sy - h * 0.58;
-    const rad = w * 0.38;
-    const cols = ["#ff6464", "#ffd85e", "#66ccff", "#78eb88", "#e28cff", "#ff9e58"];
-    for (let k = 0; k < 6; k++) {
-      const ang = animT * 0.7 + (k / 6) * Math.PI * 2;
+    const wheelY = sy - h * 0.52;
+    const rad = w * 0.41;
+    const cols = ["#e84c46", "#f4a838", "#4294e6", "#5cc468", "#b86ce0", "#44c8cc", "#f06c94", "#e2bc3e"];
+    ctx.strokeStyle = "rgba(214, 228, 246, 0.72)";
+    ctx.lineWidth = Math.max(1, scale * 0.055);
+    ctx.beginPath(); ctx.arc(sx, wheelY, rad, 0, Math.PI * 2); ctx.stroke();
+    for (let k = 0; k < 8; k++) {
+      const ang = animT * 0.62 + (k / 8) * Math.PI * 2;
+      const gx = sx + Math.cos(ang) * rad, gy = wheelY + Math.sin(ang) * rad;
+      ctx.strokeStyle = "rgba(180, 198, 222, 0.58)";
+      ctx.beginPath(); ctx.moveTo(sx, wheelY); ctx.lineTo(gx, gy); ctx.stroke();
+      const cw = Math.max(2.4, scale * 0.17), ch = Math.max(2.2, scale * 0.15);
       ctx.fillStyle = cols[k];
+      ctx.fillRect(gx - cw * 0.5, gy, cw, ch);
+      ctx.fillStyle = "#fff6c4";
+      ctx.fillRect(gx - cw * 0.22, gy + ch * 0.18, cw * 0.44, ch * 0.42);
+    }
+    ctx.fillStyle = "#ffd868";
+    ctx.beginPath(); ctx.arc(sx, wheelY, Math.max(1.8, scale * 0.10), 0, Math.PI * 2); ctx.fill();
+  } else if (b.type === "carousel" && scale >= 10) {
+    const horseCols = ["#fff8ef", "#f2ccf8", "#ffe29e"];
+    for (let k = 0; k < 3; k++) {
+      const ang = animT * 1.55 + b.id + (k / 3) * Math.PI * 2;
+      const hx = sx + Math.cos(ang) * w * 0.28;
+      const hy = sy - h * 0.24 + Math.sin(ang * 2) * scale * 0.06;
+      ctx.strokeStyle = "#e8c468";
+      ctx.lineWidth = Math.max(0.9, scale * 0.04);
+      ctx.beginPath(); ctx.moveTo(hx, sy - h * 0.46); ctx.lineTo(hx, hy + scale * 0.06); ctx.stroke();
+      ctx.fillStyle = horseCols[k];
+      ctx.beginPath(); ctx.ellipse(hx, hy, scale * 0.12, scale * 0.075, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (b.type === "coaster" && scale >= 10) {
+    const u = (animT * 0.52 + (b.id % 5) * 0.2) % 1;
+    const cx1 = sx - w * 0.44 + u * w * 0.88;
+    const cy1 = sy - h * 0.38 - Math.sin(u * Math.PI * 1.6) * h * 0.16;
+    ctx.fillStyle = "#ff4e42";
+    ctx.fillRect(cx1 - scale * 0.12, cy1 - scale * 0.09, Math.max(2.4, scale * 0.22), Math.max(1.8, scale * 0.13));
+    ctx.fillStyle = "#ffd866";
+    ctx.fillRect(cx1 - scale * 0.28, cy1 - scale * 0.06, Math.max(1.8, scale * 0.14), Math.max(1.5, scale * 0.11));
+  } else if (b.type === "observatory" && scale >= 10) {
+    const ox = sx - w * 0.22, oy = sy - h * 0.78;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.strokeStyle = "#f2ca68";
+    ctx.lineWidth = Math.max(1, scale * 0.05);
+    ctx.beginPath(); ctx.ellipse(0, 0, scale * 0.16, scale * (0.06 + 0.09 * Math.abs(Math.sin(animT * 1.3 + b.id))), animT * 0.8, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    if (isNight) {
+      ctx.fillStyle = "#fff6b8";
+      const tw = 0.7 + 0.4 * Math.sin(animT * 5 + b.id);
+      ctx.beginPath(); ctx.arc(sx + w * 0.14, sy - h * 0.84, Math.max(1.3, scale * 0.07 * tw), 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (b.type === "theater" && scale >= 11) {
+    // 戏台飘拂水袖伶人与微晃宫灯
+    const dx = sx + Math.sin(animT * 2.8 + b.id) * w * 0.14;
+    const dy = sy - h * 0.34;
+    ctx.fillStyle = "#ff6e88";
+    ctx.fillRect(dx - scale * 0.06, dy - scale * 0.18, Math.max(1.8, scale * 0.12), Math.max(2.4, scale * 0.20));
+    ctx.strokeStyle = "#fff4e6";
+    ctx.lineWidth = Math.max(1, scale * 0.05);
+    const sl = Math.sin(animT * 5.6 + b.id) * scale * 0.12;
+    ctx.beginPath(); ctx.moveTo(dx - scale * 0.16, dy - scale * 0.14 + sl); ctx.lineTo(dx + scale * 0.16, dy - scale * 0.14 - sl); ctx.stroke();
+  } else if ((b.type === "market" || b.type === "park_gate" || b.type === "arena") && scale >= 10) {
+    const wave = Math.sin(animT * 4.5 + b.id) * scale * 0.08;
+    ctx.fillStyle = b.type === "market" ? "#ffd25a" : "#ff5c52";
+    ctx.beginPath();
+    ctx.moveTo(sx + w * 0.32, sy - h * 0.86);
+    ctx.lineTo(sx + w * 0.32 + scale * 0.24, sy - h * 0.82 + wave);
+    ctx.lineTo(sx + w * 0.32, sy - h * 0.76);
+    ctx.closePath();
+    ctx.fill();
+  } else if (b.type === "hotspring" || b.type === "roastery" || b.type === "brewery") {
+    for (let p = 0; p < 2; p++) {
+      const puff = (animT * 0.78 + b.id * 0.31 + p * 0.5) % 1;
+      ctx.fillStyle = b.type === "hotspring"
+        ? `rgba(226, 252, 252, ${((1 - puff) * 0.50).toFixed(3)})`
+        : `rgba(238, 226, 210, ${((1 - puff) * 0.45).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx + Math.cos(ang) * rad, wheelY + Math.sin(ang) * rad, Math.max(1.6, scale * 0.09), 0, Math.PI * 2);
+      ctx.arc(sx + Math.sin(animT * 2.1 + b.id + p * 2) * scale * 0.13, sy - h * 0.70 - puff * scale * 0.58, scale * (0.12 + puff * 0.16), 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (b.type === "hotspring" || b.type === "roastery") {
-    const puff = (animT * 0.9 + b.id) % 1;
-    ctx.fillStyle = b.type === "hotspring"
-      ? `rgba(226, 250, 252, ${(1 - puff) * 0.52})`
-      : `rgba(235, 222, 206, ${(1 - puff) * 0.48})`;
-    ctx.beginPath();
-    ctx.arc(sx + Math.sin(animT * 2 + b.id) * scale * 0.12, sy - h * 0.72 - puff * scale * 0.55, scale * (0.14 + puff * 0.16), 0, Math.PI * 2);
-    ctx.fill();
   } else if (b.type === "ruin" && (b.surveyed || 0) < 2) {
     const bob = Math.sin(animT * 2.6 + b.id) * scale * 0.12;
-    ctx.fillStyle = "rgba(122, 248, 234, 0.82)";
+    ctx.fillStyle = "rgba(122, 248, 234, 0.85)";
     ctx.beginPath();
     ctx.arc(sx, sy - h * 0.78 + bob, Math.max(1.8, scale * 0.10), 0, Math.PI * 2);
     ctx.fill();
@@ -9606,19 +10425,35 @@ function renderWorld(ctx, vw, vh, opts) {
     if (it.k === "prop") {
       const sc = scale * (obj.scale || 1.0);
       ctx.fillStyle = "rgba(14, 28, 18, 0.24)";
-      ctx.beginPath(); ctx.ellipse(sp.x, sp.y, sc * 0.34, sc * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sp.x, sp.y, sc * 0.36, sc * 0.17, 0, 0, Math.PI * 2); ctx.fill();
       if (obj.kind === "rock" || obj.kind === "cave") {
         const rs = rockPropSprite(obj.kind === "cave", obj.variant);
-        ctx.drawImage(rs, sp.x - sc * 0.5, sp.y - sc * 0.88, sc, sc);
+        const rw = sc * 1.16;
+        ctx.drawImage(rs, sp.x - rw * 0.5, sp.y - rw * 0.90, rw, rw);
+        if (obj.kind === "cave" && isNight && scale >= 10) {
+          ctx.fillStyle = "rgba(255, 218, 118, 0.22)";
+          ctx.beginPath(); ctx.arc(sp.x + rw * 0.10, sp.y - rw * 0.40, rw * 0.34, 0, Math.PI * 2); ctx.fill();
+        }
       } else {
         const te = _PROP_TILE_MAP[obj.kind] || T.TREE;
-        const fs = floraPropSprite(te, obj.variant, obj.stock);
-        const h = sc * (18 / 16);
-        ctx.drawImage(fs, sp.x - sc * 0.5, sp.y - h + sc * 0.12, sc, h);
-        if (season === "autumn" && (obj.kind === "tree" || obj.kind === "fruit") && (obj.variant & 1) === 0) {
-          ctx.drawImage(autumnCapSprite(obj.variant), sp.x - sc * 0.5, sp.y - h + sc * 0.10, sc, sc);
-        } else if (season === "winter" && obj.kind === "tree") {
-          ctx.drawImage(snowCapSprite(obj.variant), sp.x - sc * 0.5, sp.y - h - sc * 0.08, sc, sc);
+        const swayFrame = Math.floor(animT * 1.55 + (obj.id % 7) * 0.85) % 3;
+        const fs = floraPropSprite(te, obj.variant, obj.stock, swayFrame, season);
+        const fw = sc * 1.24;
+        const fh = fw * (fs.height / fs.width);
+        ctx.drawImage(fs, sp.x - fw * 0.5, sp.y - fh + sc * 0.14, fw, fh);
+        // 春樱落瓣 / 秋枫飘叶 / 夜色月光宝莲与灵芝荧光
+        if (obj.kind === "tree" && ((obj.variant || 0) & 3) === 3 && (season === "spring" || season === "autumn") && scale >= 13) {
+          const fall = (animT * 0.48 + obj.id * 0.31) % 1;
+          ctx.fillStyle = season === "spring" ? "#ffb2cc" : "#f27d32";
+          ctx.fillRect(
+            sp.x + Math.sin(animT * 2.2 + obj.id) * sc * 0.36 + fall * sc * 0.18,
+            sp.y - fh * 0.68 + fall * fh * 0.65,
+            Math.max(1.3, scale * 0.075),
+            Math.max(1.3, scale * 0.075)
+          );
+        } else if (isNight && (obj.kind === "moonbloom" || obj.kind === "mushroom")) {
+          ctx.fillStyle = obj.kind === "moonbloom" ? "rgba(136, 232, 255, 0.22)" : "rgba(156, 248, 224, 0.18)";
+          ctx.beginPath(); ctx.arc(sp.x, sp.y - sc * 0.28, sc * 0.42, 0, Math.PI * 2); ctx.fill();
         }
       }
     } else if (it.k === "task") {
@@ -9626,31 +10461,33 @@ function renderWorld(ctx, vw, vh, opts) {
     } else if (it.k === "bldg") {
       _drawBuildingEntity(ctx, obj, sp.x, sp.y, scale, animT, isNight, season, selected);
     } else if (it.k === "ship") {
-      // 船尾 V 形破浪白沫航迹
+      // 船尾 V 形破浪白沫航迹与船首碎浪
       const wx = Math.cos(obj.ang || 0), wy = Math.sin(obj.ang || 0);
-      ctx.strokeStyle = "rgba(224, 250, 255, 0.55)";
+      ctx.strokeStyle = "rgba(224, 250, 255, 0.58)";
       ctx.lineWidth = Math.max(1, scale * 0.08);
       ctx.beginPath();
       ctx.moveTo(sp.x - wx * scale * 0.5, sp.y - wy * scale * 0.5);
-      ctx.lineTo(sp.x - wx * scale * 1.4 - wy * scale * 0.4, sp.y - wy * scale * 1.4 + wx * scale * 0.4);
+      ctx.lineTo(sp.x - wx * scale * 1.5 - wy * scale * 0.44, sp.y - wy * scale * 1.5 + wx * scale * 0.44);
       ctx.moveTo(sp.x - wx * scale * 0.5, sp.y - wy * scale * 0.5);
-      ctx.lineTo(sp.x - wx * scale * 1.4 + wy * scale * 0.4, sp.y - wy * scale * 1.4 - wx * scale * 0.4);
+      ctx.lineTo(sp.x - wx * scale * 1.5 + wy * scale * 0.44, sp.y - wy * scale * 1.5 - wx * scale * 0.44);
       ctx.stroke();
 
-      const spr = shipSprite(obj.kind || "ship");
+      const shFrame = ((animT * 2.4 + obj.id) | 0) & 1;
+      const spr = shipSprite(obj.kind || "ship", shFrame);
       const flip = Math.cos(obj.ang || 0) < 0;
-      const w = scale * (obj.kind === "merchant" ? 1.65 : 1.5);
+      const w = scale * (obj.kind === "merchant" ? 1.72 : 1.56);
       const h = w * (spr.height / spr.width);
       const bob = Math.sin(animT * 2.8 + obj.id) * scale * 0.06;
       ctx.save();
       ctx.translate(sp.x, sp.y + bob);
       if (flip) ctx.scale(-1, 1);
-      ctx.drawImage(spr, -w * 0.5, -h * 0.72, w, h);
+      ctx.drawImage(spr, -w * 0.5, -h * 0.74, w, h);
       ctx.restore();
     } else if (it.k === "creature") {
       const meta = CREATURE_META[obj.type] || CREATURE_META.deer;
       const vwC = obj.face === "up" ? "back" : obj.face === "down" ? "front" : "side";
-      const frame = ((obj.phase * 2) | 0) & 1;
+      const isActive = !!(meta.flier || obj.moving);
+      const frame = isActive ? (((obj.phase * 1.6) | 0) & 3) : (4 + (((obj.phase * 0.95) | 0) & 1));
       const spr = creatureSprite(obj.type, frame, vwC);
       // 高像素密度神兽（28~44px）世界尺寸温和归一：让多出的像素转化为细腻鳞羽细节而非过度膨胀体型
       const wNorm = spr.width > 24 ? (24 + (spr.width - 24) * 0.42) / 16 : (spr.width / 16);
@@ -9664,17 +10501,29 @@ function renderWorld(ctx, vw, vh, opts) {
         ctx.beginPath(); ctx.ellipse(sp.x, sp.y, scale * 0.55, scale * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
       }
 
-      // 落地/掠海投影
-      ctx.fillStyle = "rgba(10, 22, 18, 0.24)";
-      ctx.beginPath(); ctx.ellipse(sp.x, sp.y, cScale * 0.34, cScale * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      // 水栖生灵游弋水波纹 vs 陆空落地投影
+      if (meta.habitat === "water" || meta.habitat === "deep") {
+        const rip = 0.34 + 0.08 * Math.sin(animT * 3.2 + obj.id);
+        ctx.strokeStyle = "rgba(210, 248, 255, 0.42)";
+        ctx.lineWidth = Math.max(0.9, scale * 0.05);
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, cScale * rip, cScale * rip * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = "rgba(10, 22, 18, 0.24)";
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, cScale * 0.34, cScale * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      }
 
-      // 山海神兽祥瑞灵韵星尘光环
+      // 山海神兽祥瑞灵韵星尘光环与流光瑞星
       if (meta.mythic) {
-        ctx.fillStyle = obj.type === "phoenix" || obj.type === "nine_tailed_fox"
-          ? "rgba(255, 186, 112, 0.28)" : "rgba(116, 246, 226, 0.26)";
+        const warmMyth = obj.type === "phoenix" || obj.type === "nine_tailed_fox";
+        ctx.fillStyle = warmMyth ? "rgba(255, 186, 112, 0.28)" : "rgba(116, 246, 226, 0.26)";
         ctx.beginPath();
         ctx.arc(sp.x, sp.y - flyOff - cH * 0.4, cScale * 0.52, 0, Math.PI * 2);
         ctx.fill();
+        if (scale >= 11) {
+          const sa = animT * 2.2 + obj.id;
+          ctx.fillStyle = warmMyth ? "#ffe684" : "#a8fff2";
+          ctx.fillRect(sp.x + Math.cos(sa) * cScale * 0.46, sp.y - flyOff - cH * 0.45 + Math.sin(sa * 1.5) * cH * 0.28, Math.max(1.4, scale * 0.075), Math.max(1.4, scale * 0.075));
+        }
       }
 
       ctx.save();

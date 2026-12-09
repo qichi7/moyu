@@ -52,7 +52,7 @@ class Creature {
   update(dt) {
     if (this.dead) return;
     const meta = CREATURE_META[this.type] || CREATURE_META.deer;
-    this.phase += dt * 2.2;
+    this.phase += dt * (this.moving || meta.flier ? 4.4 : 2.1);
     this.age += dt / (SIM.DAY_LEN * SIM.YEAR_DAYS);
 
     if (this.riddenBy) {
@@ -62,6 +62,7 @@ class Creature {
         this.x = this.riddenBy.x;
         this.y = this.riddenBy.y;
         this.face = this.riddenBy.face;
+        this.moving = this.riddenBy.state === "walk";
         return;
       }
     }
@@ -73,6 +74,7 @@ class Creature {
         const d = Math.hypot(ow.x - this.x, ow.y - this.y);
         if (d > 2.6) {
           this.target = { x: ow.x + (hash2(this.id, (world.time | 0)) - 0.5) * 1.6, y: ow.y + 0.8 };
+          this.grazeT = 0;
         }
       }
     }
@@ -87,6 +89,13 @@ class Creature {
       }
     }
 
+    // 陆生/岸栖生灵抵达后自然驻足低头啮草、嚼竹、摇尾或理羽，而非永不停歇机械折返
+    if (this.grazeT > 0 && !meta.flier && meta.habitat !== "deep") {
+      this.grazeT -= dt;
+      this.moving = false;
+      return;
+    }
+
     this.moveCd -= dt;
     if (this.moveCd <= 0 || !this.target) {
       this.moveCd = 2.4 + rand() * 4.2;
@@ -94,7 +103,6 @@ class Creature {
         const ps = world.pastures.find(p => p.id === this.pastureId);
         if (ps) {
           const distCenter = Math.hypot(this.x - ps.cx, this.y - ps.cy);
-          // 牧场多边形圈养与经由牧门出栏散养
           if (distCenter > ps.maxR + 4.5) {
             this.target = { x: ps.gatePos.x, y: ps.gatePos.y };
           } else if (rand() < 0.25) {
@@ -125,6 +133,8 @@ class Creature {
       const dist = Math.hypot(dx, dy);
       if (dist < 0.35) {
         this.target = null;
+        this.moving = false;
+        if (!meta.flier && meta.habitat !== "deep") this.grazeT = 1.5 + rand() * 2.1;
       } else {
         const spd = (meta.speed || 0.9) * dt;
         const nx = this.x + (dx / dist) * Math.min(dist, spd);
@@ -133,11 +143,15 @@ class Creature {
         if (checkHab) {
           this.x = nx;
           this.y = ny;
+          this.moving = true;
           faceTurn(this, dx, dy, dt);
         } else {
           this.target = null;
+          this.moving = false;
         }
       }
+    } else {
+      this.moving = false;
     }
   }
 }
@@ -281,7 +295,7 @@ class Agent {
     if (this.dead) return;
     if (this.state === "voyage") return;
 
-    this.phase += dt * (this.state === "walk" ? 3.2 : 1.8);
+    this.phase += dt * (this.state === "walk" ? (this.coffeeT > 0 ? 5.6 : 4.2) : 2.5);
     this.age += dt / (SIM.DAY_LEN * SIM.YEAR_DAYS);
     if (this.age > 82 && rand() < dt * 0.004) {
       this.die("寿终正寝");
@@ -332,6 +346,7 @@ class Agent {
       this.actionT -= dt;
       if (this.actionT <= 0) {
         this.state = "idle";
+        this.actKind = "";
         if (this.onArrive) { const fn = this.onArrive; this.onArrive = null; fn(); }
       }
       return;
@@ -625,18 +640,21 @@ class Agent {
       return;
     }
 
-    // 5. 闲暇游乐与巡游散心（泡山麓温泉、逛四海市集、瞻仰藏品阁、畅玩摩天轮旋转木马；仅选陆路/桥路连通处）
-    if (this.mood < 52 && rand() < 0.45) {
+    // 5. 闲暇游乐与巡游散心（泡山麓温泉、研读经卷、瞻仰藏品阁、观戏欢舞、畅玩游乐园；仅选陆路/桥路连通处）
+    if ((this.mood < 58 || world.festival) && rand() < (world.festival ? 0.58 : 0.45)) {
       const funSpots = world.buildings.filter(b =>
-        (b.type === "hotspring" || b.type === "market" || b.type === "museum" ||
-         b.type === "ferris" || b.type === "carousel" || b.type === "theater" || b.type === "pavilion") &&
+        (b.type === "hotspring" || b.type === "market" || b.type === "museum" || b.type === "academy" ||
+         b.type === "ferris" || b.type === "carousel" || b.type === "theater" || b.type === "pavilion" || b.type === "bonfire") &&
         arePointsLandConnected(this.x, this.y, b.x, b.y)
       );
       if (funSpots.length > 0) {
         const sp = funSpots[randInt(0, funSpots.length - 1)];
         if (this.goTo(sp.x, sp.y, () => {
           this.state = "play";
-          this.actionT = 2.6;
+          this.actKind = sp.type === "hotspring" ? "bathe"
+            : (sp.type === "academy" || sp.type === "museum") ? "read"
+            : (sp.type === "pavilion" || sp.type === "market") ? "chat" : "cheer";
+          this.actionT = sp.type === "hotspring" ? 3.2 : 2.8;
           this.mood = Math.min(100, this.mood + (sp.type === "ferris" || sp.type === "carousel" ? 30 : 22));
           this.cheerT = 160;
         })) return;
@@ -688,11 +706,42 @@ class Agent {
       const ex = this.x + Math.cos(ang) * dist, ey = this.y + Math.sin(ang) * dist;
       if (isWalkablePoint(ex, ey) && canWalkSegment(this.x, this.y, ex, ey) && this.goTo(ex, ey, () => {
         revealLens(this.x, this.y, 15 + (hasHousedRelic("reveal") ? 3 : 0));
-        this.state = "idle";
+        this.state = "play";
+        this.actKind = "survey";
+        this.actionT = 1.8;
       })) return;
     }
 
-    // 8. 闲庭信步：沿自由草甸与曲街轻量视线漫步
+    // 8. 邻里寒暄、抚慰灵宠、执卷赏景或沿芳草曲街闲庭信步
+    if (this.friendNear && rand() < 0.34) {
+      this.state = "play";
+      this.actKind = "chat";
+      this.actionT = 2.1;
+      this.mood = Math.min(100, this.mood + 6);
+      return;
+    }
+    const nearPet = creatures.find(c => !c.dead && c.tamed && Math.hypot(c.x - this.x, c.y - this.y) <= 2.2);
+    if (nearPet && rand() < 0.30) {
+      this.face = nearPet.x >= this.x ? "right" : "left";
+      this.state = "play";
+      this.actKind = "pet";
+      this.actionT = 2.0;
+      this.mood = Math.min(100, this.mood + 8);
+      return;
+    }
+    if (this.academyNear && rand() < 0.28) {
+      this.state = "play";
+      this.actKind = "read";
+      this.actionT = 2.4;
+      return;
+    }
+    if (world.festival && rand() < 0.38) {
+      this.state = "play";
+      this.actKind = "cheer";
+      this.actionT = 2.4;
+      return;
+    }
+
     const base = st || { x: this.x, y: this.y };
     for (let tr = 0; tr < 4; tr++) {
       const ang = rand() * Math.PI * 2;

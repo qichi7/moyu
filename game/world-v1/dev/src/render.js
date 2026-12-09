@@ -30,21 +30,70 @@ function screenToWorld(sx, sy, vw, vh) {
   };
 }
 
-// ---- 1. 透明底山岩与矿洞景物精灵（彻底去除旧方块底色，贴合任意连续坡地） ----
+// ---- 1. v1.1.0 24×24 多面体苔岩奇峰与枕木晶脉矿洞精灵（透明底描边，贴合任意连续坡地） ----
 function rockPropSprite(isCave, v) {
   const vv = (v || 0) & 3;
-  return sprGet(`v1Rock:${isCave ? 1 : 0}:${vv}`, () => {
-    const { cv, g } = sprCtx(16, 16);
+  return sprGet(`v11Rock:${isCave ? 1 : 0}:${vv}`, () => {
+    const { cv, g } = sprCtx(24, 24);
     if (isCave) {
-      stampArt(g, CAVE_ROWS, CAVE_PAL, 1.0);
+      // 后景山岩穹体 + 岩顶青苔灌丛 + 杉木矿道门框 + 幽深晶脉洞窟 + 悬吊矿灯 + 枕木铁轨
+      fillEllipseF(g, 12, 13.5, 9.6, 8.2, "#4e5768");
+      fillEllipseF(g, 10.6, 11.8, 8.2, 6.8, "#6c788c");
+      fillEllipseF(g, 9.2, 9.4, 5.4, 3.8, "#8f9db2");
+      fillEllipseF(g, 10.5, 6.2, 5.8, 2.0, "#498642");
+      pxF(g, 8, 5, "#6eb85a"); pxF(g, 12, 5, "#6eb85a"); pxF(g, 15, 7, "#589c4e");
+      // 杉木横梁与立柱支护
+      rectF(g, 6, 10, 2, 11, "#784e2a"); rectF(g, 6, 10, 1, 11, "#a26c3d");
+      rectF(g, 16, 10, 2, 11, "#633e20"); rectF(g, 16, 10, 1, 11, "#8a5a32");
+      rectF(g, 5, 8, 14, 2, "#8a5a32"); rectF(g, 5, 8, 14, 1, "#b67d4a");
+      // 幽深矿道与荧光蓝晶/金矿脉
+      rectF(g, 8, 10, 8, 11, "#0d111b");
+      rectF(g, 9, 11, 6, 9, "#171e2e");
+      pxF(g, 9, 13, "#66e6f8"); pxF(g, 10, 14, "#bffbff");
+      pxF(g, 14, 12, "#ffd868"); pxF(g, 13, 16, "#66e6f8"); pxF(g, 14, 17, "#ffd868");
+      // 梁下暖黄防风矿灯
+      pxF(g, 15, 10, "#4a3622"); rectF(g, 14, 11, 2, 2, "#ffe278"); pxF(g, 14, 11, "#ffffff");
+      // 洞口延伸矿车枕木与钢轨
+      for (const ry of [19, 21]) rectF(g, 8, ry, 8, 1, "#6b4726");
+      rectF(g, 9, 18, 1, 5, "#9aa6b8"); rectF(g, 14, 18, 1, 5, "#9aa6b8");
     } else {
-      let rows = vv < 2 ? MTN_SNOW : MTN_BARE;
-      if (vv & 1) rows = mirrorRows(rows);
-      // 去掉最底部铺满整行的草边字符 'g'，保持自然不规则岩石底缘
-      const clean = rows.map((r, idx) => idx >= 13 ? r.replace(/g/g, ".") : r);
-      stampArt(g, clean, MTN_PAL, V_BRIGHT[vv]);
+      // 双峰多面体花岗山岩（西北受光亮脊、东南背光暗壁、翠苔草簇与高海拔雪冠）
+      const flip = (vv & 1) !== 0;
+      const snowy = vv < 2;
+      const fx = x => flip ? (21 - x) : x;
+      for (let y = 4; y <= 21; y++) {
+        const t = (y - 4) / 17;
+        const mainHalf = Math.round(1.6 + Math.pow(t, 0.82) * 7.8);
+        const cx = 11;
+        for (let dx = -mainHalf; dx <= mainHalf; dx++) {
+          const px = cx + dx;
+          if (px < 1 || px > 22) continue;
+          const ridge = -Math.round(Math.sin(t * 2.4) * 1.2);
+          const isLit = dx <= ridge;
+          let col = isLit ? (dx < ridge - 2 ? "#b4c2d4" : "#919fb3") : (dx > ridge + 3 ? "#3c4556" : "#566276");
+          if (snowy && y <= 9 + ((Math.abs(dx) * 3) % 3)) {
+            col = isLit ? "#f5faff" : "#c8dcf2";
+          }
+          pxF(g, fx(px), y, col);
+        }
+      }
+      // 副岩峰叠石层次
+      for (let y = 11; y <= 21; y++) {
+        const t = (y - 11) / 10;
+        const sh = Math.round(1.4 + t * 4.4);
+        for (let dx = -sh; dx <= sh; dx++) {
+          const px = 16 + dx;
+          if (px < 2 || px > 22) continue;
+          const col = (snowy && y <= 13) ? (dx <= 0 ? "#eef6ff" : "#bfd4ec") : (dx <= 0 ? "#9aa8bc" : "#465062");
+          pxF(g, fx(px), y, col);
+        }
+      }
+      // 岩隙青苔垫与石英闪光点
+      rectF(g, fx(5), 19, 3, 2, "#4b8844"); pxF(g, fx(6), 18, "#6eb85a");
+      rectF(g, fx(14), 20, 4, 2, "#3f753a"); pxF(g, fx(15), 19, "#62ab52");
+      if (vv === 2) { pxF(g, fx(10), 13, "#e2be62"); pxF(g, fx(12), 15, "#fff0a6"); }
     }
-    return cv;
+    return outlineSprite(cv, "#1a1e26");
   });
 }
 
@@ -416,17 +465,42 @@ function _drawRiversAndPonds(ctx, vw, vh, scale, animT) {
     ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#39917c";
     ctx.beginPath(); ctx.ellipse(-rx * 0.08, -ry * 0.08, rx * 0.76, ry * 0.74, 0, 0, Math.PI * 2); ctx.fill();
-    // 荷叶与粉荷花
-    ctx.fillStyle = "#52ad58";
-    ctx.beginPath(); ctx.arc(-rx * 0.34, -ry * 0.18, Math.max(2, scale * 0.16), 0, Math.PI * 1.85); ctx.fill();
-    ctx.beginPath(); ctx.arc(rx * 0.28, ry * 0.24, Math.max(1.8, scale * 0.13), 0.4, Math.PI * 2.2); ctx.fill();
-    ctx.fillStyle = "#f9b4cc";
-    ctx.beginPath(); ctx.arc(-rx * 0.28, -ry * 0.24, Math.max(1.3, scale * 0.08), 0, Math.PI * 2); ctx.fill();
-    // 涟漪光丝
+    // 缺口碧荷叶、重瓣粉白芙蕖与金蕊
+    ctx.fillStyle = "#4ba852";
+    ctx.beginPath(); ctx.arc(-rx * 0.34, -ry * 0.18, Math.max(2.2, scale * 0.17), 0.15, Math.PI * 1.92); ctx.fill();
+    ctx.beginPath(); ctx.arc(rx * 0.28, ry * 0.24, Math.max(1.9, scale * 0.14), 0.45, Math.PI * 2.15); ctx.fill();
+    ctx.beginPath(); ctx.arc(rx * 0.06, -ry * 0.32, Math.max(1.6, scale * 0.11), 0, Math.PI * 1.8); ctx.fill();
+    ctx.fillStyle = "#f79ebe";
+    ctx.beginPath(); ctx.arc(-rx * 0.28, -ry * 0.24, Math.max(1.5, scale * 0.095), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffe8f2";
+    ctx.beginPath(); ctx.arc(-rx * 0.28, -ry * 0.25, Math.max(1.0, scale * 0.055), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffe066";
+    ctx.fillRect(-rx * 0.29, -ry * 0.25, Math.max(1, scale * 0.04), Math.max(1, scale * 0.04));
+    // 塘畔随风摇曳香蒲苇丛
+    if (scale >= 10) {
+      const rSway = Math.sin(animT * 2.3 + pd.id) * scale * 0.08;
+      for (const [bx, by, hMul] of [[-rx * 0.78, -ry * 0.42, 0.46], [-rx * 0.68, -ry * 0.54, 0.38], [rx * 0.74, -ry * 0.34, 0.42]]) {
+        ctx.strokeStyle = "#4d9644";
+        ctx.lineWidth = Math.max(1, scale * 0.06);
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + rSway, by - scale * hMul); ctx.stroke();
+        ctx.fillStyle = "#6e4222";
+        ctx.fillRect(bx + rSway - scale * 0.03, by - scale * (hMul * 0.85), Math.max(1.2, scale * 0.065), Math.max(2, scale * 0.14));
+      }
+    }
+    // 涟漪光丝与点水碧蜻蜓
     ctx.strokeStyle = "rgba(220,252,245,0.55)";
     ctx.lineWidth = Math.max(1, scale * 0.06);
     const rip = 0.25 + 0.12 * Math.sin(animT * 2 + pd.id);
     ctx.beginPath(); ctx.ellipse(rx * 0.1, -ry * 0.05, rx * rip, ry * rip, 0, 0, Math.PI * 2); ctx.stroke();
+    if (scale >= 12) {
+      const dfA = animT * 1.9 + pd.id * 1.7;
+      const dx = Math.cos(dfA) * rx * 0.46, dy = Math.sin(dfA * 2) * ry * 0.28 - scale * 0.18;
+      ctx.fillStyle = "#4ce6d8";
+      ctx.fillRect(dx - scale * 0.08, dy, Math.max(2, scale * 0.16), Math.max(1, scale * 0.045));
+      ctx.fillStyle = "rgba(232, 250, 255, 0.85)";
+      const wf = Math.abs(Math.sin(animT * 18 + pd.id)) * scale * 0.11;
+      ctx.fillRect(dx - scale * 0.03, dy - wf, Math.max(1.2, scale * 0.07), Math.max(1.2, wf * 2));
+    }
     ctx.restore();
   }
 }
@@ -518,13 +592,25 @@ function _drawPolygonFarms(ctx, vw, vh, scale, animT) {
     }
     ctx.restore();
 
-    // 田角界石点缀
+    // 田角界石点缀 + 春夏田畴翩跹彩蝶
     if (scale >= 13) {
       ctx.fillStyle = "#b8b0a0";
       for (let k = 0; k < f.poly.length; k += 2) {
         const vp = worldToScreen(f.poly[k].x, f.poly[k].y, vw, vh);
         ctx.beginPath();
         ctx.arc(vp.x, vp.y, Math.max(1.3, scale * 0.09), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const sn = seasonOf(world.time);
+      if ((sn === "spring" || sn === "summer") && (f.maturity || 0) > 0.22) {
+        const ba = animT * 1.65 + f.id * 2.1;
+        const bx = center.x + Math.cos(ba) * maxPx * 0.42;
+        const by = center.y + Math.sin(ba * 1.7) * maxPx * 0.30 - scale * 0.22;
+        const wingW = (0.05 + 0.07 * Math.abs(Math.sin(animT * 11 + f.id))) * scale;
+        ctx.fillStyle = (f.id & 1) ? "#ffe26e" : "#ffd4e8";
+        ctx.beginPath();
+        ctx.ellipse(bx - wingW * 0.6, by, wingW, scale * 0.075, -0.3, 0, Math.PI * 2);
+        ctx.ellipse(bx + wingW * 0.6, by, wingW, scale * 0.075, 0.3, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -811,43 +897,76 @@ function _drawAgentEntity(ctx, a, sx, sy, scale, animT, selectedEntity, viewW, v
   ctx.ellipse(sx, sy, drawS * 0.30, drawS * 0.14, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 骑乘骏马状态直接绘制 16×24 精绘骑手精灵
+  // 骑乘骏马状态：绘制 20×26 四相奔腾披风骑手精灵 + 疾驰马蹄轻尘
   if (a.mount) {
-    const rSpr = riderSprite(((a.phase * 2) | 0) & 1);
+    const rFrame = a.state === "walk" ? (((a.phase * 2.1) | 0) & 3) : 0;
+    const rSpr = riderSprite(rFrame);
     const flip = a.face === "left";
+    const rw = drawS * 1.24, rh = rw * (26 / 20);
+    if (a.state === "walk" && scale >= 12) {
+      const dir = flip ? 1 : -1;
+      const puff = (a.phase * 2.1) % 1;
+      ctx.fillStyle = `rgba(218, 198, 162, ${(1 - puff) * 0.42})`;
+      ctx.beginPath();
+      ctx.arc(sx + dir * (drawS * 0.35 + puff * drawS * 0.3), sy - puff * drawS * 0.12, drawS * (0.08 + puff * 0.09), 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.save();
     ctx.translate(sx, sy);
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(rSpr, -drawS * 0.5, -drawS * 1.45, drawS, drawS * 1.5);
+    ctx.drawImage(rSpr, -rw * 0.5, -rh * 0.95, rw, rh);
     ctx.restore();
     return;
   }
 
   const look = agentLook(a.id);
   const fBit = ((a.phase * 2) | 0) & 1;
+  const f4 = ((a.phase * 2.2) | 0) & 3;
   const vw = a.face === "up" ? "back" : a.face === "down" ? "front" : "side";
   const flip = a.face === "left";
 
-  let pose = "stand", legPose = "stand";
+  let pose = "stand", legPose = "stand", actKind = "";
   if (a.state === "sleep") {
     pose = "sleep";
   } else if (a.state === "walk") {
-    const fast = a.coffeeT > 0;
-    pose = fast ? (fBit ? "run1" : "run2") : (fBit ? "walk1" : "walk2");
-    legPose = pose;
+    if (a.drunkT > 0 && (((a.phase * 1.4) | 0) % 9) === 4) {
+      pose = "stumble";
+    } else {
+      const fast = a.coffeeT > 0;
+      pose = (fast ? "run" : "walk") + f4;
+      legPose = pose;
+    }
   } else if (a.state === "eat") {
     pose = fBit ? "eat1" : "eat2";
   } else if (a.state === "drink") {
     pose = fBit ? "drink1" : "drink2";
+  } else if (a.state === "play") {
+    actKind = a.actKind || "cheer";
+    if (actKind === "bathe") { pose = fBit ? "bathe1" : "bathe2"; }
+    else if (actKind === "read") { pose = fBit ? "read1" : "read2"; }
+    else if (actKind === "chat") { pose = fBit ? "chat1" : "chat2"; }
+    else if (actKind === "pet") { pose = fBit ? "pet1" : "pet2"; legPose = "kneel"; }
+    else if (actKind === "survey") { pose = fBit ? "survey1" : "survey2"; }
+    else { pose = fBit ? "cheer1" : "cheer2"; legPose = fBit ? "dance1" : "dance2"; }
   } else if (a.state === "work") {
     const tkType = a.task ? a.task.type : "";
     if (tkType === "CHOP") pose = fBit ? "axe1" : "axe2";
-    else if (tkType === "POLY_FARM" || tkType === "FORAGE") pose = fBit ? "hoe1" : "hoe2";
+    else if (tkType === "FORAGE") pose = fBit ? "forage1" : "forage2";
+    else if (tkType === "SURVEY") pose = fBit ? "survey1" : "survey2";
+    else if (tkType === "POLY_FARM") pose = fBit ? "hoe1" : "hoe2";
     else if (tkType === "MINE" || tkType === "DIG_POND" || tkType === "EARTHWORK") pose = fBit ? "shovel1" : "shovel2";
     else if (tkType === "FISH") { pose = fBit ? "fish1" : "fish2"; legPose = "fish"; }
     else if (tkType === "CRAFT_DRINK") pose = fBit ? "brew1" : "brew2";
     else pose = fBit ? "hammer1" : "hammer2";
+  } else if (a.cheerT > 0 && (((animT * 1.4 + a.id) | 0) % 5) === 0) {
+    pose = fBit ? "chat1" : "stand";
   }
+
+  const isBathe = pose === "bathe1" || pose === "bathe2";
+  let expr = "";
+  if (isBathe) expr = "towel";
+  else if (a.state === "play" || a.state === "eat" || a.state === "drink" || a.cheerT > 0) expr = "happy";
+  else if ((((animT * 3.4 + a.id * 1.9) | 0) % 14) === 0) expr = "blink";
 
   const stylePool = a.sex === "f" ? HAIR_STYLES_F : HAIR_STYLES_M;
   const hStyle = stylePool[look.hairStyle % stylePool.length];
@@ -863,34 +982,97 @@ function _drawAgentEntity(ctx, a, sx, sy, scale, animT, selectedEntity, viewW, v
     ctx.drawImage(bSpr, -drawS * 0.5, -drawS * 0.92, drawS, drawS);
     ctx.drawImage(hSpr, -drawS * 0.5, -drawS * 0.92, drawS, drawS);
   } else {
-    const pSpr = agentPantsSprite(look.pants, legPose, a.sex, look.skin, vw === "side" ? "side" : "vert");
+    const yOff = isBathe ? -drawS * 0.86 : -drawS * 0.96;
+    if (!isBathe && pose !== "stumble") {
+      const pSpr = agentPantsSprite(look.pants, legPose, a.sex, look.skin, vw === "side" ? "side" : "vert");
+      ctx.drawImage(pSpr, -drawS * 0.5, yOff, drawS, drawS);
+    }
     const bSpr = agentBodySprite(look.shirt, pose, a.sex, vw);
-    const hSpr = agentHeadSprite(look.skin, hStyle, look.hairC, a.sex, a.native, vw, isElder);
-    ctx.drawImage(pSpr, -drawS * 0.5, -drawS * 0.96, drawS, drawS);
-    ctx.drawImage(bSpr, -drawS * 0.5, -drawS * 0.96, drawS, drawS);
-    ctx.drawImage(hSpr, -drawS * 0.5, -drawS * 0.96, drawS, drawS);
+    const hSpr = agentHeadSprite(look.skin, hStyle, look.hairC, a.sex, a.native, vw, isElder, expr);
+    ctx.drawImage(bSpr, -drawS * 0.5, yOff, drawS, drawS);
+    ctx.drawImage(hSpr, -drawS * 0.5, yOff, drawS, drawS);
 
-    if (a.carry && a.carry.item) {
+    if (!isBathe && a.carry && a.carry.item) {
       const pk = agentPackSprite(a.carry.item);
       ctx.drawImage(pk, -drawS * 0.42, -drawS * 0.56, drawS * 0.45, drawS * 0.45);
     }
   }
   ctx.restore();
 
-  // 微气泡状态点缀（垂钓渔竿 / 欢欣音符 / 安眠 Zzz）
-  if (a.state === "work" && a.task && a.task.type === "FISH") {
-    const dir = a.face === "left" ? -1 : 1;
-    ctx.strokeStyle = "#8c6238";
-    ctx.lineWidth = Math.max(1, scale * 0.06);
-    ctx.beginPath();
-    ctx.moveTo(sx + dir * drawS * 0.3, sy - drawS * 0.42);
-    ctx.lineTo(sx + dir * drawS * 0.95, sy - drawS * 0.85);
-    ctx.stroke();
-  } else if (a.state === "play" && scale >= 16) {
-    ctx.fillStyle = "#ffe074";
-    ctx.beginPath();
-    ctx.arc(sx, sy - drawS * (1.08 + 0.08 * Math.sin(animT * 5 + a.id)), Math.max(1.5, scale * 0.08), 0, Math.PI * 2);
-    ctx.fill();
+  // 生动劳作与社交微特效（弯弧钓竿+浮漂水纹 / 伐木飞屑 / 锻造火星 / 锄地泥星 / 温泉汤雾 / 欢歌音符 / 抚宠爱心 / 寒暄气泡 / 酣眠 Zzz）
+  const dir = a.face === "left" ? -1 : 1;
+  if (a.state === "work" && a.task) {
+    const tkType = a.task.type;
+    if (tkType === "FISH") {
+      const rodTipX = sx + dir * drawS * 1.05;
+      const rodTipY = sy - drawS * (0.86 + (fBit ? 0.05 : 0));
+      const floatY = sy + drawS * 0.14 + Math.sin(animT * 4.5 + a.id) * drawS * 0.04;
+      ctx.strokeStyle = "#8c6238";
+      ctx.lineWidth = Math.max(1, scale * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(sx + dir * drawS * 0.26, sy - drawS * 0.40);
+      ctx.quadraticCurveTo(sx + dir * drawS * 0.68, sy - drawS * 0.88, rodTipX, rodTipY);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(235, 248, 255, 0.72)";
+      ctx.lineWidth = Math.max(0.8, scale * 0.035);
+      ctx.beginPath(); ctx.moveTo(rodTipX, rodTipY); ctx.lineTo(rodTipX, floatY); ctx.stroke();
+      ctx.strokeStyle = "rgba(196, 248, 255, 0.52)";
+      ctx.beginPath(); ctx.ellipse(rodTipX, floatY + drawS * 0.02, drawS * 0.16, drawS * 0.07, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(rodTipX - scale * 0.04, floatY - scale * 0.07, Math.max(1.4, scale * 0.08), Math.max(1.4, scale * 0.07));
+      ctx.fillStyle = "#ee4438";
+      ctx.fillRect(rodTipX - scale * 0.04, floatY, Math.max(1.4, scale * 0.08), Math.max(1.4, scale * 0.07));
+    } else if (!fBit && scale >= 12) {
+      // 工具砸下帧迸发微粒子
+      const px = sx + dir * drawS * 0.40, py = sy - drawS * 0.14;
+      const spk = (animT * 7 + a.id) % 1;
+      if (tkType === "CHOP") {
+        ctx.fillStyle = "#d9a868";
+        ctx.fillRect(px + dir * spk * drawS * 0.22, py - spk * drawS * 0.25, Math.max(1.4, scale * 0.08), Math.max(1.2, scale * 0.06));
+        ctx.fillRect(px - dir * spk * drawS * 0.12, py - spk * drawS * 0.18, Math.max(1.2, scale * 0.07), Math.max(1.2, scale * 0.06));
+      } else if (tkType === "POLY_FARM" || tkType === "DIG_POND" || tkType === "EARTHWORK") {
+        ctx.fillStyle = "#8c6239";
+        ctx.fillRect(px + dir * spk * drawS * 0.20, py - spk * drawS * 0.20, Math.max(1.3, scale * 0.07), Math.max(1.3, scale * 0.07));
+      } else if (tkType !== "CRAFT_DRINK" && tkType !== "FORAGE" && tkType !== "SURVEY") {
+        ctx.fillStyle = "#ffe478";
+        ctx.fillRect(px + dir * spk * drawS * 0.22, py - spk * drawS * 0.26, Math.max(1.3, scale * 0.075), Math.max(1.3, scale * 0.075));
+      }
+    }
+  } else if (a.state === "play" && scale >= 13) {
+    const bob = Math.sin(animT * 4.8 + a.id) * drawS * 0.07;
+    if (actKind === "bathe") {
+      ctx.strokeStyle = "rgba(198, 252, 250, 0.65)";
+      ctx.lineWidth = Math.max(1, scale * 0.055);
+      ctx.beginPath(); ctx.ellipse(sx, sy - drawS * 0.10, drawS * 0.36, drawS * 0.14, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (actKind === "pet") {
+      const hx = sx + dir * drawS * 0.26, hy = sy - drawS * 1.05 + bob;
+      const hr = Math.max(1.4, scale * 0.065);
+      ctx.fillStyle = "#ff6b8e";
+      ctx.beginPath();
+      ctx.arc(hx - hr * 0.6, hy, hr, 0, Math.PI * 2);
+      ctx.arc(hx + hr * 0.6, hy, hr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(hx - hr * 1.4, hy + hr * 0.2); ctx.lineTo(hx, hy + hr * 1.9); ctx.lineTo(hx + hr * 1.4, hy + hr * 0.2); ctx.fill();
+    } else if (actKind === "chat") {
+      const bx = sx + dir * drawS * 0.28, by = sy - drawS * 1.12 + bob * 0.5;
+      ctx.fillStyle = "rgba(255, 250, 236, 0.92)";
+      ctx.beginPath(); ctx.ellipse(bx, by, drawS * 0.20, drawS * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5c4c3c";
+      ctx.fillRect(bx - drawS * 0.08, by - 1, Math.max(1.2, scale * 0.05), Math.max(1.2, scale * 0.05));
+      ctx.fillRect(bx + drawS * 0.03, by - 1, Math.max(1.2, scale * 0.05), Math.max(1.2, scale * 0.05));
+    } else {
+      const nx = sx + Math.sin(animT * 3 + a.id) * drawS * 0.14;
+      const ny = sy - drawS * 1.12 + bob;
+      ctx.fillStyle = (a.id & 1) ? "#ffe066" : "#ff8fb2";
+      ctx.beginPath(); ctx.arc(nx, ny, Math.max(1.5, scale * 0.075), 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(nx + scale * 0.04, ny - scale * 0.16, Math.max(1, scale * 0.045), scale * 0.16);
+    }
+  } else if (a.state === "sleep" && scale >= 14) {
+    const zt = (animT * 0.75 + a.id * 0.37) % 1;
+    ctx.fillStyle = `rgba(216, 234, 255, ${(1 - zt) * 0.78})`;
+    ctx.font = `600 ${Math.max(8, Math.round(scale * 0.38))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText("z", sx + zt * drawS * 0.28, sy - drawS * (0.65 + zt * 0.45));
   }
 }
 
@@ -918,87 +1100,189 @@ function _drawBuildingEntity(ctx, b, sx, sy, scale, animT, isNight, season, sele
 
   if (b.type === "house" || b.type === "granary") {
     const lit = isNight && ((b.id + ((world.time / 15) | 0)) % 5 !== 0);
-    const spr = houseSprite(b.floors || 1, !!b.stone, !!b.granary, lit);
-    const w = scale * 1.08;
+    const bVar = (b.variant !== undefined ? b.variant : b.id) % 3;
+    const spr = houseSprite(b.floors || 1, !!b.stone, !!b.granary, lit, bVar);
+    const w = scale * 1.24;
     const h = w * (spr.height / spr.width);
-    ctx.drawImage(spr, sx - w * 0.5, sy - h + scale * 0.16, w, h);
+    const topY = sy - h + scale * 0.16;
+    ctx.drawImage(spr, sx - w * 0.5, topY, w, h);
+    const roofOff = (b.floors >= 3 ? 1 : b.floors >= 2 ? 6 : 11) * (w / 24);
     if (season === "winter") {
       const rs = roofSnowSprite(b.id & 1);
-      const roofOff = (b.floors >= 3 ? 0 : b.floors >= 2 ? 4 : 8) * (w / 16);
-      ctx.drawImage(rs, sx - w * 0.5, sy - h + scale * 0.16 + roofOff, w, w * 0.25);
+      ctx.drawImage(rs, sx - w * 0.5, topY + roofOff, w, w * (6 / 24));
+    }
+    // 民居砖烟囱袅袅炊烟（白昼与掌灯时分随微风轻柔升腾）
+    if (!b.granary && (lit || !isNight) && scale >= 10) {
+      const chX = sx + w * 0.22, chY = topY + roofOff;
+      for (let p = 0; p < 2; p++) {
+        const u = (animT * 0.55 + b.id * 0.37 + p * 0.5) % 1;
+        ctx.fillStyle = `rgba(236, 240, 246, ${((1 - u) * 0.38).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(chX + u * scale * 0.24 + Math.sin(animT * 1.8 + p + b.id) * scale * 0.05, chY - u * scale * 0.52, scale * (0.08 + u * 0.11), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     return;
   }
 
   if (b.type === "dock") {
-    // 顺应海岸法线朝大海自由伸出的栈桥码头
+    // 顺应海岸法线朝大海伸出的精绘栈桥码头 + 双系船桩 + 铜罩航灯 + 随波轻晃的系泊小木舟
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(b.angle || 0);
     ctx.fillStyle = "rgba(10,26,48,0.32)";
-    ctx.fillRect(-scale * 0.35, -scale * 0.30, scale * 1.55, scale * 0.68);
-    ctx.fillStyle = "#8c6438";
-    ctx.fillRect(-scale * 0.4, -scale * 0.34, scale * 1.5, scale * 0.68);
-    ctx.fillStyle = "#b88a56";
-    for (let px = -0.32; px < 1.02; px += 0.22) {
+    ctx.fillRect(-scale * 0.35, -scale * 0.30, scale * 1.58, scale * 0.68);
+    ctx.fillStyle = "#78532d";
+    ctx.fillRect(-scale * 0.4, -scale * 0.34, scale * 1.52, scale * 0.68);
+    ctx.fillStyle = "#bc8e58";
+    for (let px = -0.34; px < 1.04; px += 0.20) {
       ctx.fillRect(px * scale, -scale * 0.30, scale * 0.14, scale * 0.60);
     }
-    ctx.fillStyle = isNight ? "#ffe484" : "#52381e";
-    ctx.beginPath(); ctx.arc(scale * 0.95, -scale * 0.28, Math.max(1.6, scale * 0.10), 0, Math.PI * 2); ctx.fill();
+    // 栈桥两侧系船木桩与缆绳圈
+    ctx.fillStyle = "#4a311a";
+    for (const bx of [-0.22, 0.38, 0.96]) {
+      ctx.fillRect(bx * scale, -scale * 0.38, scale * 0.11, scale * 0.11);
+      ctx.fillRect(bx * scale, scale * 0.27, scale * 0.11, scale * 0.11);
+    }
+    ctx.fillStyle = isNight ? "#ffe484" : "#d4a656";
+    ctx.beginPath(); ctx.arc(scale * 0.98, -scale * 0.30, Math.max(1.8, scale * 0.11), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+
+    // 码头侧畔随浪轻晃的系泊小舢板
+    if (scale >= 9) {
+      const ang = b.angle || 0;
+      const bx = sx + Math.cos(ang) * scale * 0.55 - Math.sin(ang) * scale * 0.58;
+      const by = sy + Math.sin(ang) * scale * 0.55 + Math.cos(ang) * scale * 0.58 + Math.sin(animT * 2.6 + b.id) * scale * 0.04;
+      const boatSpr = shipSprite("boat", ((animT * 1.8 + b.id) | 0) & 1);
+      const bw = scale * 0.92, bh = bw * (boatSpr.height / boatSpr.width);
+      ctx.drawImage(boatSpr, bx - bw * 0.5, by - bh * 0.6, bw, bh);
+    }
     return;
   }
 
   const spr = buildingSprite(def.spr || T.PAVILION, b.variant || 0);
-  const bScale = (b.type === "museum" || b.type === "ferris" || b.type === "observatory" || b.type === "lighthouse") ? 1.28 : 1.15;
+  const bScale = (b.type === "museum" || b.type === "ferris" || b.type === "observatory" || b.type === "lighthouse") ? 1.28 : 1.16;
   const w = scale * bScale;
   const h = w * (spr.height / spr.width);
   ctx.drawImage(spr, sx - w * 0.5, sy - h + scale * 0.18, w, h);
 
-  // 动态特效叠加：风车旋转帆翼、篝火跃动烈焰、摩天轮流光彩灯、温泉氤氲水汽、古迹悬浮符文
+  // 建筑全动态机械与烟火细节：风车帆翼、篝火飞星、摩天轮自转辐条与垂挂彩舱、旋转木马奔腾起伏、过山车飞驰、星象台浑天仪、古戏台水袖伶人、市集招展旌旗、工坊汤泉蒸汽
   if (b.type === "windmill") {
     const hubX = sx, hubY = sy - h * 0.62;
-    const bladeR = w * 0.62;
+    const bladeR = w * 0.64;
     ctx.save();
     ctx.translate(hubX, hubY);
-    ctx.rotate(animT * 1.1 + b.id);
+    ctx.rotate(animT * 1.15 + b.id);
     for (let k = 0; k < 4; k++) {
       ctx.rotate(Math.PI * 0.5);
-      ctx.strokeStyle = "#6e4926";
-      ctx.lineWidth = Math.max(1.2, scale * 0.08);
+      ctx.strokeStyle = "#6b4522";
+      ctx.lineWidth = Math.max(1.3, scale * 0.08);
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(bladeR, 0); ctx.stroke();
-      ctx.fillStyle = "rgba(248, 240, 222, 0.88)";
-      ctx.fillRect(bladeR * 0.22, 0, bladeR * 0.72, scale * 0.20);
+      ctx.fillStyle = "rgba(250, 242, 224, 0.90)";
+      ctx.fillRect(bladeR * 0.20, 0, bladeR * 0.74, scale * 0.21);
+      ctx.strokeStyle = "rgba(168, 128, 82, 0.65)";
+      ctx.lineWidth = Math.max(0.8, scale * 0.04);
+      ctx.strokeRect(bladeR * 0.20, 0, bladeR * 0.74, scale * 0.21);
     }
+    ctx.fillStyle = "#e8be58";
+    ctx.beginPath(); ctx.arc(0, 0, Math.max(1.6, scale * 0.09), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   } else if (b.type === "bonfire") {
-    const fl = 0.8 + 0.25 * Math.sin(animT * 8 + b.id);
-    ctx.fillStyle = "#ff7828";
-    ctx.beginPath(); ctx.ellipse(sx, sy - scale * 0.22, scale * 0.22 * fl, scale * 0.34 * fl, 0, 0, Math.PI * 2); ctx.fill();
+    const fl = 0.82 + 0.24 * Math.sin(animT * 8.5 + b.id);
+    ctx.fillStyle = "#ff6a22";
+    ctx.beginPath(); ctx.ellipse(sx, sy - scale * 0.24, scale * 0.23 * fl, scale * 0.36 * fl, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ffe474";
-    ctx.beginPath(); ctx.ellipse(sx, sy - scale * 0.18, scale * 0.12 * fl, scale * 0.20 * fl, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx, sy - scale * 0.19, scale * 0.13 * fl, scale * 0.21 * fl, 0, 0, Math.PI * 2); ctx.fill();
+    for (let e = 0; e < 2; e++) {
+      const eu = (animT * 1.4 + b.id * 0.3 + e * 0.5) % 1;
+      ctx.fillStyle = `rgba(255, 214, 102, ${(1 - eu).toFixed(2)})`;
+      ctx.fillRect(sx + Math.sin(animT * 5 + e * 3) * scale * 0.16, sy - scale * (0.35 + eu * 0.55), Math.max(1.2, scale * 0.06), Math.max(1.2, scale * 0.06));
+    }
   } else if (b.type === "ferris") {
-    const wheelY = sy - h * 0.58;
-    const rad = w * 0.38;
-    const cols = ["#ff6464", "#ffd85e", "#66ccff", "#78eb88", "#e28cff", "#ff9e58"];
-    for (let k = 0; k < 6; k++) {
-      const ang = animT * 0.7 + (k / 6) * Math.PI * 2;
+    const wheelY = sy - h * 0.52;
+    const rad = w * 0.41;
+    const cols = ["#e84c46", "#f4a838", "#4294e6", "#5cc468", "#b86ce0", "#44c8cc", "#f06c94", "#e2bc3e"];
+    ctx.strokeStyle = "rgba(214, 228, 246, 0.72)";
+    ctx.lineWidth = Math.max(1, scale * 0.055);
+    ctx.beginPath(); ctx.arc(sx, wheelY, rad, 0, Math.PI * 2); ctx.stroke();
+    for (let k = 0; k < 8; k++) {
+      const ang = animT * 0.62 + (k / 8) * Math.PI * 2;
+      const gx = sx + Math.cos(ang) * rad, gy = wheelY + Math.sin(ang) * rad;
+      ctx.strokeStyle = "rgba(180, 198, 222, 0.58)";
+      ctx.beginPath(); ctx.moveTo(sx, wheelY); ctx.lineTo(gx, gy); ctx.stroke();
+      const cw = Math.max(2.4, scale * 0.17), ch = Math.max(2.2, scale * 0.15);
       ctx.fillStyle = cols[k];
+      ctx.fillRect(gx - cw * 0.5, gy, cw, ch);
+      ctx.fillStyle = "#fff6c4";
+      ctx.fillRect(gx - cw * 0.22, gy + ch * 0.18, cw * 0.44, ch * 0.42);
+    }
+    ctx.fillStyle = "#ffd868";
+    ctx.beginPath(); ctx.arc(sx, wheelY, Math.max(1.8, scale * 0.10), 0, Math.PI * 2); ctx.fill();
+  } else if (b.type === "carousel" && scale >= 10) {
+    const horseCols = ["#fff8ef", "#f2ccf8", "#ffe29e"];
+    for (let k = 0; k < 3; k++) {
+      const ang = animT * 1.55 + b.id + (k / 3) * Math.PI * 2;
+      const hx = sx + Math.cos(ang) * w * 0.28;
+      const hy = sy - h * 0.24 + Math.sin(ang * 2) * scale * 0.06;
+      ctx.strokeStyle = "#e8c468";
+      ctx.lineWidth = Math.max(0.9, scale * 0.04);
+      ctx.beginPath(); ctx.moveTo(hx, sy - h * 0.46); ctx.lineTo(hx, hy + scale * 0.06); ctx.stroke();
+      ctx.fillStyle = horseCols[k];
+      ctx.beginPath(); ctx.ellipse(hx, hy, scale * 0.12, scale * 0.075, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (b.type === "coaster" && scale >= 10) {
+    const u = (animT * 0.52 + (b.id % 5) * 0.2) % 1;
+    const cx1 = sx - w * 0.44 + u * w * 0.88;
+    const cy1 = sy - h * 0.38 - Math.sin(u * Math.PI * 1.6) * h * 0.16;
+    ctx.fillStyle = "#ff4e42";
+    ctx.fillRect(cx1 - scale * 0.12, cy1 - scale * 0.09, Math.max(2.4, scale * 0.22), Math.max(1.8, scale * 0.13));
+    ctx.fillStyle = "#ffd866";
+    ctx.fillRect(cx1 - scale * 0.28, cy1 - scale * 0.06, Math.max(1.8, scale * 0.14), Math.max(1.5, scale * 0.11));
+  } else if (b.type === "observatory" && scale >= 10) {
+    const ox = sx - w * 0.22, oy = sy - h * 0.78;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.strokeStyle = "#f2ca68";
+    ctx.lineWidth = Math.max(1, scale * 0.05);
+    ctx.beginPath(); ctx.ellipse(0, 0, scale * 0.16, scale * (0.06 + 0.09 * Math.abs(Math.sin(animT * 1.3 + b.id))), animT * 0.8, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    if (isNight) {
+      ctx.fillStyle = "#fff6b8";
+      const tw = 0.7 + 0.4 * Math.sin(animT * 5 + b.id);
+      ctx.beginPath(); ctx.arc(sx + w * 0.14, sy - h * 0.84, Math.max(1.3, scale * 0.07 * tw), 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (b.type === "theater" && scale >= 11) {
+    // 戏台飘拂水袖伶人与微晃宫灯
+    const dx = sx + Math.sin(animT * 2.8 + b.id) * w * 0.14;
+    const dy = sy - h * 0.34;
+    ctx.fillStyle = "#ff6e88";
+    ctx.fillRect(dx - scale * 0.06, dy - scale * 0.18, Math.max(1.8, scale * 0.12), Math.max(2.4, scale * 0.20));
+    ctx.strokeStyle = "#fff4e6";
+    ctx.lineWidth = Math.max(1, scale * 0.05);
+    const sl = Math.sin(animT * 5.6 + b.id) * scale * 0.12;
+    ctx.beginPath(); ctx.moveTo(dx - scale * 0.16, dy - scale * 0.14 + sl); ctx.lineTo(dx + scale * 0.16, dy - scale * 0.14 - sl); ctx.stroke();
+  } else if ((b.type === "market" || b.type === "park_gate" || b.type === "arena") && scale >= 10) {
+    const wave = Math.sin(animT * 4.5 + b.id) * scale * 0.08;
+    ctx.fillStyle = b.type === "market" ? "#ffd25a" : "#ff5c52";
+    ctx.beginPath();
+    ctx.moveTo(sx + w * 0.32, sy - h * 0.86);
+    ctx.lineTo(sx + w * 0.32 + scale * 0.24, sy - h * 0.82 + wave);
+    ctx.lineTo(sx + w * 0.32, sy - h * 0.76);
+    ctx.closePath();
+    ctx.fill();
+  } else if (b.type === "hotspring" || b.type === "roastery" || b.type === "brewery") {
+    for (let p = 0; p < 2; p++) {
+      const puff = (animT * 0.78 + b.id * 0.31 + p * 0.5) % 1;
+      ctx.fillStyle = b.type === "hotspring"
+        ? `rgba(226, 252, 252, ${((1 - puff) * 0.50).toFixed(3)})`
+        : `rgba(238, 226, 210, ${((1 - puff) * 0.45).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx + Math.cos(ang) * rad, wheelY + Math.sin(ang) * rad, Math.max(1.6, scale * 0.09), 0, Math.PI * 2);
+      ctx.arc(sx + Math.sin(animT * 2.1 + b.id + p * 2) * scale * 0.13, sy - h * 0.70 - puff * scale * 0.58, scale * (0.12 + puff * 0.16), 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (b.type === "hotspring" || b.type === "roastery") {
-    const puff = (animT * 0.9 + b.id) % 1;
-    ctx.fillStyle = b.type === "hotspring"
-      ? `rgba(226, 250, 252, ${(1 - puff) * 0.52})`
-      : `rgba(235, 222, 206, ${(1 - puff) * 0.48})`;
-    ctx.beginPath();
-    ctx.arc(sx + Math.sin(animT * 2 + b.id) * scale * 0.12, sy - h * 0.72 - puff * scale * 0.55, scale * (0.14 + puff * 0.16), 0, Math.PI * 2);
-    ctx.fill();
   } else if (b.type === "ruin" && (b.surveyed || 0) < 2) {
     const bob = Math.sin(animT * 2.6 + b.id) * scale * 0.12;
-    ctx.fillStyle = "rgba(122, 248, 234, 0.82)";
+    ctx.fillStyle = "rgba(122, 248, 234, 0.85)";
     ctx.beginPath();
     ctx.arc(sx, sy - h * 0.78 + bob, Math.max(1.8, scale * 0.10), 0, Math.PI * 2);
     ctx.fill();
@@ -1292,19 +1576,35 @@ function renderWorld(ctx, vw, vh, opts) {
     if (it.k === "prop") {
       const sc = scale * (obj.scale || 1.0);
       ctx.fillStyle = "rgba(14, 28, 18, 0.24)";
-      ctx.beginPath(); ctx.ellipse(sp.x, sp.y, sc * 0.34, sc * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sp.x, sp.y, sc * 0.36, sc * 0.17, 0, 0, Math.PI * 2); ctx.fill();
       if (obj.kind === "rock" || obj.kind === "cave") {
         const rs = rockPropSprite(obj.kind === "cave", obj.variant);
-        ctx.drawImage(rs, sp.x - sc * 0.5, sp.y - sc * 0.88, sc, sc);
+        const rw = sc * 1.16;
+        ctx.drawImage(rs, sp.x - rw * 0.5, sp.y - rw * 0.90, rw, rw);
+        if (obj.kind === "cave" && isNight && scale >= 10) {
+          ctx.fillStyle = "rgba(255, 218, 118, 0.22)";
+          ctx.beginPath(); ctx.arc(sp.x + rw * 0.10, sp.y - rw * 0.40, rw * 0.34, 0, Math.PI * 2); ctx.fill();
+        }
       } else {
         const te = _PROP_TILE_MAP[obj.kind] || T.TREE;
-        const fs = floraPropSprite(te, obj.variant, obj.stock);
-        const h = sc * (18 / 16);
-        ctx.drawImage(fs, sp.x - sc * 0.5, sp.y - h + sc * 0.12, sc, h);
-        if (season === "autumn" && (obj.kind === "tree" || obj.kind === "fruit") && (obj.variant & 1) === 0) {
-          ctx.drawImage(autumnCapSprite(obj.variant), sp.x - sc * 0.5, sp.y - h + sc * 0.10, sc, sc);
-        } else if (season === "winter" && obj.kind === "tree") {
-          ctx.drawImage(snowCapSprite(obj.variant), sp.x - sc * 0.5, sp.y - h - sc * 0.08, sc, sc);
+        const swayFrame = Math.floor(animT * 1.55 + (obj.id % 7) * 0.85) % 3;
+        const fs = floraPropSprite(te, obj.variant, obj.stock, swayFrame, season);
+        const fw = sc * 1.24;
+        const fh = fw * (fs.height / fs.width);
+        ctx.drawImage(fs, sp.x - fw * 0.5, sp.y - fh + sc * 0.14, fw, fh);
+        // 春樱落瓣 / 秋枫飘叶 / 夜色月光宝莲与灵芝荧光
+        if (obj.kind === "tree" && ((obj.variant || 0) & 3) === 3 && (season === "spring" || season === "autumn") && scale >= 13) {
+          const fall = (animT * 0.48 + obj.id * 0.31) % 1;
+          ctx.fillStyle = season === "spring" ? "#ffb2cc" : "#f27d32";
+          ctx.fillRect(
+            sp.x + Math.sin(animT * 2.2 + obj.id) * sc * 0.36 + fall * sc * 0.18,
+            sp.y - fh * 0.68 + fall * fh * 0.65,
+            Math.max(1.3, scale * 0.075),
+            Math.max(1.3, scale * 0.075)
+          );
+        } else if (isNight && (obj.kind === "moonbloom" || obj.kind === "mushroom")) {
+          ctx.fillStyle = obj.kind === "moonbloom" ? "rgba(136, 232, 255, 0.22)" : "rgba(156, 248, 224, 0.18)";
+          ctx.beginPath(); ctx.arc(sp.x, sp.y - sc * 0.28, sc * 0.42, 0, Math.PI * 2); ctx.fill();
         }
       }
     } else if (it.k === "task") {
@@ -1312,31 +1612,33 @@ function renderWorld(ctx, vw, vh, opts) {
     } else if (it.k === "bldg") {
       _drawBuildingEntity(ctx, obj, sp.x, sp.y, scale, animT, isNight, season, selected);
     } else if (it.k === "ship") {
-      // 船尾 V 形破浪白沫航迹
+      // 船尾 V 形破浪白沫航迹与船首碎浪
       const wx = Math.cos(obj.ang || 0), wy = Math.sin(obj.ang || 0);
-      ctx.strokeStyle = "rgba(224, 250, 255, 0.55)";
+      ctx.strokeStyle = "rgba(224, 250, 255, 0.58)";
       ctx.lineWidth = Math.max(1, scale * 0.08);
       ctx.beginPath();
       ctx.moveTo(sp.x - wx * scale * 0.5, sp.y - wy * scale * 0.5);
-      ctx.lineTo(sp.x - wx * scale * 1.4 - wy * scale * 0.4, sp.y - wy * scale * 1.4 + wx * scale * 0.4);
+      ctx.lineTo(sp.x - wx * scale * 1.5 - wy * scale * 0.44, sp.y - wy * scale * 1.5 + wx * scale * 0.44);
       ctx.moveTo(sp.x - wx * scale * 0.5, sp.y - wy * scale * 0.5);
-      ctx.lineTo(sp.x - wx * scale * 1.4 + wy * scale * 0.4, sp.y - wy * scale * 1.4 - wx * scale * 0.4);
+      ctx.lineTo(sp.x - wx * scale * 1.5 + wy * scale * 0.44, sp.y - wy * scale * 1.5 - wx * scale * 0.44);
       ctx.stroke();
 
-      const spr = shipSprite(obj.kind || "ship");
+      const shFrame = ((animT * 2.4 + obj.id) | 0) & 1;
+      const spr = shipSprite(obj.kind || "ship", shFrame);
       const flip = Math.cos(obj.ang || 0) < 0;
-      const w = scale * (obj.kind === "merchant" ? 1.65 : 1.5);
+      const w = scale * (obj.kind === "merchant" ? 1.72 : 1.56);
       const h = w * (spr.height / spr.width);
       const bob = Math.sin(animT * 2.8 + obj.id) * scale * 0.06;
       ctx.save();
       ctx.translate(sp.x, sp.y + bob);
       if (flip) ctx.scale(-1, 1);
-      ctx.drawImage(spr, -w * 0.5, -h * 0.72, w, h);
+      ctx.drawImage(spr, -w * 0.5, -h * 0.74, w, h);
       ctx.restore();
     } else if (it.k === "creature") {
       const meta = CREATURE_META[obj.type] || CREATURE_META.deer;
       const vwC = obj.face === "up" ? "back" : obj.face === "down" ? "front" : "side";
-      const frame = ((obj.phase * 2) | 0) & 1;
+      const isActive = !!(meta.flier || obj.moving);
+      const frame = isActive ? (((obj.phase * 1.6) | 0) & 3) : (4 + (((obj.phase * 0.95) | 0) & 1));
       const spr = creatureSprite(obj.type, frame, vwC);
       // 高像素密度神兽（28~44px）世界尺寸温和归一：让多出的像素转化为细腻鳞羽细节而非过度膨胀体型
       const wNorm = spr.width > 24 ? (24 + (spr.width - 24) * 0.42) / 16 : (spr.width / 16);
@@ -1350,17 +1652,29 @@ function renderWorld(ctx, vw, vh, opts) {
         ctx.beginPath(); ctx.ellipse(sp.x, sp.y, scale * 0.55, scale * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
       }
 
-      // 落地/掠海投影
-      ctx.fillStyle = "rgba(10, 22, 18, 0.24)";
-      ctx.beginPath(); ctx.ellipse(sp.x, sp.y, cScale * 0.34, cScale * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      // 水栖生灵游弋水波纹 vs 陆空落地投影
+      if (meta.habitat === "water" || meta.habitat === "deep") {
+        const rip = 0.34 + 0.08 * Math.sin(animT * 3.2 + obj.id);
+        ctx.strokeStyle = "rgba(210, 248, 255, 0.42)";
+        ctx.lineWidth = Math.max(0.9, scale * 0.05);
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, cScale * rip, cScale * rip * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = "rgba(10, 22, 18, 0.24)";
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, cScale * 0.34, cScale * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      }
 
-      // 山海神兽祥瑞灵韵星尘光环
+      // 山海神兽祥瑞灵韵星尘光环与流光瑞星
       if (meta.mythic) {
-        ctx.fillStyle = obj.type === "phoenix" || obj.type === "nine_tailed_fox"
-          ? "rgba(255, 186, 112, 0.28)" : "rgba(116, 246, 226, 0.26)";
+        const warmMyth = obj.type === "phoenix" || obj.type === "nine_tailed_fox";
+        ctx.fillStyle = warmMyth ? "rgba(255, 186, 112, 0.28)" : "rgba(116, 246, 226, 0.26)";
         ctx.beginPath();
         ctx.arc(sp.x, sp.y - flyOff - cH * 0.4, cScale * 0.52, 0, Math.PI * 2);
         ctx.fill();
+        if (scale >= 11) {
+          const sa = animT * 2.2 + obj.id;
+          ctx.fillStyle = warmMyth ? "#ffe684" : "#a8fff2";
+          ctx.fillRect(sp.x + Math.cos(sa) * cScale * 0.46, sp.y - flyOff - cH * 0.45 + Math.sin(sa * 1.5) * cH * 0.28, Math.max(1.4, scale * 0.075), Math.max(1.4, scale * 0.075));
+        }
       }
 
       ctx.save();
